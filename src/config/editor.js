@@ -8,6 +8,10 @@ export const editorConfig = {
     // Step size for UI inputs (Scale X, Y, Z in properties panels)
     uiScaleInputStep: 0.05       // default: 0.05
   },
+  timeline: {
+    groupColor: '#22c55e',
+    doubleClickMs: 350
+  },
   colorMap: {
     'red': '#ff3333',
     'gold': '#ffd700',

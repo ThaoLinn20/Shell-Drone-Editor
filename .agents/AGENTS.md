@@ -151,4 +151,10 @@
   - Favor GPU-friendly properties (`transform`, `opacity`, `background-color`) and CSS Grid track transitions (`grid-template-columns` / `grid-template-rows` `1fr` to `0fr`) so elements slide, expand, and collapse fluidly without layout jitter.
   - Keep hidden or collapsed controls non-interactive (`pointer-events: none`, `aria-hidden="true"`, `tabIndex = -1`) during and after collapse transitions.
 
+## Centralized Constants & Configuration
+- **Place Constants in `src/config/` Instead of Scattering Magic Values**:
+  - Do NOT hardcode or scatter reusable constants, color palettes, thresholds, timing windows (such as double-click thresholds, debounce durations), or feature limits inside UI components, utilities, or system modules.
+  - Centralize domain and UI constants in the appropriate `src/config/*.js` file (for example, `src/config/editor.js` for timeline/editor constants, `src/config/rendering.js` for rendering parameters, `src/config/settings.js` for user settings, and `../firework-engine/src/config/fireworks.js` for firework physics/presets) and import them where needed.
+  - Always reuse existing config entries rather than duplicating constant values across files.
+
 

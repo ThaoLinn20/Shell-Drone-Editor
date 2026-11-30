@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PropertyInspector } from './PropertyInspector.js';
+import { editorConfig } from '../config/editor.js';
 import demoShow from '../config/sequences/demoShow.json';
 import {
   getLanguage,
@@ -28,6 +29,16 @@ import { WelcomeGuideFlow } from './guides/WelcomeGuideFlow.js';
 import { AudioBeatsGuideFlow } from './guides/AudioBeatsGuideFlow.js';
 import { TimelineControlsGuideFlow } from './guides/TimelineControlsGuideFlow.js';
 import { INSPECTOR_GUIDE_CONFIGS } from './guides/inspectorGuideConfigs.js';
+import {
+  generateGroupId,
+  pickGroupColor,
+  getGroupMembers,
+  cleanupOrphanGroups,
+  expandLegacyGroupBlocks,
+  remapGroupIdsForCopy,
+  assignGroupAwareRows,
+  resolveGroupColor
+} from '../utils/timelineGrouping.js';
 import { InspectorSectionGuideFlow } from './guides/InspectorSectionGuideFlow.js';
 import { KnownIssuesModal } from './KnownIssuesModal.js';
 import { PresetHubModal } from './modals/PresetHubModal.js';
@@ -906,15 +917,7 @@ export class TimelineEditor {
           ? [...this.selectedEvents]
           : [];
         this.ctrlClickedSeq = null;
-      }
-    });
-
-    // Click on empty space to add
-    this.tracksArea.addEventListener('dblclick', (e) => {
-      if (e.target === this.tracksArea) {
-        const rect = this.tracksArea.getBoundingClientRect();
-        const time = (e.clientX - rect.left) / this.pixelsPerSecond;
-        this.addSequence(time);
+        this._lastGroupClick = null;
       }
     });
 
@@ -1251,15 +1254,23 @@ export class TimelineEditor {
         'timeline',
         'ctrl+g',
         () => {
-          if (
-            this.selectedEvents &&
-            this.selectedEvents.some((s) => s.type === 'group')
-          ) {
+          if (!this.selectedEvents || this.selectedEvents.length === 0) {
+            return;
+          }
+          const hasLegacyGroup = this.selectedEvents.some(
+            (s) => s.type === 'group'
+          );
+          const groupIds = new Set(
+            this.selectedEvents
+              .filter((s) => Boolean(s.groupId))
+              .map((s) => s.groupId)
+          );
+          const isSingleGroupSelected = groupIds.size === 1 &&
+            this.selectedEvents.every((s) => s.groupId);
+
+          if (hasLegacyGroup || isSingleGroupSelected) {
             this.ungroupSelected();
-          } else if (
-            this.selectedEvents &&
-            this.selectedEvents.length >= 2
-          ) {
+          } else if (this.selectedEvents.length >= 2) {
             this.groupSelected();
           }
         }
@@ -1387,47 +1398,23 @@ export class TimelineEditor {
 
     this.saveHistoryState();
 
-    const minTime = Math.min(
-      ...this.selectedEvents.map((s) => {
-        return s.time;
-      })
-    );
+    const groupId = generateGroupId();
+    const groupColor = pickGroupColor(this.sequences);
 
-    const maxEndTime = Math.max(
-      ...this.selectedEvents.map((s) => {
-        const visualDurationVal = s.uiDuration !== undefined
-          ? s.uiDuration
-          : (s.duration || 0);
-        return s.time + visualDurationVal;
-      })
-    );
-
-    const duration = maxEndTime - minTime;
-
-    const groupBlock = {
-      time: Math.round(minTime * 10) / 10,
-      type: 'group',
-      name: t('editor.timelinePanel.groupBlockName') || 'Event Group',
-      duration: Math.round(duration * 10) / 10,
-      uiDuration: Math.round(duration * 10) / 10,
-      children: this.selectedEvents.map((s) => {
-        const clone = JSON.parse(
-          JSON.stringify(s)
-        );
-        clone.timeOffset = Math.round((s.time - minTime) * 10) / 10;
-        return clone;
-      })
-    };
-
-    // Remove selected events from sequences and push the new group block
-    this.sequences = this.sequences.filter((s) => {
-      return !this.selectedEvents.includes(s);
+    this.selectedEvents.forEach((s) => {
+      s.groupId = groupId;
+      s.groupColor = groupColor;
     });
-    this.sequences.push(groupBlock);
-    this.selectedEvents = [groupBlock];
+
+    cleanupOrphanGroups(this.sequences);
 
     this.renderTracks();
-    this.inspector.show(groupBlock);
+    const primary = this.selectedEvents[this.selectedEvents.length - 1];
+    this.inspector.show(
+      primary,
+      this.selectedEvents
+    );
+    this.emitSelectionChanged();
 
     const currentTime = this.showDirector ? this.showDirector.elapsedTime : 0;
     this.showDirector.loadScript(this.getFlattenedSequences());
@@ -1447,46 +1434,63 @@ export class TimelineEditor {
       return;
     }
 
-    const groups = this.selectedEvents.filter((s) => {
+    const legacyGroups = this.selectedEvents.filter((s) => {
       return s.type === 'group';
     });
+    const hasLinkedGroup = this.selectedEvents.some((s) => {
+      return Boolean(s.groupId);
+    });
 
-    if (groups.length === 0) {
+    if (legacyGroups.length === 0 && !hasLinkedGroup) {
       return;
     }
 
     this.saveHistoryState();
-    const newSelected = [];
 
-    groups.forEach((group) => {
-      if (group.children) {
-        group.children.forEach((child) => {
-          const restoredChild = JSON.parse(
-            JSON.stringify(child)
-          );
-          restoredChild.time = Math.round(
-            (group.time + (child.timeOffset || 0)) * 10
-          ) / 10;
-          delete restoredChild.timeOffset;
-          this.sequences.push(restoredChild);
-          newSelected.push(restoredChild);
+    if (legacyGroups.length > 0) {
+      const newSelected = [];
+      legacyGroups.forEach((group) => {
+        if (group.children) {
+          group.children.forEach((child) => {
+            const restoredChild = JSON.parse(
+              JSON.stringify(child)
+            );
+            restoredChild.time = Math.round(
+              (group.time + (child.timeOffset || 0)) * 10
+            ) / 10;
+            delete restoredChild.timeOffset;
+            this.sequences.push(restoredChild);
+            newSelected.push(restoredChild);
+          });
+        }
+        this.sequences = this.sequences.filter((s) => {
+          return s !== group;
         });
-      }
-      this.sequences = this.sequences.filter((s) => {
-        return s !== group;
       });
+      this.selectedEvents = newSelected;
+    }
+
+    this.selectedEvents.forEach((s) => {
+      if (s && s.groupId) {
+        delete s.groupId;
+        delete s.groupColor;
+        delete s.groupName;
+      }
     });
 
-    this.selectedEvents = newSelected;
+    cleanupOrphanGroups(this.sequences);
+
     this.renderTracks();
 
     if (this.selectedEvents.length > 0) {
       this.inspector.show(
-        this.selectedEvents[this.selectedEvents.length - 1]
+        this.selectedEvents[this.selectedEvents.length - 1],
+        this.selectedEvents
       );
     } else {
       this.inspector.hide();
     }
+    this.emitSelectionChanged();
 
     const currentTime = this.showDirector ? this.showDirector.elapsedTime : 0;
     this.showDirector.loadScript(this.getFlattenedSequences());
@@ -1656,16 +1660,22 @@ export class TimelineEditor {
     ) {
       this.saveHistoryState();
 
-      const newPastedEvents = [];
-      this.clipboardEvents.forEach((item) => {
+      const newPastedEvents = this.clipboardEvents.map((item) => {
         const newEvent = JSON.parse(
           JSON.stringify(item.event)
         );
         newEvent.time = Math.round(
           (this.anchorTime + item.offset) * 10
         ) / 10;
+        return newEvent;
+      });
+
+      remapGroupIdsForCopy(
+        newPastedEvents,
+        this.sequences
+      );
+      newPastedEvents.forEach((newEvent) => {
         this.sequences.push(newEvent);
-        newPastedEvents.push(newEvent);
       });
 
       this.selectedEvents = newPastedEvents;
@@ -1674,7 +1684,10 @@ export class TimelineEditor {
         const primary = newPastedEvents[
           newPastedEvents.length - 1
         ];
-        this.inspector.show(primary);
+        this.inspector.show(
+          primary,
+          this.selectedEvents
+        );
       }
 
       this.renderTracks();
@@ -1698,6 +1711,7 @@ export class TimelineEditor {
       this.selectedEvents.forEach((s) => {
         s._deleted = true;
       });
+      cleanupOrphanGroups(this.sequences);
       this.selectedEvents = [];
       this.inspector.hide();
       this.renderTracks();
@@ -2711,59 +2725,54 @@ export class TimelineEditor {
   }
 
   assignTracks() {
-    const audioSequences = [...this.sequences].filter(s => !s._deleted && s.type === 'audio').sort((a, b) => a.time - b.time);
-    const otherSequences = [...this.sequences].filter(s => !s._deleted && s.type !== 'audio').sort((a, b) => a.time - b.time);
+    const audioSequences = this.sequences.filter((s) => !s._deleted && s.type === 'audio');
+    const otherSequences = this.sequences.filter((s) => !s._deleted && s.type !== 'audio');
 
-    let audioRows = [];
-    audioSequences.forEach(seq => {
-      const start = seq.time;
-      const visualDurationVal = seq.uiDuration !== undefined ? seq.uiDuration : (seq.duration || 0);
-      const visualDuration = Math.max(visualDurationVal, this.minBlockWidth / this.pixelsPerSecond);
-      const end = start + visualDuration + 0.1;
+    const audioRowCount = assignGroupAwareRows(
+      audioSequences,
+      (seq) => {
+        const start = seq.time;
+        const visualDurationVal = seq.uiDuration !== undefined
+          ? seq.uiDuration
+          : (seq.duration || 0);
+        const visualDuration = Math.max(
+          visualDurationVal,
+          this.minBlockWidth / this.pixelsPerSecond
+        );
+        return {
+          start,
+          end: start + visualDuration + 0.1
+        };
+      },
+      0
+    );
 
-      let placed = false;
-      for (let i = 0; i < audioRows.length; i++) {
-        if (audioRows[i] <= start) {
-          seq._trackRow = i;
-          audioRows[i] = end;
-          placed = true;
-          break;
+    const reservedAudioRows = Math.max(
+      1,
+      audioRowCount
+    );
+
+    assignGroupAwareRows(
+      otherSequences,
+      (seq) => {
+        const start = seq.time;
+        let durationVal = seq.duration || 0;
+        if (isFireworkLifecycleEvent(seq)) {
+          durationVal = getFireworkLifespan(seq).totalVisualDuration;
+        } else if (seq.uiDuration !== undefined) {
+          durationVal = seq.uiDuration;
         }
-      }
-      if (!placed) {
-        seq._trackRow = audioRows.length;
-        audioRows.push(end);
-      }
-    });
-
-    const reservedAudioRows = Math.max(1, audioRows.length);
-
-    let otherRows = [];
-    otherSequences.forEach(seq => {
-      const start = seq.time;
-      let durationVal = seq.duration || 0;
-      if (isFireworkLifecycleEvent(seq)) {
-        durationVal = getFireworkLifespan(seq).totalVisualDuration;
-      } else if (seq.uiDuration !== undefined) {
-        durationVal = seq.uiDuration;
-      }
-      const visualDuration = Math.max(durationVal, this.minBlockWidth / this.pixelsPerSecond);
-      const end = start + visualDuration + 0.1;
-
-      let placed = false;
-      for (let i = 0; i < otherRows.length; i++) {
-        if (otherRows[i] <= start) {
-          seq._trackRow = reservedAudioRows + i;
-          otherRows[i] = end;
-          placed = true;
-          break;
-        }
-      }
-      if (!placed) {
-        seq._trackRow = reservedAudioRows + otherRows.length;
-        otherRows.push(end);
-      }
-    });
+        const visualDuration = Math.max(
+          durationVal,
+          this.minBlockWidth / this.pixelsPerSecond
+        );
+        return {
+          start,
+          end: start + visualDuration + 0.1
+        };
+      },
+      reservedAudioRows
+    );
   }
 
   initMarqueeBox() {
@@ -2787,6 +2796,12 @@ export class TimelineEditor {
     // Clean up selectedEvents to remove any deleted or missing sequences
     this.selectedEvents = this.selectedEvents.filter(s => !s._deleted && this.sequences.includes(s));
 
+    const selectedGroupIds = new Set(
+      this.selectedEvents
+        .filter((s) => s && s.groupId)
+        .map((s) => s.groupId)
+    );
+
     this.sequences.filter(s => !s._deleted).forEach(seq => {
       const block = document.createElement('div');
       this.blockDomMap.set(seq, block);
@@ -2795,6 +2810,24 @@ export class TimelineEditor {
       block.dataset.selected = this.selectedEvents.includes(seq)
         ? 'true'
         : 'false';
+      if (seq.groupId) {
+        block.dataset.groupId = seq.groupId;
+        if (block.classList && typeof block.classList.add === 'function') {
+          block.classList.add('timeline-block-grouped');
+          if (
+            !this.selectedEvents.includes(seq) &&
+            selectedGroupIds.has(seq.groupId)
+          ) {
+            block.classList.add('timeline-block-group-sibling');
+          }
+        }
+        if (typeof block.style.setProperty === 'function') {
+          block.style.setProperty(
+            '--group-accent',
+            resolveGroupColor(seq.groupColor)
+          );
+        }
+      }
       const startX = seq.time * this.pixelsPerSecond;
       const isFirework = isFireworkLifecycleEvent(seq);
       const lifespan = isFirework ? getFireworkLifespan(seq) : null;
@@ -2817,6 +2850,9 @@ export class TimelineEditor {
         : (this.selectedEvents.includes(seq)
             ? '2px solid #00ffcc'
             : '1px solid rgba(0,0,0,0.5)');
+      if (seq.groupId) {
+        block.style.borderLeft = `4px solid ${resolveGroupColor(seq.groupColor)}`;
+      }
       block.style.display = 'flex';
       block.style.alignItems = isFirework ? 'stretch' : 'center';
       block.style.padding = isFirework ? '0' : '0 4px';
@@ -3170,13 +3206,40 @@ export class TimelineEditor {
           return;
         }
 
-        // If clicked event is not already selected, clear select list and select this one.
-        // If it IS already selected, keep selection (so we can drag them together).
-        if (!this.selectedEvents.includes(seq)) {
+        const now = Date.now();
+        const isRapidDoubleClick = Boolean(
+          seq.groupId &&
+          this._lastGroupClick &&
+          this._lastGroupClick.seq === seq &&
+          (now - this._lastGroupClick.time) < editorConfig.timeline.doubleClickMs
+        );
+
+        if (isRapidDoubleClick) {
+          this._lastGroupClick = null;
           this.selectedEvents = [seq];
           this.emitSelectionChanged();
+        } else {
+          this._lastGroupClick = seq.groupId
+            ? { seq, time: now }
+            : null;
+          // If clicked event is not already selected, select its whole group (if grouped) or just this event.
+          // If it IS already selected, keep selection (allows dragging whole group OR dragging a double-click-isolated block).
+          if (!this.selectedEvents.includes(seq)) {
+            if (seq.groupId) {
+              this.selectedEvents = getGroupMembers(
+                this.sequences,
+                seq.groupId
+              );
+            } else {
+              this.selectedEvents = [seq];
+            }
+            this.emitSelectionChanged();
+          }
         }
-        this.inspector.show(seq);
+        this.inspector.show(
+          seq,
+          this.selectedEvents
+        );
 
         this.isDragging = true;
         this.draggedEvent = seq;
@@ -3189,6 +3252,21 @@ export class TimelineEditor {
         this.dragOffsetX = e.clientX - block.getBoundingClientRect().left;
         this.renderTracks(); // to update border
         block.style.cursor = 'grabbing';
+      });
+
+      block.addEventListener('dblclick', (e) => {
+        if (e.button !== 0 || !seq.groupId) {
+          return;
+        }
+        e.stopPropagation();
+        this._lastGroupClick = null;
+        this.selectedEvents = [seq];
+        this.inspector.show(
+          seq,
+          this.selectedEvents
+        );
+        this.renderTracks();
+        this.emitSelectionChanged();
       });
 
       const resizeHandle = document.createElement('div');
@@ -3716,7 +3794,7 @@ export class TimelineEditor {
       ? 0
       : (this.showDirector ? this.showDirector.elapsedTime : 0);
 
-    this.sequences = data;
+    this.sequences = expandLegacyGroupBlocks(data);
     this.filename = filename;
     if (filePath !== undefined) {
       this.currentFilePath = filePath;

@@ -21,23 +21,51 @@ describe('TimelineEditor Grouping Logic', () => {
     vi.stubGlobal('requestAnimationFrame', vi.fn());
 
     // Stub basic document methods to prevent DOM exceptions during initDOM
-    const mockElement = {
-      style: {},
-      dataset: {},
-      appendChild: vi.fn(),
-      addEventListener: vi.fn(),
-      getBoundingClientRect: vi.fn().mockReturnValue({ left: 0, top: 0, width: 800, height: 600 }),
-      classList: { add: vi.fn(), remove: vi.fn() },
-      click: vi.fn(),
-      title: '',
+    const createMockElement = () => {
+      const listeners = {};
+      const classes = new Set();
+      return {
+        style: {
+          setProperty: vi.fn()
+        },
+        dataset: {},
+        appendChild: vi.fn(),
+        addEventListener: vi.fn((ev, cb) => {
+          if (!listeners[ev]) {
+            listeners[ev] = [];
+          }
+          listeners[ev].push(cb);
+        }),
+        dispatchEvent(ev, eventObj = {}) {
+          for (const cb of (listeners[ev] || [])) {
+            cb({
+              button: 0,
+              clientX: 10,
+              clientY: 10,
+              ctrlKey: false,
+              shiftKey: false,
+              stopPropagation: vi.fn(),
+              ...eventObj
+            });
+          }
+        },
+        getBoundingClientRect: vi.fn().mockReturnValue({ left: 0, top: 0, width: 800, height: 600 }),
+        classList: {
+          add: vi.fn((c) => classes.add(c)),
+          remove: vi.fn((c) => classes.delete(c)),
+          contains: vi.fn((c) => classes.has(c))
+        },
+        click: vi.fn(),
+        title: ''
+      };
     };
 
     vi.stubGlobal('document', {
-      createElement: vi.fn().mockReturnValue(mockElement),
+      createElement: vi.fn(() => createMockElement()),
       body: {
-        appendChild: vi.fn(),
+        appendChild: vi.fn()
       },
-      addEventListener: vi.fn(),
+      addEventListener: vi.fn()
     });
 
     vi.stubGlobal('window', {
@@ -85,31 +113,40 @@ describe('TimelineEditor Grouping Logic', () => {
     expect(flat[2].time).toBe(10.0);
   });
 
-  it('should group selected items correctly', () => {
+  it('should group selected items in-place with shared groupId and groupColor', () => {
     const editor = new TimelineEditor(mockShowDirector, mockHotkeyManager);
-    
+
     const item1 = { time: 4.0, duration: 2.0, type: 'sequence', preset: 'strobe' };
     const item2 = { time: 5.0, duration: 3.0, type: 'sequence', preset: 'crackle' };
-    
+
     editor.sequences = [item1, item2];
     editor.selectedEvents = [item1, item2];
 
     editor.groupSelected();
 
-    expect(editor.sequences.length).toBe(1);
-    const group = editor.sequences[0];
-    expect(group.type).toBe('group');
-    expect(group.time).toBe(4.0);
-    expect(group.duration).toBe(4.0); // maxEndTime (5.0 + 3.0) - minTime (4.0) = 4.0
-    expect(group.children.length).toBe(2);
-    expect(group.children[0].timeOffset).toBe(0.0);
-    expect(group.children[1].timeOffset).toBe(1.0);
+    expect(editor.sequences.length).toBe(2);
+    expect(item1.time).toBe(4.0);
+    expect(item2.time).toBe(5.0);
+    expect(item1.groupId).toBeTruthy();
+    expect(item1.groupId).toBe(item2.groupId);
+    expect(item1.groupColor).toBeTruthy();
+    expect(item1.groupColor).toBe(item2.groupColor);
   });
 
-  it('should ungroup selected group correctly', () => {
+  it('should ungroup linked blocks and still support legacy collapsed group blocks', () => {
     const editor = new TimelineEditor(mockShowDirector, mockHotkeyManager);
-    
-    const group = {
+
+    const item1 = { time: 4.0, type: 'sequence', preset: 'strobe', groupId: 'g1', groupColor: '#f59e0b' };
+    const item2 = { time: 6.0, type: 'sequence', preset: 'crackle', groupId: 'g1', groupColor: '#f59e0b' };
+    editor.sequences = [item1, item2];
+    editor.selectedEvents = [item1, item2];
+
+    editor.ungroupSelected();
+    expect(editor.sequences.length).toBe(2);
+    expect(item1.groupId).toBeUndefined();
+    expect(item2.groupId).toBeUndefined();
+
+    const legacyGroup = {
       time: 10.0,
       type: 'group',
       duration: 5.0,
@@ -119,8 +156,8 @@ describe('TimelineEditor Grouping Logic', () => {
       ]
     };
 
-    editor.sequences = [group];
-    editor.selectedEvents = [group];
+    editor.sequences = [legacyGroup];
+    editor.selectedEvents = [legacyGroup];
 
     editor.ungroupSelected();
 
@@ -131,23 +168,60 @@ describe('TimelineEditor Grouping Logic', () => {
     expect(editor.sequences[1].preset).toBe('crackle');
   });
 
-  it('should recursively clean group block and children in cleanSequence', () => {
+  it('should select whole group on single click and isolate 1 block on double click', () => {
     const editor = new TimelineEditor(mockShowDirector, mockHotkeyManager);
-    
-    const group = {
+
+    const item1 = { time: 2.0, duration: 2.0, type: 'sequence', preset: 'strobe', groupId: 'grp-1', groupColor: '#f59e0b' };
+    const item2 = { time: 5.0, duration: 2.0, type: 'sequence', preset: 'crackle', groupId: 'grp-1', groupColor: '#f59e0b' };
+    const item3 = { time: 9.0, duration: 2.0, type: 'sequence', preset: 'peony' };
+
+    editor.sequences = [item1, item2, item3];
+    editor.selectedEvents = [];
+    editor.renderTracks();
+
+    const block1 = editor.blockDomMap.get(item1);
+    expect(block1.classList.contains('timeline-block-grouped')).toBe(true);
+
+    // Single click on item1 selects both item1 and item2
+    block1.dispatchEvent('mousedown');
+    expect(editor.selectedEvents).toEqual([item1, item2]);
+
+    // Double click on item1 isolates only item1
+    editor.blockDomMap.get(item1).dispatchEvent('dblclick');
+    expect(editor.selectedEvents).toEqual([item1]);
+    expect(editor.blockDomMap.get(item2).classList.contains('timeline-block-group-sibling')).toBe(true);
+
+    // Pressing mousedown on already-isolated item1 (after double-click window) keeps only item1 selected so user can drag it alone
+    editor._lastGroupClick = null;
+    editor.blockDomMap.get(item1).dispatchEvent('mousedown');
+    expect(editor.selectedEvents).toEqual([item1]);
+
+    // Rapid 2nd mousedown within 350ms (real browser DOM-rebuild double-click) also isolates item1
+    editor._lastGroupClick = null;
+    editor.selectedEvents = [];
+    editor.renderTracks();
+    editor.blockDomMap.get(item1).dispatchEvent('mousedown');
+    expect(editor.selectedEvents).toEqual([item1, item2]);
+    editor.blockDomMap.get(item1).dispatchEvent('mousedown');
+    expect(editor.selectedEvents).toEqual([item1]);
+  });
+
+  it('should preserve groupId and strip transient fields in cleanSequence', () => {
+    const editor = new TimelineEditor(mockShowDirector, mockHotkeyManager);
+
+    const seq = {
       time: 10.0,
-      type: 'group',
+      type: 'sequence',
+      groupId: 'grp-1',
+      groupColor: '#f59e0b',
       _trackRow: 2,
-      _deleted: false,
-      children: [
-        { timeOffset: 0.0, type: 'sequence', _trackRow: 3, _deleted: false }
-      ]
+      _deleted: false
     };
 
-    const cleaned = editor.cleanSequence(group);
+    const cleaned = editor.cleanSequence(seq);
     expect(cleaned._trackRow).toBeUndefined();
     expect(cleaned._deleted).toBeUndefined();
-    expect(cleaned.children[0]._trackRow).toBeUndefined();
-    expect(cleaned.children[0]._deleted).toBeUndefined();
+    expect(cleaned.groupId).toBe('grp-1');
+    expect(cleaned.groupColor).toBe('#f59e0b');
   });
 });
