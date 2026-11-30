@@ -102,6 +102,13 @@ export class InspectorSectionGuideFlow {
       return;
     }
     if (
+      typeof inspector.setActiveTab === 'function' &&
+      inspector.activeTab &&
+      inspector.activeTab !== 'all'
+    ) {
+      inspector.setActiveTab('all');
+    }
+    if (
       inspector.collapsedGroups &&
       inspector.collapsedGroups[this.config.groupKey] === true
     ) {

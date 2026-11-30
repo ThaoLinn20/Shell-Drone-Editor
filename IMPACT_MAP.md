@@ -15,7 +15,7 @@ This document is the architectural dependency and blast-radius map for `shell-dr
 ## 2. Core Feature Pipelines & File Coupling
 
 ### A. Show Playback & Launch Pipeline (Shell + Comet)
-1. **UI Authoring**: [PropertyInspector.js](./src/ui/PropertyInspector.js) edits event properties on timeline blocks.
+1. **UI Authoring**: [PropertyInspector.js](./src/ui/PropertyInspector.js) (orchestrated with [InspectorGroupMeta.js](./src/ui/inspector/InspectorGroupMeta.js), [InspectorHeaderBuilder.js](./src/ui/inspector/InspectorHeaderBuilder.js), and [InspectorAccordionHelper.js](./src/ui/inspector/InspectorAccordionHelper.js)) edits event properties on timeline blocks.
 2. **Timeline & Sequencing**: [FireworkSequencer.js](./src/directors/FireworkSequencer.js) expands patterns into timed launch tasks.
    - **Critical Coupling**: `playPattern` (shells) and `playCometSequence` (comets) are two separate branches inside `FireworkSequencer.js`. Any new effect flag, multiplier, or trail parameter added to one branch MUST be forwarded in the other.
 3. **Dispatch & Execution**: [ShowDirector.js](./src/directors/ShowDirector.js) -> [ShowEventDispatcher.js](./src/directors/ShowEventDispatcher.js) -> `FireworkSystem.js` / `CometSystem.js` (in `../firework-engine`). Legacy `droneshow` blocks in old show JSON files are safely skipped without crashing playback.

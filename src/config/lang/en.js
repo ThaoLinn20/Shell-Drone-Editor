@@ -985,6 +985,10 @@ export default {
     inspector: {
       title: "Property Inspector",
       batchTitle: "Batch Property Inspector",
+      tabAll: "All",
+      tabCore: "Core",
+      tabLook: "Look",
+      tabMotion: "Motion",
       batchSubtitle: "Editing {count} selected blocks",
       batchNote: "Changes apply to all selected blocks",
       previewBtn: "Preview Sequence",

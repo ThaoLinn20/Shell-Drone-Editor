@@ -875,17 +875,124 @@ code {
   text-align: center;
   margin-top: 30px;
 }
+.inspector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.inspector-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.inspector-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.inspector-icon-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.inspector-icon-action-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.inspector-help-btn.inspector-icon-action-btn {
+  color: #38bdf8;
+}
+
+.inspector-help-btn.inspector-icon-action-btn:hover {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+
+.inspector-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.inspector-tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.inspector-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.inspector-tab-btn.is-active {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.inspector-tab-active-dot,
+.inspector-group-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 .inspector-accordion {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
-  margin-bottom: 10px;
-  background: rgba(255, 255, 255, 0.01);
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.015);
   overflow: hidden;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
+
+.inspector-accordion.is-tab-hidden {
+  display: none;
+}
+
 .inspector-accordion-header {
-  background: rgba(255, 255, 255, 0.04);
-  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 10px;
   font-size: 12px;
   font-weight: bold;
   color: #e0e0e0;
@@ -895,23 +1002,61 @@ code {
   align-items: center;
   user-select: none;
   border-bottom: 1px solid transparent;
-  transition: background 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+
 .inspector-accordion-header:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.07);
   color: #fff;
 }
+
 .inspector-accordion-header.active {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(52, 152, 219, 0.1);
-  color: #3498db;
+  background: rgba(56, 189, 248, 0.09);
+  color: #7dd3fc;
 }
+
+.inspector-accordion-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.inspector-accordion-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.inspector-accordion-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.inspector-accordion.is-collapsed .inspector-accordion-collapse {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .inspector-accordion-content {
-  padding: 12px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 9px 10px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
   align-items: end;
+  transition: padding 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.inspector-accordion.is-collapsed .inspector-accordion-content {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .inspector-field-span-2 {
   grid-column: span 2;

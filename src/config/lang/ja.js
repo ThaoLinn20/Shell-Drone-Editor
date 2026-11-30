@@ -976,6 +976,10 @@ export default {
     inspector: {
       title: "属性インスペクタ",
       batchTitle: "一括属性編集",
+      tabAll: "すべて",
+      tabCore: "基本",
+      tabLook: "見た目",
+      tabMotion: "動き",
       batchSubtitle: "選択中の {count} 個のブロックを一括編集中",
       batchNote: "変更は選択されたすべてのブロックに適用されます",
       previewBtn: "シーケンスを試射",

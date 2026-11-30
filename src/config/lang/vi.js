@@ -985,6 +985,10 @@ export default {
     inspector: {
       title: "Thông tin thuộc tính",
       batchTitle: "Chỉnh sửa chung thuộc tính",
+      tabAll: "Tất cả",
+      tabCore: "Cơ bản",
+      tabLook: "Hiệu ứng",
+      tabMotion: "Chuyển động",
       batchSubtitle: "Đang chỉnh sửa chung {count} block đã chọn",
       batchNote: "Thay đổi sẽ áp dụng cho tất cả block đã chọn",
       previewBtn: "Xem thử Sequence",

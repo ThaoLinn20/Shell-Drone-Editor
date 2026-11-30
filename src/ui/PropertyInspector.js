@@ -20,6 +20,16 @@ import { ActiveEffectsTimeline } from './ActiveEffectsTimeline.js';
 import { FIREWORK_CONFIG } from '../config/fireworks.js';
 import { showToast } from '../utils/Toast.js';
 import { customConfirm } from './utils/Modal.js';
+import {
+  buildInspectorHeader,
+  buildInspectorBatchBanner,
+  buildInspectorTabsBar
+} from './inspector/InspectorHeaderBuilder.js';
+import {
+  isGroupVisibleInTab,
+  hasGroupActiveConfig
+} from './inspector/InspectorGroupMeta.js';
+import { applyAccordionCollapsedState } from './inspector/InspectorAccordionHelper.js';
 
 function formatOptionLabelFallback(rawKey) {
   if (rawKey === '' || rawKey === undefined || rawKey === null) return '';
@@ -161,6 +171,9 @@ export class PropertyInspector {
     this.activeStageIndex = 0;
     this.collapsedGroups = {}; // Keep track of open/closed states
     this.showHelpState = {}; // Keep track of help banner visibility states
+    this.activeTab = 'all';
+    this.accordionRefs = [];
+    this.tabButtons = [];
 
     this.container.className = 'property-inspector-panel';
     this.container.style.position = 'fixed';
@@ -874,128 +887,68 @@ export class PropertyInspector {
     this.container.appendChild(previewBar);
   }
 
+  setActiveTab(tabId) {
+    this.activeTab = tabId || 'all';
+    for (const btn of (this.tabButtons || [])) {
+      const isActive = btn.dataset && btn.dataset.tabId === this.activeTab;
+      if (btn.classList) {
+        if (typeof btn.classList.toggle === 'function') {
+          btn.classList.toggle(
+            'is-active',
+            isActive
+          );
+        } else if (isActive && typeof btn.classList.add === 'function') {
+          btn.classList.add('is-active');
+        } else if (!isActive && typeof btn.classList.remove === 'function') {
+          btn.classList.remove('is-active');
+        }
+      }
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute(
+          'aria-selected',
+          String(isActive)
+        );
+      }
+    }
+
+    for (const ref of (this.accordionRefs || [])) {
+      const visible = isGroupVisibleInTab(
+        ref.groupKey,
+        this.activeTab
+      );
+      if (ref.accordion && ref.accordion.classList) {
+        if (typeof ref.accordion.classList.toggle === 'function') {
+          ref.accordion.classList.toggle(
+            'is-tab-hidden',
+            !visible
+          );
+        } else if (!visible && typeof ref.accordion.classList.add === 'function') {
+          ref.accordion.classList.add('is-tab-hidden');
+        } else if (visible && typeof ref.accordion.classList.remove === 'function') {
+          ref.accordion.classList.remove('is-tab-hidden');
+        }
+      }
+    }
+  }
+
   renderBody() {
     this.container.innerHTML = '';
-
-    const headerWrapper = document.createElement('div');
-    headerWrapper.className = 'inspector-header';
-    headerWrapper.style.display = 'flex';
-    headerWrapper.style.justifyContent = 'space-between';
-    headerWrapper.style.alignItems = 'center';
-    headerWrapper.style.marginBottom = '12px';
-    headerWrapper.style.paddingBottom = '8px';
-    headerWrapper.style.borderBottom = '1px solid rgba(255, 255, 255, 0.1)';
+    this.accordionRefs = [];
+    this.tabButtons = [];
 
     const isBatch = this.isBatchMode();
-    const titleEl = document.createElement('h3');
-    titleEl.className = 'inspector-title';
-    titleEl.textContent = isBatch
-      ? `${t('editor.inspector.batchTitle') || 'Batch Property Inspector'} (${this.selectedEvents.length})`
-      : (t('editor.inspector.title') || 'Property Inspector');
-    titleEl.style.margin = '0';
-    titleEl.style.fontSize = '14px';
-    titleEl.style.fontWeight = 'bold';
-    titleEl.style.color = isBatch ? '#ffb703' : '#00e5ff';
-
-    const helpBtn = document.createElement('button');
-    helpBtn.className = 'inspector-help-btn';
-    helpBtn.textContent = t('editor.inspectorTour.helpBtn') || 'Hướng dẫn';
-    helpBtn.title = t('editor.inspectorTour.helpBtnTooltip') || 'Xem hướng dẫn bảng thuộc tính';
-    helpBtn.style.background = 'rgba(0, 229, 255, 0.12)';
-    helpBtn.style.border = '1px solid rgba(0, 229, 255, 0.4)';
-    helpBtn.style.color = '#00e5ff';
-    helpBtn.style.padding = '3px 8px';
-    helpBtn.style.borderRadius = '3px';
-    helpBtn.style.cursor = 'pointer';
-    helpBtn.style.fontSize = '11px';
-    helpBtn.style.fontFamily = 'inherit';
-    helpBtn.style.transition = 'all 0.15s ease';
-
-    helpBtn.addEventListener('mouseenter', () => {
-      helpBtn.style.background = 'rgba(0, 229, 255, 0.25)';
-      helpBtn.style.borderColor = '#00e5ff';
+    const headerWrapper = buildInspectorHeader({
+      isBatch,
+      selectedCount: this.selectedEvents.length,
+      onHelpClick: this.onHelpClick,
+      onClose: () => this.hide()
     });
-    helpBtn.addEventListener('mouseleave', () => {
-      helpBtn.style.background = 'rgba(0, 229, 255, 0.12)';
-      helpBtn.style.borderColor = 'rgba(0, 229, 255, 0.4)';
-    });
-    helpBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (typeof this.onHelpClick === 'function') {
-        this.onHelpClick();
-      } else {
-        globalEventBus.emit('timeline:request-inspector-tour');
-      }
-    });
-
-    const headerActions = document.createElement('div');
-    headerActions.style.display = 'flex';
-    headerActions.style.alignItems = 'center';
-    headerActions.style.gap = '8px';
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'inspector-close-btn';
-    closeBtn.textContent = '×';
-    closeBtn.title = t('common.close') || 'Close';
-    closeBtn.style.background = 'transparent';
-    closeBtn.style.border = 'none';
-    closeBtn.style.color = 'rgba(255, 255, 255, 0.6)';
-    closeBtn.style.fontSize = '18px';
-    closeBtn.style.fontWeight = 'bold';
-    closeBtn.style.lineHeight = '1';
-    closeBtn.style.cursor = 'pointer';
-    closeBtn.style.padding = '0 4px';
-    closeBtn.addEventListener(
-      'mouseenter',
-      () => {
-        closeBtn.style.color = '#fff';
-      }
-    );
-    closeBtn.addEventListener(
-      'mouseleave',
-      () => {
-        closeBtn.style.color = 'rgba(255, 255, 255, 0.6)';
-      }
-    );
-    closeBtn.addEventListener(
-      'click',
-      (e) => {
-        e.stopPropagation();
-        this.hide();
-      }
-    );
-
-    headerActions.appendChild(helpBtn);
-    headerActions.appendChild(closeBtn);
-    headerWrapper.appendChild(titleEl);
-    headerWrapper.appendChild(headerActions);
     this.container.appendChild(headerWrapper);
 
     if (isBatch) {
-      const batchBanner = document.createElement('div');
-      batchBanner.className = 'inspector-batch-banner';
-      batchBanner.style.background = 'rgba(255, 183, 3, 0.12)';
-      batchBanner.style.border = '1px solid rgba(255, 183, 3, 0.35)';
-      batchBanner.style.borderRadius = '6px';
-      batchBanner.style.padding = '8px 10px';
-      batchBanner.style.marginBottom = '12px';
-      batchBanner.style.fontSize = '11px';
-      batchBanner.style.color = '#ffb703';
-      batchBanner.style.lineHeight = '1.4';
-
-      const bannerTitle = document.createElement('div');
-      bannerTitle.style.fontWeight = 'bold';
-      const subTemplate = t('editor.inspector.batchSubtitle') || 'Editing {count} selected blocks';
-      bannerTitle.textContent = subTemplate.replace('{count}', this.selectedEvents.length);
-
-      const bannerDesc = document.createElement('div');
-      bannerDesc.style.color = '#cbd5e1';
-      bannerDesc.style.fontSize = '10px';
-      bannerDesc.style.marginTop = '2px';
-      bannerDesc.textContent = t('editor.inspector.batchNote') || 'Changes apply to all selected blocks';
-
-      batchBanner.appendChild(bannerTitle);
-      batchBanner.appendChild(bannerDesc);
+      const batchBanner = buildInspectorBatchBanner(
+        this.selectedEvents.length
+      );
       this.container.appendChild(batchBanner);
     }
 
@@ -1060,6 +1013,19 @@ export class PropertyInspector {
     }
     const groups = this.getSchema()[typeKey];
 
+    if (typeKey === 'event') {
+      const {
+        tabsBar,
+        tabButtons
+      } = buildInspectorTabsBar({
+        activeTab: this.activeTab,
+        selectedEvent: this.selectedEvent,
+        onSelectTab: (tabId) => this.setActiveTab(tabId)
+      });
+      this.tabButtons = tabButtons;
+      this.container.appendChild(tabsBar);
+    }
+
     groups.forEach(group => {
       // Check visibility condition
       if (group.visibleIf && !group.visibleIf(this.selectedEvent)) {
@@ -1069,6 +1035,17 @@ export class PropertyInspector {
       const accordion = document.createElement('div');
       accordion.className = `inspector-accordion inspector-group-${group.groupKey}`;
       accordion.dataset.groupKey = group.groupKey;
+      if (
+        typeKey === 'event' &&
+        !isGroupVisibleInTab(
+          group.groupKey,
+          this.activeTab
+        )
+      ) {
+        if (accordion.classList && typeof accordion.classList.add === 'function') {
+          accordion.classList.add('is-tab-hidden');
+        }
+      }
 
       const header = document.createElement('div');
       const isCollapsed = this.collapsedGroups[group.groupKey] === true;
@@ -1082,6 +1059,17 @@ export class PropertyInspector {
       const titleSpan = document.createElement('span');
       titleSpan.textContent = t(`editor.inspector.groups.${group.groupKey}`);
       titleWrapper.appendChild(titleSpan);
+
+      if (
+        hasGroupActiveConfig(
+          group.groupKey,
+          this.selectedEvent
+        )
+      ) {
+        const activeDot = document.createElement('span');
+        activeDot.className = 'inspector-group-active-dot';
+        titleWrapper.appendChild(activeDot);
+      }
 
       if (group.groupKey === 'geometryOffsets') {
         const helpIcon = document.createElement('span');
@@ -1101,16 +1089,14 @@ export class PropertyInspector {
       }
 
       const arrowSpan = document.createElement('span');
-      arrowSpan.textContent = isCollapsed ? '▶' : '▼';
+      arrowSpan.className = 'inspector-accordion-chevron';
+      arrowSpan.innerHTML =
+        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="4 6 8 10 12 6"></polyline>' +
+        '</svg>';
 
       header.appendChild(titleWrapper);
       header.appendChild(arrowSpan);
-
-      header.addEventListener('click', () => {
-        this.collapsedGroups[group.groupKey] = !isCollapsed;
-        this.render();
-      });
-
       accordion.appendChild(header);
 
       if (group.groupKey === 'geometryOffsets' && this.showHelpState[group.groupKey]) {
@@ -1120,9 +1106,38 @@ export class PropertyInspector {
         accordion.appendChild(helpBanner);
       }
 
-      if (!isCollapsed) {
-        const content = document.createElement('div');
-        content.className = 'inspector-accordion-content';
+      const collapseWrapper = document.createElement('div');
+      collapseWrapper.className = 'inspector-accordion-collapse';
+
+      const content = document.createElement('div');
+      content.className = 'inspector-accordion-content';
+
+      header.addEventListener('click', () => {
+        const nextCollapsed = !(this.collapsedGroups[group.groupKey] === true);
+        this.collapsedGroups[group.groupKey] = nextCollapsed;
+        applyAccordionCollapsedState({
+          accordion,
+          header,
+          collapseWrapper,
+          arrowSpan,
+          isCollapsed: nextCollapsed
+        });
+      });
+
+      applyAccordionCollapsedState({
+        accordion,
+        header,
+        collapseWrapper,
+        arrowSpan,
+        isCollapsed
+      });
+
+      this.accordionRefs.push({
+        groupKey: group.groupKey,
+        accordion
+      });
+
+      if (true) {
 
         if (group.customRender) {
           if (group.groupKey === 'beatSettings') {
@@ -1168,7 +1183,8 @@ export class PropertyInspector {
           });
         }
 
-        accordion.appendChild(content);
+        collapseWrapper.appendChild(content);
+        accordion.appendChild(collapseWrapper);
       }
 
       this.container.appendChild(accordion);

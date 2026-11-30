@@ -976,6 +976,10 @@ export default {
     inspector: {
       title: "属性面板",
       batchTitle: "批量属性编辑",
+      tabAll: "全部",
+      tabCore: "核心",
+      tabLook: "外观",
+      tabMotion: "动态",
       batchSubtitle: "正在批量编辑选中的 {count} 个事件块",
       batchNote: "修改将应用于所有选中的事件块",
       previewBtn: "立即预览序列",
