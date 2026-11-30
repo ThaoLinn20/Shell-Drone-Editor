@@ -333,22 +333,56 @@ describe('PropertyInspector Batch Second Burst Synchronization', () => {
     expect(eventB.secondBurst.childShells[0].tadpoleColor).toBe(eventA.secondBurst.childShells[0].tadpoleColor);
   });
 
-  it('should keep multi-nested stages un-batched when edited', () => {
+  it('should synchronize multi-nested stages properties and terminalFlareColor across batch targets', () => {
     const eventA = {
       id: 'a',
       type: 'sequence',
+      multiNested: true,
       stages: [
-        { shapeType: 'sphere', color: '#ff0000', delay: 0.0 },
-        { shapeType: 'ring', color: '#00ff00', delay: 0.5 }
+        {
+          shapeType: 'sphere',
+          dynamicsType: 'standard',
+          color: '#ff0000',
+          delay: 0.0,
+          scale: 1.0,
+          effects: ['terminal-flare'],
+          terminalFlare: true,
+          terminalFlareColor: 'random'
+        },
+        {
+          shapeType: 'ring',
+          dynamicsType: 'standard',
+          color: '#00ff00',
+          delay: 0.5,
+          scale: 0.8,
+          effects: []
+        }
       ]
     };
 
     const eventB = {
       id: 'b',
       type: 'sequence',
+      multiNested: true,
       stages: [
-        { shapeType: 'sphere', color: '#ff0000', delay: 0.0 },
-        { shapeType: 'ring', color: '#00ff00', delay: 0.5 }
+        {
+          shapeType: 'sphere',
+          dynamicsType: 'standard',
+          color: '#ff0000',
+          delay: 0.0,
+          scale: 1.0,
+          effects: ['terminal-flare'],
+          terminalFlare: true,
+          terminalFlareColor: 'random'
+        },
+        {
+          shapeType: 'ring',
+          dynamicsType: 'standard',
+          color: '#00ff00',
+          delay: 0.5,
+          scale: 0.8,
+          effects: []
+        }
       ]
     };
 
@@ -359,10 +393,26 @@ describe('PropertyInspector Batch Second Burst Synchronization', () => {
     const content = createMockElement('div');
     inspector.renderNestedStages(content);
 
-    // Modifying stage on eventA directly simulates user editing stage 0
-    eventA.stages[0].color = '#ffffff';
+    // 1. Changing stage starLifeMultiplier slider updates both eventA and eventB
+    const starLifeSlider = content.querySelector('.stage-star-life-slider');
+    expect(starLifeSlider).toBeDefined();
+    starLifeSlider.value = '2.25';
+    starLifeSlider.dispatchEvent({
+      type: 'input',
+      target: { value: '2.25' }
+    });
 
-    // eventB must remain completely untouched
-    expect(eventB.stages[0].color).toBe('#ff0000');
+    expect(eventA.stages[0].starLifeMultiplier).toBe(2.25);
+    expect(eventB.stages[0].starLifeMultiplier).toBe(2.25);
+
+    // 2. Clicking terminal flare color swatch updates terminalFlareColor on both eventA and eventB
+    const flareColorRow = content.querySelector('.inspector-terminal-flare-controls');
+    expect(flareColorRow).toBeDefined();
+    const flareSwatches = flareColorRow.querySelectorAll('.color-badge');
+    expect(flareSwatches.length).toBeGreaterThan(1);
+    flareSwatches[1].dispatchEvent('click');
+
+    expect(eventA.stages[0].terminalFlareColor).not.toBe('random');
+    expect(eventB.stages[0].terminalFlareColor).toBe(eventA.stages[0].terminalFlareColor);
   });
 });

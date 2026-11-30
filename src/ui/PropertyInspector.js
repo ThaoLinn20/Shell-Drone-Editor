@@ -3938,6 +3938,33 @@ export class PropertyInspector {
       this.activeStageIndex = 0;
     }
 
+    const getNestedTargets = () => this.getBatchTargets().filter(
+      (t) => t && t.type !== 'audio' && t.type !== 'group'
+    );
+
+    const mutateNestedTargets = (mutator) => {
+      for (const target of getNestedTargets()) {
+        mutator(target);
+      }
+    };
+
+    const mutateActiveStageTargets = (
+      stageIdx,
+      mutator
+    ) => {
+      for (const target of getNestedTargets()) {
+        if (!Array.isArray(target.stages) || target.stages.length === 0) {
+          target.stages = JSON.parse(JSON.stringify(stages));
+        }
+        if (!target.stages[stageIdx]) {
+          target.stages[stageIdx] = JSON.parse(
+            JSON.stringify(stages[stageIdx] || stages[0])
+          );
+        }
+        mutator(target.stages[stageIdx], target);
+      }
+    };
+
     const container = document.createElement('div');
     container.className = 'inspector-field-span-2';
     container.style.display = 'flex';
@@ -4196,11 +4223,13 @@ export class PropertyInspector {
         const selectedTpl = TEMPLATE_PRESETS.find(t => t.key === e.target.value);
         if (selectedTpl && selectedTpl.stages) {
           this.triggerUpdate('beforeChange');
-          event.preset = 'multi_nested';
-          event.multiNested = true;
-          event.nestingMode = selectedTpl.mode;
-          event.stages = JSON.parse(JSON.stringify(selectedTpl.stages));
-          event._selectedTemplateKey = selectedTpl.key;
+          mutateNestedTargets((target) => {
+            target.preset = 'multi_nested';
+            target.multiNested = true;
+            target.nestingMode = selectedTpl.mode;
+            target.stages = JSON.parse(JSON.stringify(selectedTpl.stages));
+            target._selectedTemplateKey = selectedTpl.key;
+          });
           this.activeStageIndex = 0;
           this.triggerUpdate();
           this.onUpdate();
@@ -4269,7 +4298,9 @@ export class PropertyInspector {
         () => {
           if (event.nestingMode !== m.key) {
             this.triggerUpdate('beforeChange');
-            event.nestingMode = m.key;
+            mutateNestedTargets((target) => {
+              target.nestingMode = m.key;
+            });
             this.triggerUpdate();
             this.render();
           }
@@ -4362,7 +4393,7 @@ export class PropertyInspector {
             '#ffffff',
             '#ff00ff'
           ];
-          stages.push({
+          const newStageTemplate = {
             shapeType: 'sphere',
             dynamicsType: 'standard',
             color: fallbackColors[nextIdx % fallbackColors.length],
@@ -4371,6 +4402,14 @@ export class PropertyInspector {
             particleCountMultiplier: 1.0,
             starLifeMultiplier: 1.0,
             effects: []
+          };
+          mutateNestedTargets((target) => {
+            if (!Array.isArray(target.stages) || target.stages.length === 0) {
+              target.stages = JSON.parse(JSON.stringify(stages));
+            }
+            if (target.stages.length < 5) {
+              target.stages.push(JSON.parse(JSON.stringify(newStageTemplate)));
+            }
           });
           this.activeStageIndex = stages.length - 1;
           this.triggerUpdate();
@@ -4505,7 +4544,18 @@ export class PropertyInspector {
             this.triggerUpdate('beforeChange');
             const clone = JSON.parse(JSON.stringify(stage));
             clone.delay = parseFloat(((clone.delay || 0) + 0.45).toFixed(2));
-            stages.splice(currentIdx + 1, 0, clone);
+            mutateNestedTargets((target) => {
+              if (!Array.isArray(target.stages) || target.stages.length === 0) {
+                target.stages = JSON.parse(JSON.stringify(stages));
+              }
+              if (target.stages.length < 5) {
+                target.stages.splice(
+                  currentIdx + 1,
+                  0,
+                  JSON.parse(JSON.stringify(clone))
+                );
+              }
+            });
             this.activeStageIndex = currentIdx + 1;
             this.triggerUpdate();
             this.render();
@@ -4532,7 +4582,11 @@ export class PropertyInspector {
           'click',
           () => {
             this.triggerUpdate('beforeChange');
-            stages.splice(currentIdx, 1);
+            mutateNestedTargets((target) => {
+              if (Array.isArray(target.stages) && target.stages.length > 2) {
+                target.stages.splice(currentIdx, 1);
+              }
+            });
             this.activeStageIndex = Math.max(0, currentIdx - 1);
             this.triggerUpdate();
             this.render();
@@ -4574,7 +4628,12 @@ export class PropertyInspector {
         fieldName: 'shapeType',
         onChange: (val) => {
           this.triggerUpdate('beforeChange');
-          stage.shapeType = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.shapeType = val;
+            }
+          );
           this.triggerUpdate();
         }
       });
@@ -4607,7 +4666,12 @@ export class PropertyInspector {
         fieldName: 'dynamicsType',
         onChange: (val) => {
           this.triggerUpdate('beforeChange');
-          stage.dynamicsType = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.dynamicsType = val;
+            }
+          );
           this.triggerUpdate();
         }
       });
@@ -4669,7 +4733,12 @@ export class PropertyInspector {
           'click',
           () => {
             this.triggerUpdate('beforeChange');
-            stage.color = c.hex;
+            mutateActiveStageTargets(
+              currentIdx,
+              (targetStage) => {
+                targetStage.color = c.hex;
+              }
+            );
             this.triggerUpdate();
             this.render();
           }
@@ -4692,7 +4761,12 @@ export class PropertyInspector {
         'change',
         (e) => {
           this.triggerUpdate('beforeChange');
-          stage.color = e.target.value;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.color = e.target.value;
+            }
+          );
           this.triggerUpdate();
           this.render();
         }
@@ -4756,7 +4830,12 @@ export class PropertyInspector {
         'input',
         (e) => {
           const val = parseFloat(e.target.value) || 0;
-          stage.delay = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.delay = val;
+            }
+          );
           delayNum.value = val;
           delayValText.textContent = `${val.toFixed(2)}s`;
           this.triggerUpdate();
@@ -4768,7 +4847,12 @@ export class PropertyInspector {
         (e) => {
           const val = parseFloat(e.target.value) || 0;
           this.triggerUpdate('beforeChange');
-          stage.delay = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.delay = val;
+            }
+          );
           delaySlider.value = val;
           delayValText.textContent = `${val.toFixed(2)}s`;
           this.triggerUpdate();
@@ -4834,7 +4918,12 @@ export class PropertyInspector {
         'input',
         (e) => {
           const val = parseFloat(e.target.value) || 1.0;
-          stage.scale = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.scale = val;
+            }
+          );
           scaleNum.value = val;
           scaleValText.textContent = `${val.toFixed(2)}x`;
           this.triggerUpdate();
@@ -4846,7 +4935,12 @@ export class PropertyInspector {
         (e) => {
           const val = parseFloat(e.target.value) || 1.0;
           this.triggerUpdate('beforeChange');
-          stage.scale = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.scale = val;
+            }
+          );
           scaleSlider.value = val;
           scaleValText.textContent = `${val.toFixed(2)}x`;
           this.triggerUpdate();
@@ -4915,7 +5009,12 @@ export class PropertyInspector {
         'input',
         (e) => {
           const val = parseFloat(e.target.value) || 1.0;
-          stage.particleCountMultiplier = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.particleCountMultiplier = val;
+            }
+          );
           particleNum.value = val;
           particleValText.textContent = `${val.toFixed(2)}x`;
           this.triggerUpdate();
@@ -4929,7 +5028,12 @@ export class PropertyInspector {
           if (isNaN(val)) val = 1.0;
           val = Math.max(0, val);
           this.triggerUpdate('beforeChange');
-          stage.particleCountMultiplier = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.particleCountMultiplier = val;
+            }
+          );
           particleSlider.value = Math.max(0.25, Math.min(3.0, val));
           particleNum.value = val;
           particleValText.textContent = `${val.toFixed(2)}x`;
@@ -5002,7 +5106,12 @@ export class PropertyInspector {
         'input',
         (e) => {
           const val = parseFloat(e.target.value) || 1.0;
-          stage.starLifeMultiplier = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.starLifeMultiplier = val;
+            }
+          );
           starLifeNum.value = val;
           starLifeValText.textContent = `${val.toFixed(2)}x`;
           this.triggerUpdate();
@@ -5016,7 +5125,12 @@ export class PropertyInspector {
           if (isNaN(val)) val = 1.0;
           val = Math.max(0.01, val);
           this.triggerUpdate('beforeChange');
-          stage.starLifeMultiplier = val;
+          mutateActiveStageTargets(
+            currentIdx,
+            (targetStage) => {
+              targetStage.starLifeMultiplier = val;
+            }
+          );
           starLifeSlider.value = Math.max(0.25, Math.min(3.0, val));
           starLifeNum.value = val;
           starLifeValText.textContent = `${val.toFixed(2)}x`;
@@ -5049,7 +5163,17 @@ export class PropertyInspector {
       this.renderSubTargetEffects(
         card,
         stage,
-        calculateStageDuration
+        calculateStageDuration,
+        {
+          onMutate: (applyFn) => {
+            this.triggerUpdate('beforeChange');
+            mutateActiveStageTargets(
+              currentIdx,
+              (targetStage) => applyFn(targetStage)
+            );
+            this.triggerUpdate();
+          }
+        }
       );
 
       container.appendChild(card);
