@@ -761,17 +761,7 @@ export class WaveCurveModal {
       1,
       0.01,
       (val) => {
-        if (selIndex === 0) {
-          const maxX = this.points.length > 1 ? this.points[1].x - 0.01 : 1.0;
-          pt.x = Math.max(0.0, Math.min(maxX, val));
-        } else if (selIndex === this.points.length - 1) {
-          const minX = this.points.length > 1 ? this.points[selIndex - 1].x + 0.01 : 0.0;
-          pt.x = Math.max(minX, Math.min(1.0, val));
-        } else {
-          const minX = this.points[selIndex - 1].x + 0.01;
-          const maxX = this.points[selIndex + 1].x - 0.01;
-          pt.x = Math.max(minX, Math.min(maxX, val));
-        }
+        pt.x = Math.max(0.0, Math.min(1.0, val));
         pt.angle = angleFromTrajectory(pt.launchX, pt.x, pt.y);
         this.render();
         this.updateSidebar();
@@ -1073,17 +1063,7 @@ export class WaveCurveModal {
           const normX = Math.max(0.0, Math.min(1.0, (pos.x - pad) / drawW));
           const normY = Math.max(0.0, Math.min(1.0, (groundY - pos.y) / drawH));
 
-          if (idx === 0) {
-            const maxX = this.points.length > 1 ? this.points[1].x - 0.01 : 1.0;
-            pt.x = Math.max(0.0, Math.min(maxX, normX));
-          } else if (idx === this.points.length - 1) {
-            const minX = this.points.length > 1 ? this.points[idx - 1].x + 0.01 : 0.0;
-            pt.x = Math.max(minX, Math.min(1.0, normX));
-          } else {
-            const minX = this.points[idx - 1].x + 0.01;
-            const maxX = this.points[idx + 1].x - 0.01;
-            pt.x = Math.max(minX, Math.min(maxX, normX));
-          }
+          pt.x = normX;
           pt.y = normY;
           if (!this.mortarsLocked) {
             pt.launchX = pt.x;
@@ -1097,18 +1077,7 @@ export class WaveCurveModal {
             const pt = this.points[idx];
 
             pt.y = Math.max(0.0, Math.min(1.0, initPt.y + deltaNormY));
-
-            if (idx === 0) {
-              const maxX = this.points.length > 1 ? this.points[1].x - 0.01 : 1.0;
-              pt.x = Math.max(0.0, Math.min(maxX, initPt.x + deltaNormX));
-            } else if (idx === this.points.length - 1) {
-              const minX = this.points.length > 1 ? this.points[idx - 1].x + 0.01 : 0.0;
-              pt.x = Math.max(minX, Math.min(1.0, initPt.x + deltaNormX));
-            } else {
-              const minX = this.points[idx - 1].x + 0.01;
-              const maxX = this.points[idx + 1].x - 0.01;
-              pt.x = Math.max(minX, Math.min(maxX, initPt.x + deltaNormX));
-            }
+            pt.x = Math.max(0.0, Math.min(1.0, initPt.x + deltaNormX));
 
             if (!this.mortarsLocked) {
               pt.launchX = pt.x;

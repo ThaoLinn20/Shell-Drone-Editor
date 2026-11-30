@@ -45,7 +45,11 @@ export function launchXFromAngle(burstX, burstY, angle) {
  * @param {Array<{x: number, y: number, launchX?: number, angle?: number, delay?: number}>} points 
  * @returns {Array<{x: number, y: number, launchX: number, angle: number, delay?: number}>}
  */
-export function sanitizeWavePoints(points) {
+export function sanitizeWavePoints(
+  points,
+  options = {}
+) {
+  const { preserveOrder = false } = options;
   if (!Array.isArray(points) || points.length === 0) {
     return DEFAULT_WAVE_POINTS.map((p) => ({ ...p }));
   }
@@ -82,8 +86,10 @@ export function sanitizeWavePoints(points) {
     return item;
   });
 
-  // Ensure sorted by x
-  cleaned.sort((a, b) => a.x - b.x);
+  // Ensure sorted by x unless preserving explicit firing order
+  if (!preserveOrder) {
+    cleaned.sort((a, b) => a.x - b.x);
+  }
 
   // Handle single-point edge case
   if (cleaned.length === 1) {
@@ -176,16 +182,23 @@ export function evaluateWaveCurve(controlPoints, t) {
  */
 export function resampleWavePoints(controlPoints, targetCount) {
   const count = Math.max(2, targetCount || 2);
-  const sanitized = sanitizeWavePoints(controlPoints);
-
-  if (sanitized.length === count) {
-    return sanitized.map((p) => ({
+  if (
+    Array.isArray(controlPoints) &&
+    controlPoints.length === count
+  ) {
+    const preserved = sanitizeWavePoints(
+      controlPoints,
+      { preserveOrder: true }
+    );
+    return preserved.map((p) => ({
       x: Number(p.x.toFixed(3)),
       y: Number(p.y.toFixed(3)),
       launchX: Number((p.launchX ?? p.x).toFixed(3)),
       angle: Number(p.angle.toFixed(3))
     }));
   }
+
+  const sanitized = sanitizeWavePoints(controlPoints);
 
   const resampled = [];
   for (let i = 0; i < count; i++) {

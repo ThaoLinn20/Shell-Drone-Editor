@@ -117,4 +117,18 @@ describe('SplineMath', () => {
     expect(sanitized[0].x).toBe(0.05);
     expect(sanitized[2].x).toBe(0.95);
   });
+
+  it('preserves explicit firing order in resampleWavePoints when count matches even with crossed X', () => {
+    const crossed = [
+      { x: 0.2, y: 0.5, launchX: 0.2, angle: 0.0 },
+      { x: 0.8, y: 0.7, launchX: 0.8, angle: 0.0 },
+      { x: 0.4, y: 0.6, launchX: 0.4, angle: 0.0 }
+    ];
+    const res = resampleWavePoints(crossed, 3);
+    expect(res.map((p) => p.x)).toEqual([
+      0.2,
+      0.8,
+      0.4
+    ]);
+  });
 });
