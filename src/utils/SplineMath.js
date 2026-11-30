@@ -269,3 +269,63 @@ export function generateWavePreset(presetType, count) {
 
   return points;
 }
+
+/**
+ * Mirrors wave points horizontally (x, launchX, angle) in-place,
+ * reversing spatial firing order while preserving each shell's index and altitude.
+ */
+export function mirrorWavePoints(
+  points,
+  selectedIndices = null
+) {
+  if (!Array.isArray(points) || points.length < 2) {
+    return;
+  }
+
+  const hasSubset = selectedIndices &&
+    selectedIndices.size > 1 &&
+    selectedIndices.size < points.length;
+
+  const targetIndices = hasSubset
+    ? Array.from(selectedIndices).sort((a, b) => a - b)
+    : points.map((_, idx) => idx);
+
+  let minX = 0.0;
+  let maxX = 1.0;
+  let minLaunchX = 0.0;
+  let maxLaunchX = 1.0;
+
+  if (hasSubset) {
+    minX = Math.min(...targetIndices.map((idx) => points[idx].x));
+    maxX = Math.max(...targetIndices.map((idx) => points[idx].x));
+    minLaunchX = Math.min(...targetIndices.map((idx) => points[idx].launchX ?? points[idx].x));
+    maxLaunchX = Math.max(...targetIndices.map((idx) => points[idx].launchX ?? points[idx].x));
+  }
+
+  for (const idx of targetIndices) {
+    const pt = points[idx];
+    if (!pt) {
+      continue;
+    }
+    const srcLaunch = pt.launchX !== undefined ? pt.launchX : pt.x;
+    pt.x = Number(
+      Math.max(
+        0.0,
+        Math.min(
+          1.0,
+          minX + maxX - pt.x
+        )
+      ).toFixed(3)
+    );
+    pt.launchX = Number(
+      Math.max(
+        0.0,
+        Math.min(
+          1.0,
+          minLaunchX + maxLaunchX - srcLaunch
+        )
+      ).toFixed(3)
+    );
+    pt.angle = Number((-(pt.angle ?? 0)).toFixed(3));
+  }
+}

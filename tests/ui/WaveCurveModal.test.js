@@ -306,23 +306,31 @@ describe('WaveCurveModal Component', () => {
     modal.close();
   });
 
-  it('mirrors full curve horizontally in modal', () => {
+  it('mirrors full curve horizontally and reverses firing order in modal', () => {
     const modal = new WaveCurveModal({ shellCount: 5 });
     modal.applySlopePreset();
+    const x0 = modal.points[0].x;
+    const x4 = modal.points[4].x;
     const y0 = modal.points[0].y;
     const y4 = modal.points[4].y;
-    expect(y0).not.toBe(y4);
+    expect(x0).toBeLessThan(x4);
 
     modal.mirrorCurve();
 
     expect(modal.wavePreset).toBe('custom');
-    expect(modal.points[0].y).toBeCloseTo(y4, 2);
-    expect(modal.points[4].y).toBeCloseTo(y0, 2);
+    expect(modal.points[0].x).toBeCloseTo(1 - x0, 2);
+    expect(modal.points[4].x).toBeCloseTo(1 - x4, 2);
+    expect(modal.points[0].x).toBeGreaterThan(modal.points[4].x);
+    expect(modal.points[0].y).toBeCloseTo(y0, 2);
+    expect(modal.points[4].y).toBeCloseTo(y4, 2);
     modal.close();
   });
 
-  it('mirrors selected subset of shells in modal', () => {
+  it('mirrors selected subset of shells and reverses their order in modal', () => {
     const modal = new WaveCurveModal({ shellCount: 5 });
+    modal.points[1].x = 0.25;
+    modal.points[2].x = 0.50;
+    modal.points[3].x = 0.75;
     modal.points[1].y = 0.25;
     modal.points[2].y = 0.50;
     modal.points[3].y = 0.75;
@@ -330,9 +338,11 @@ describe('WaveCurveModal Component', () => {
 
     modal.mirrorCurve();
 
-    expect(modal.points[1].y).toBeCloseTo(0.75, 2);
-    expect(modal.points[2].y).toBeCloseTo(0.50, 2);
-    expect(modal.points[3].y).toBeCloseTo(0.25, 2);
+    expect(modal.points[1].x).toBeCloseTo(0.75, 2);
+    expect(modal.points[2].x).toBeCloseTo(0.50, 2);
+    expect(modal.points[3].x).toBeCloseTo(0.25, 2);
+    expect(modal.points[1].y).toBeCloseTo(0.25, 2);
+    expect(modal.points[3].y).toBeCloseTo(0.75, 2);
     modal.close();
   });
 });

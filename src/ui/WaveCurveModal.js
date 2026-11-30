@@ -11,7 +11,8 @@ import {
   angleFromTrajectory,
   launchXFromAngle,
   resampleWavePoints,
-  generateWavePreset
+  generateWavePreset,
+  mirrorWavePoints
 } from '../utils/SplineMath.js';
 import { t } from '../config/lang/i18n.js';
 import { LAUNCH_ZONE_CONFIG } from '@shell-drone/firework-engine';
@@ -1425,46 +1426,10 @@ export class WaveCurveModal {
   mirrorCurve() {
     if (this.points.length < 2) return;
 
-    if (this.selectedApexIndices && this.selectedApexIndices.size > 1) {
-      const indices = Array.from(this.selectedApexIndices).sort((a, b) => a - b);
-      const k = indices.length;
-      const snapshot = indices.map((idx) => ({ ...this.points[idx] }));
-
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minLaunchX = Infinity;
-      let maxLaunchX = -Infinity;
-      for (const pt of snapshot) {
-        if (pt.x < minX) minX = pt.x;
-        if (pt.x > maxX) maxX = pt.x;
-        const lx = pt.launchX !== undefined ? pt.launchX : pt.x;
-        if (lx < minLaunchX) minLaunchX = lx;
-        if (lx > maxLaunchX) maxLaunchX = lx;
-      }
-
-      for (let i = 0; i < k; i++) {
-        const targetIdx = indices[i];
-        const sourcePt = snapshot[k - 1 - i];
-
-        this.points[targetIdx].y = sourcePt.y;
-        this.points[targetIdx].x = Number(Math.max(0.0, Math.min(1.0, minX + maxX - sourcePt.x)).toFixed(3));
-        const srcLaunch = sourcePt.launchX !== undefined ? sourcePt.launchX : sourcePt.x;
-        this.points[targetIdx].launchX = Number(Math.max(0.0, Math.min(1.0, minLaunchX + maxLaunchX - srcLaunch)).toFixed(3));
-        this.points[targetIdx].angle = Number((-sourcePt.angle).toFixed(3));
-      }
-    } else {
-      const n = this.points.length;
-      const snapshot = this.points.map((p) => ({ ...p }));
-
-      for (let i = 0; i < n; i++) {
-        const sourcePt = snapshot[n - 1 - i];
-        this.points[i].y = sourcePt.y;
-        this.points[i].x = Number(Math.max(0.0, Math.min(1.0, 1.0 - sourcePt.x)).toFixed(3));
-        const srcLaunch = sourcePt.launchX !== undefined ? sourcePt.launchX : sourcePt.x;
-        this.points[i].launchX = Number(Math.max(0.0, Math.min(1.0, 1.0 - srcLaunch)).toFixed(3));
-        this.points[i].angle = Number((-sourcePt.angle).toFixed(3));
-      }
-    }
+    mirrorWavePoints(
+      this.points,
+      this.selectedApexIndices
+    );
 
     this.wavePreset = 'custom';
     if (this.presetSelect) this.presetSelect.value = 'custom';

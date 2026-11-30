@@ -481,6 +481,7 @@ export class PropertyInspector {
               type: 'select',
               options: [
                 'sweep-custom-curve',
+                'sweep-left',
                 'random',
                 'fan',
                 'fan-sweep',
