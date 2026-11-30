@@ -365,5 +365,45 @@ describe('Firework Lifespan & 3-Phase Lifecycle Model', () => {
       expect(cleaned.duration).toBe(2.0);
       expect(cleaned.preset).toBe('crysanthemum');
     });
+
+    it('collapses liftTime to 0 when cometTrail is none while preserving starLife fadeoutDuration', () => {
+      const baseEvent = {
+        time: 4.0,
+        duration: 2.0,
+        shellSize: 3,
+        starLife: 2200,
+        starLifeMultiplier: 1.0,
+        cometTrail: 'none'
+      };
+      const lifespan = getFireworkLifespan(baseEvent);
+      expect(lifespan.liftTime).toBe(0);
+      expect(lifespan.burstStartTime).toBe(4.0);
+      expect(lifespan.burstDuration).toBe(2.0);
+      expect(lifespan.fadeoutDuration).toBe(2.2);
+      expect(lifespan.totalVisualDuration).toBe(4.2);
+
+      const overrideLifespan = getFireworkLifespan({
+        time: 2.0,
+        duration: 1.5,
+        starLife: 2000,
+        starLifeMultiplier: 1.5,
+        effectOverrides: {
+          cometTrail: 'none'
+        }
+      });
+      expect(overrideLifespan.liftTime).toBe(0);
+      expect(overrideLifespan.fadeoutDuration).toBe(3.0);
+
+      const presetLifespan = getFireworkLifespan({
+        time: 1.0,
+        duration: 1.0,
+        preset: {
+          cometTrail: 'none',
+          starLife: 1800
+        }
+      });
+      expect(presetLifespan.liftTime).toBe(0);
+      expect(presetLifespan.fadeoutDuration).toBe(1.8);
+    });
   });
 });

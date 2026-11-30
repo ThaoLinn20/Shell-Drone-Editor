@@ -52,6 +52,12 @@ export function getFireworkLifespan(event = {}) {
     (event.effectOverrides && event.effectOverrides.noBurst)
   );
 
+  // 2b. No-launch trail (cometTrail === 'none' triggers instant burst at block start)
+  const resolvedCometTrail = event.cometTrail ??
+    event.effectOverrides?.cometTrail ??
+    (event.preset && typeof event.preset === 'object' ? event.preset.cometTrail : undefined);
+  const isNoLaunch = resolvedCometTrail === 'none';
+
   let liftTime = 0;
 
   // Check if event is a wave curve or has custom wavePoints
@@ -61,7 +67,7 @@ export function getFireworkLifespan(event = {}) {
     (Array.isArray(event.wavePoints) && event.wavePoints.length > 0)
   ) && Array.isArray(event.wavePoints) && event.wavePoints.length > 0;
 
-  if (!isInstant && !isComet) {
+  if (!isInstant && !isComet && !isNoLaunch) {
     const gravity = 30; // abs(FIREWORK_CONFIG.GRAVITY) = 30 m/s^2
     const minBurstY = LAUNCH_ZONE_CONFIG.minBurstY ?? 0.5;
     const randomMinBurstY = LAUNCH_ZONE_CONFIG.randomMinBurstY ?? 75;
