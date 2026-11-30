@@ -2182,9 +2182,12 @@ export class PropertyInspector {
     row.className = 'inspector-cascade-wave-controls';
     row.style.display = 'flex';
     row.style.flexDirection = 'column';
-    row.style.gap = '6px';
+    row.style.gap = '8px';
     row.style.marginTop = '6px';
     row.style.padding = '8px 10px';
+    row.style.width = '100%';
+    row.style.boxSizing = 'border-box';
+    row.style.minWidth = '0';
     row.style.background = 'rgba(20, 184, 166, 0.08)';
     row.style.border = '1px solid rgba(20, 184, 166, 0.25)';
     row.style.borderRadius = '6px';
@@ -2192,9 +2195,15 @@ export class PropertyInspector {
     // 1. Duration Slider
     const durationRow = document.createElement('div');
     durationRow.style.display = 'flex';
-    durationRow.style.alignItems = 'center';
-    durationRow.style.justifyContent = 'space-between';
-    durationRow.style.gap = '8px';
+    durationRow.style.flexDirection = 'column';
+    durationRow.style.gap = '3px';
+    durationRow.style.minWidth = '0';
+
+    const durationHeader = document.createElement('div');
+    durationHeader.style.display = 'flex';
+    durationHeader.style.alignItems = 'center';
+    durationHeader.style.justifyContent = 'space-between';
+    durationHeader.style.gap = '8px';
 
     const durationLabel = document.createElement('label');
     durationLabel.style.fontSize = '11px';
@@ -2212,7 +2221,6 @@ export class PropertyInspector {
     durationVal.style.fontSize = '11px';
     durationVal.style.color = '#5eead4';
     durationVal.style.fontFamily = 'monospace';
-    durationVal.style.minWidth = '42px';
     durationVal.style.textAlign = 'right';
     durationVal.textContent = `${currentDur.toFixed(2)}s`;
 
@@ -2222,7 +2230,9 @@ export class PropertyInspector {
     slider.max = (FIREWORK_CONFIG?.CASCADE_WAVE?.maxDuration ?? 6.00).toString();
     slider.step = '0.05';
     slider.value = currentDur.toString();
-    slider.style.flex = '1';
+    slider.style.width = '100%';
+    slider.style.minWidth = '0';
+    slider.style.margin = '0';
     slider.style.cursor = 'pointer';
 
     slider.addEventListener('input', (e) => {
@@ -2236,17 +2246,18 @@ export class PropertyInspector {
       this.triggerUpdate();
     });
 
-    durationRow.appendChild(durationLabel);
+    durationHeader.appendChild(durationLabel);
+    durationHeader.appendChild(durationVal);
+    durationRow.appendChild(durationHeader);
     durationRow.appendChild(slider);
-    durationRow.appendChild(durationVal);
     row.appendChild(durationRow);
 
     // 2. Mode / Direction Dropdown
     const modeRow = document.createElement('div');
     modeRow.style.display = 'flex';
-    modeRow.style.alignItems = 'center';
-    modeRow.style.justifyContent = 'space-between';
-    modeRow.style.gap = '8px';
+    modeRow.style.flexDirection = 'column';
+    modeRow.style.gap = '4px';
+    modeRow.style.minWidth = '0';
 
     const modeLabel = document.createElement('label');
     modeLabel.style.fontSize = '11px';
@@ -2259,9 +2270,9 @@ export class PropertyInspector {
     const select = document.createElement('select');
     select.className = 'inspector-input';
     select.style.fontSize = '11px';
-    select.style.padding = '2px 6px';
-    select.style.flex = '1';
-    select.style.maxWidth = '160px';
+    select.style.padding = '3px 6px';
+    select.style.width = '100%';
+    select.style.minWidth = '0';
     select.style.background = '#1e293b';
     select.style.color = '#f8fafc';
     select.style.border = '1px solid rgba(255, 255, 255, 0.15)';
@@ -2341,9 +2352,15 @@ export class PropertyInspector {
     if (isRingsMode) {
       const ringsRow = document.createElement('div');
       ringsRow.style.display = 'flex';
-      ringsRow.style.alignItems = 'center';
-      ringsRow.style.justifyContent = 'space-between';
-      ringsRow.style.gap = '8px';
+      ringsRow.style.flexDirection = 'column';
+      ringsRow.style.gap = '3px';
+      ringsRow.style.minWidth = '0';
+
+      const ringsHeader = document.createElement('div');
+      ringsHeader.style.display = 'flex';
+      ringsHeader.style.alignItems = 'center';
+      ringsHeader.style.justifyContent = 'space-between';
+      ringsHeader.style.gap = '8px';
 
       const ringsLabel = document.createElement('label');
       ringsLabel.style.fontSize = '11px';
@@ -2361,7 +2378,6 @@ export class PropertyInspector {
       ringsVal.style.fontSize = '11px';
       ringsVal.style.color = '#5eead4';
       ringsVal.style.fontFamily = 'monospace';
-      ringsVal.style.minWidth = '42px';
       ringsVal.style.textAlign = 'right';
       ringsVal.textContent = `${currentRings}`;
 
@@ -2371,7 +2387,9 @@ export class PropertyInspector {
       ringsSlider.max = '16';
       ringsSlider.step = '1';
       ringsSlider.value = currentRings.toString();
-      ringsSlider.style.flex = '1';
+      ringsSlider.style.width = '100%';
+      ringsSlider.style.minWidth = '0';
+      ringsSlider.style.margin = '0';
       ringsSlider.style.cursor = 'pointer';
 
       ringsSlider.addEventListener('input', (e) => {
@@ -2385,9 +2403,10 @@ export class PropertyInspector {
         this.triggerUpdate();
       });
 
-      ringsRow.appendChild(ringsLabel);
+      ringsHeader.appendChild(ringsLabel);
+      ringsHeader.appendChild(ringsVal);
+      ringsRow.appendChild(ringsHeader);
       ringsRow.appendChild(ringsSlider);
-      ringsRow.appendChild(ringsVal);
       row.appendChild(ringsRow);
     }
 
@@ -2410,9 +2429,12 @@ export class PropertyInspector {
     row.className = 'inspector-terminal-flare-controls';
     row.style.display = 'flex';
     row.style.flexDirection = 'column';
-    row.style.gap = '6px';
+    row.style.gap = '8px';
     row.style.marginTop = '6px';
     row.style.padding = '8px 10px';
+    row.style.width = '100%';
+    row.style.boxSizing = 'border-box';
+    row.style.minWidth = '0';
     row.style.background = 'rgba(245, 158, 11, 0.08)';
     row.style.border = '1px solid rgba(245, 158, 11, 0.25)';
     row.style.borderRadius = '6px';
@@ -2420,9 +2442,15 @@ export class PropertyInspector {
     // 1. Trigger Point Slider
     const triggerRow = document.createElement('div');
     triggerRow.style.display = 'flex';
-    triggerRow.style.alignItems = 'center';
-    triggerRow.style.justifyContent = 'space-between';
-    triggerRow.style.gap = '8px';
+    triggerRow.style.flexDirection = 'column';
+    triggerRow.style.gap = '3px';
+    triggerRow.style.minWidth = '0';
+
+    const triggerHeader = document.createElement('div');
+    triggerHeader.style.display = 'flex';
+    triggerHeader.style.alignItems = 'center';
+    triggerHeader.style.justifyContent = 'space-between';
+    triggerHeader.style.gap = '8px';
 
     const triggerLabel = document.createElement('label');
     triggerLabel.style.fontSize = '11px';
@@ -2440,7 +2468,6 @@ export class PropertyInspector {
     triggerVal.style.fontSize = '11px';
     triggerVal.style.color = '#fbbf24';
     triggerVal.style.fontFamily = 'monospace';
-    triggerVal.style.minWidth = '42px';
     triggerVal.style.textAlign = 'right';
     triggerVal.textContent = `${Math.round(currentTrigger * 100)}%`;
 
@@ -2450,7 +2477,9 @@ export class PropertyInspector {
     triggerSlider.max = '0.95';
     triggerSlider.step = '0.01';
     triggerSlider.value = currentTrigger.toString();
-    triggerSlider.style.flex = '1';
+    triggerSlider.style.width = '100%';
+    triggerSlider.style.minWidth = '0';
+    triggerSlider.style.margin = '0';
     triggerSlider.style.cursor = 'pointer';
 
     triggerSlider.addEventListener('input', (e) => {
@@ -2464,17 +2493,24 @@ export class PropertyInspector {
       this.triggerUpdate();
     });
 
-    triggerRow.appendChild(triggerLabel);
+    triggerHeader.appendChild(triggerLabel);
+    triggerHeader.appendChild(triggerVal);
+    triggerRow.appendChild(triggerHeader);
     triggerRow.appendChild(triggerSlider);
-    triggerRow.appendChild(triggerVal);
     row.appendChild(triggerRow);
 
     // 2. Intensity Slider
     const intensityRow = document.createElement('div');
     intensityRow.style.display = 'flex';
-    intensityRow.style.alignItems = 'center';
-    intensityRow.style.justifyContent = 'space-between';
-    intensityRow.style.gap = '8px';
+    intensityRow.style.flexDirection = 'column';
+    intensityRow.style.gap = '3px';
+    intensityRow.style.minWidth = '0';
+
+    const intensityHeader = document.createElement('div');
+    intensityHeader.style.display = 'flex';
+    intensityHeader.style.alignItems = 'center';
+    intensityHeader.style.justifyContent = 'space-between';
+    intensityHeader.style.gap = '8px';
 
     const intensityLabel = document.createElement('label');
     intensityLabel.style.fontSize = '11px';
@@ -2492,7 +2528,6 @@ export class PropertyInspector {
     intensityVal.style.fontSize = '11px';
     intensityVal.style.color = '#fbbf24';
     intensityVal.style.fontFamily = 'monospace';
-    intensityVal.style.minWidth = '42px';
     intensityVal.style.textAlign = 'right';
     intensityVal.textContent = `${currentIntensity.toFixed(1)}x`;
 
@@ -2502,7 +2537,9 @@ export class PropertyInspector {
     intensitySlider.max = '4.5';
     intensitySlider.step = '0.1';
     intensitySlider.value = currentIntensity.toString();
-    intensitySlider.style.flex = '1';
+    intensitySlider.style.width = '100%';
+    intensitySlider.style.minWidth = '0';
+    intensitySlider.style.margin = '0';
     intensitySlider.style.cursor = 'pointer';
 
     intensitySlider.addEventListener('input', (e) => {
@@ -2516,17 +2553,24 @@ export class PropertyInspector {
       this.triggerUpdate();
     });
 
-    intensityRow.appendChild(intensityLabel);
+    intensityHeader.appendChild(intensityLabel);
+    intensityHeader.appendChild(intensityVal);
+    intensityRow.appendChild(intensityHeader);
     intensityRow.appendChild(intensitySlider);
-    intensityRow.appendChild(intensityVal);
     row.appendChild(intensityRow);
 
     // 3. Size Multiplier (Growth) Slider
     const sizeRow = document.createElement('div');
     sizeRow.style.display = 'flex';
-    sizeRow.style.alignItems = 'center';
-    sizeRow.style.justifyContent = 'space-between';
-    sizeRow.style.gap = '8px';
+    sizeRow.style.flexDirection = 'column';
+    sizeRow.style.gap = '3px';
+    sizeRow.style.minWidth = '0';
+
+    const sizeHeader = document.createElement('div');
+    sizeHeader.style.display = 'flex';
+    sizeHeader.style.alignItems = 'center';
+    sizeHeader.style.justifyContent = 'space-between';
+    sizeHeader.style.gap = '8px';
 
     const sizeLabel = document.createElement('label');
     sizeLabel.style.fontSize = '11px';
@@ -2544,7 +2588,6 @@ export class PropertyInspector {
     sizeVal.style.fontSize = '11px';
     sizeVal.style.color = '#fbbf24';
     sizeVal.style.fontFamily = 'monospace';
-    sizeVal.style.minWidth = '42px';
     sizeVal.style.textAlign = 'right';
     sizeVal.textContent = `${currentSize.toFixed(2)}x`;
 
@@ -2554,7 +2597,9 @@ export class PropertyInspector {
     sizeSlider.max = '2.20';
     sizeSlider.step = '0.05';
     sizeSlider.value = currentSize.toString();
-    sizeSlider.style.flex = '1';
+    sizeSlider.style.width = '100%';
+    sizeSlider.style.minWidth = '0';
+    sizeSlider.style.margin = '0';
     sizeSlider.style.cursor = 'pointer';
 
     sizeSlider.addEventListener('input', (e) => {
@@ -2568,18 +2613,20 @@ export class PropertyInspector {
       this.triggerUpdate();
     });
 
-    sizeRow.appendChild(sizeLabel);
+    sizeHeader.appendChild(sizeLabel);
+    sizeHeader.appendChild(sizeVal);
+    sizeRow.appendChild(sizeHeader);
     sizeRow.appendChild(sizeSlider);
-    sizeRow.appendChild(sizeVal);
     row.appendChild(sizeRow);
 
     // 4. Flare Color Row (Random Button + Preset Swatches + Custom Color Input)
     const colorRow = document.createElement('div');
     colorRow.style.display = 'flex';
-    colorRow.style.alignItems = 'center';
-    colorRow.style.justifyContent = 'space-between';
-    colorRow.style.gap = '8px';
+    colorRow.style.flexDirection = 'column';
+    colorRow.style.alignItems = 'flex-start';
+    colorRow.style.gap = '6px';
     colorRow.style.marginTop = '2px';
+    colorRow.style.minWidth = '0';
 
     const colorLabel = document.createElement('label');
     colorLabel.style.fontSize = '11px';
@@ -4599,14 +4646,15 @@ export class PropertyInspector {
       cardHeader.appendChild(actionGroup);
       card.appendChild(cardHeader);
 
-      // Row 1: Shape & Dynamics
+      // Row 1: Shape & Dynamics (stacked on 2 rows to prevent horizontal overflow)
       const row1 = document.createElement('div');
       row1.style.display = 'grid';
-      row1.style.gridTemplateColumns = '1fr 1fr';
-      row1.style.gap = '6px';
+      row1.style.gridTemplateColumns = '1fr';
+      row1.style.gap = '8px';
 
       // Shape select
       const shapeCol = document.createElement('div');
+      shapeCol.style.minWidth = '0';
       const shapeLbl = document.createElement('label');
       shapeLbl.className = 'inspector-label';
       shapeLbl.style.fontSize = '10px';
@@ -4644,6 +4692,7 @@ export class PropertyInspector {
 
       // Dynamics select
       const dynCol = document.createElement('div');
+      dynCol.style.minWidth = '0';
       const dynLbl = document.createElement('label');
       dynLbl.className = 'inspector-label';
       dynLbl.style.fontSize = '10px';
@@ -4816,6 +4865,7 @@ export class PropertyInspector {
       delaySlider.step = '0.05';
       delaySlider.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
       delaySlider.style.flex = '1';
+      delaySlider.style.minWidth = '0';
 
       const delayNum = document.createElement('input');
       delayNum.type = 'number';
@@ -4904,6 +4954,7 @@ export class PropertyInspector {
       scaleSlider.step = '0.05';
       scaleSlider.value = stage.scale !== undefined ? stage.scale : 1.0;
       scaleSlider.style.flex = '1';
+      scaleSlider.style.minWidth = '0';
 
       const scaleNum = document.createElement('input');
       scaleNum.type = 'number';
@@ -4995,6 +5046,7 @@ export class PropertyInspector {
       particleSlider.step = '0.25';
       particleSlider.value = particleVal;
       particleSlider.style.flex = '1';
+      particleSlider.style.minWidth = '0';
 
       const particleNum = document.createElement('input');
       particleNum.type = 'number';
@@ -5092,6 +5144,7 @@ export class PropertyInspector {
       starLifeSlider.step = '0.05';
       starLifeSlider.value = starLifeVal;
       starLifeSlider.style.flex = '1';
+      starLifeSlider.style.minWidth = '0';
 
       const starLifeNum = document.createElement('input');
       starLifeNum.type = 'number';
@@ -5699,14 +5752,15 @@ export class PropertyInspector {
       templateWrapper.appendChild(templateCustom.element);
       card.appendChild(templateWrapper);
 
-      // 2. Row: Shape & Dynamics
+      // 2. Row: Shape & Dynamics (stacked on 2 rows to prevent horizontal overflow)
       const row1 = document.createElement('div');
       row1.style.display = 'grid';
-      row1.style.gridTemplateColumns = '1fr 1fr';
-      row1.style.gap = '6px';
+      row1.style.gridTemplateColumns = '1fr';
+      row1.style.gap = '8px';
 
       // Shape
       const shapeCol = document.createElement('div');
+      shapeCol.style.minWidth = '0';
       const shapeLbl = document.createElement('label');
       shapeLbl.className = 'inspector-label';
       shapeLbl.style.fontSize = '10px';
@@ -5738,6 +5792,7 @@ export class PropertyInspector {
 
       // Dynamics
       const dynCol = document.createElement('div');
+      dynCol.style.minWidth = '0';
       const dynLbl = document.createElement('label');
       dynLbl.className = 'inspector-label';
       dynLbl.style.fontSize = '10px';

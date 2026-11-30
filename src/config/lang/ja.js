@@ -1201,6 +1201,7 @@ export default {
           "upward-spray": "上方スプレー",
           willow: "柳形",
           "willow-up": "上方噴射柳",
+          "willow-arch": "アーチ柳",
           "half-flash": "半球フラッシュ",
           "split-flash": "赤道分割フラッシュ",
           "double-helix": "二重螺旋 Double Helix",

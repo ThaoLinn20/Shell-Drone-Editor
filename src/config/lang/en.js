@@ -1214,6 +1214,7 @@ export default {
           "upward-spray": "Upward Spray",
           willow: "Willow Droop",
           "willow-up": "Willow Up Fountain",
+          "willow-arch": "Willow Arch",
           "half-flash": "Half Sphere Flash",
           "split-flash": "Split Sphere Flash",
           "double-helix": "Double Helix",

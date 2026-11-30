@@ -1214,6 +1214,7 @@ export default {
           "upward-spray": "Phun hướng lên",
           willow: "Liễu rủ vòm rủ",
           "willow-up": "Liễu vút bắn vọt lên",
+          "willow-arch": "Liễu rủ vòm cong",
           "half-flash": "Bán cầu phát sáng",
           "split-flash": "Phân cực xích đạo",
           "double-helix": "Xoắn kép Double Helix",
