@@ -280,14 +280,13 @@ export class TimelineEditor {
     this._updateFollowButtonUI();
 
     const newBtn = document.createElement('button');
-    newBtn.className = 'timeline-project-menu-item';
+    newBtn.className = 'timeline-top-action-btn';
     newBtn.type = 'button';
     newBtn.textContent = t('editor.timelinePanel.newBtn') || 'New';
     newBtn.title = t('editor.timelinePanel.newBtnTooltip') || 'New blank script Ctrl+Alt+N';
     newBtn.addEventListener(
       'click',
       () => {
-        this.closeProjectMenu();
         this.createNewScript();
       }
     );
@@ -302,7 +301,7 @@ export class TimelineEditor {
     this.addBtn = addBtn;
 
     const exportBtn = document.createElement('button');
-    exportBtn.className = 'timeline-project-menu-item';
+    exportBtn.className = 'timeline-top-action-btn';
     exportBtn.type = 'button';
     exportBtn.textContent = t('editor.timelinePanel.exportShortBtn') || 'Export';
     exportBtn.title = t('editor.timelinePanel.exportBtnTooltip') ||
@@ -310,7 +309,6 @@ export class TimelineEditor {
     exportBtn.addEventListener(
       'click',
       () => {
-        this.closeProjectMenu();
         this.exportSequence(false);
       }
     );
@@ -448,17 +446,7 @@ export class TimelineEditor {
     this.fileIndicator.style.whiteSpace = 'nowrap';
 
     this.saveStatusBadge = document.createElement('span');
-    this.saveStatusBadge.style.display = 'inline-flex';
-    this.saveStatusBadge.style.alignItems = 'center';
-    this.saveStatusBadge.style.gap = '4px';
-    this.saveStatusBadge.style.height = '16px';
-    this.saveStatusBadge.style.boxSizing = 'border-box';
-    this.saveStatusBadge.style.fontSize = '9px';
-    this.saveStatusBadge.style.lineHeight = '1';
-    this.saveStatusBadge.style.padding = '0 6px';
-    this.saveStatusBadge.style.borderRadius = '999px';
-    this.saveStatusBadge.style.fontWeight = '600';
-    this.saveStatusBadge.style.transition = 'all 0.3s ease';
+    this.saveStatusBadge.className = 'timeline-save-status-badge';
 
     const autoSaveToggle = document.createElement('label');
     autoSaveToggle.className = 'timeline-autosave-toggle';
@@ -498,9 +486,47 @@ export class TimelineEditor {
     });
     this.autoSaveCheckbox = autoSaveCheckbox;
 
-    this.fileIndicatorContainer.appendChild(this.fileIndicator);
+    const statusCollapsible = document.createElement('div');
+    statusCollapsible.className = 'timeline-status-collapsible';
+
+    const statusCollapsibleInner = document.createElement('div');
+    statusCollapsibleInner.className = 'timeline-status-collapsible-inner';
+    statusCollapsibleInner.appendChild(this.fileIndicator);
+    statusCollapsibleInner.appendChild(autoSaveToggle);
+    statusCollapsible.appendChild(statusCollapsibleInner);
+    this.statusCollapsible = statusCollapsible;
+
+    const statusCollapseBtn = document.createElement('button');
+    statusCollapseBtn.type = 'button';
+    statusCollapseBtn.className = 'timeline-status-collapse-btn';
+    statusCollapseBtn.innerHTML =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polyline points="6 4 10 8 6 12"></polyline>' +
+      '</svg>';
+    statusCollapseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleStatusPillCollapsed();
+    });
+    statusCollapseBtn.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+    });
+    this.statusCollapseBtn = statusCollapseBtn;
+
+    this.fileIndicatorContainer.appendChild(statusCollapsible);
     this.fileIndicatorContainer.appendChild(this.saveStatusBadge);
-    this.fileIndicatorContainer.appendChild(autoSaveToggle);
+    this.fileIndicatorContainer.appendChild(statusCollapseBtn);
+
+    let initialCollapsed = false;
+    try {
+      initialCollapsed =
+        localStorage.getItem('fdshow_timeline_status_collapsed') === 'true';
+    } catch {
+      initialCollapsed = false;
+    }
+    this.setStatusPillCollapsed(
+      initialCollapsed,
+      false
+    );
 
     this.updateFileIndicator();
     this.setSaveStatus('saved');
@@ -556,13 +582,16 @@ export class TimelineEditor {
         }
       }
     });
-    langSelect.element.style.width = '115px';
+    langSelect.element.style.width = 'auto';
+    langSelect.element.style.minWidth = '54px';
     langSelect.element.style.flexShrink = '0';
     langSelect.element.title = t('editor.timelineTour.languageTooltip') ||
       'Change display language';
-    langSelect.trigger.style.padding = '3px 8px';
-    langSelect.trigger.style.background = '#273544';
-    langSelect.trigger.style.border = '1px solid #486581';
+    langSelect.trigger.style.padding = '1px 6px';
+    langSelect.trigger.style.height = '18px';
+    langSelect.trigger.style.fontSize = '11px';
+    langSelect.trigger.style.background = 'transparent';
+    langSelect.trigger.style.border = 'none';
     this.langSelect = langSelect;
 
     const bugBtn = document.createElement('button');
@@ -590,7 +619,7 @@ export class TimelineEditor {
     this.settingsBtn = settingsBtn;
 
     const libraryBtn = document.createElement('button');
-    libraryBtn.className = 'timeline-project-menu-item';
+    libraryBtn.className = 'timeline-top-action-btn';
     libraryBtn.type = 'button';
     libraryBtn.textContent =
       t('editor.timelinePanel.importShortBtn') || 'Import';
@@ -598,61 +627,37 @@ export class TimelineEditor {
       t('editor.timelinePanel.importBtnTooltip') ||
       'Open script library from folder, Google Drive, or JSON file';
     libraryBtn.addEventListener('click', () => {
-      this.closeProjectMenu();
       this.openShowLibrary();
     });
     this.libraryBtn = libraryBtn;
 
-    // Session/Project Menu (New, Import, Export, Language)
-    const projectMenuBtn = document.createElement('button');
-    projectMenuBtn.className = 'timeline-btn timeline-project-menu-btn';
-    projectMenuBtn.type = 'button';
-    projectMenuBtn.textContent = `${t('editor.timelinePanel.projectMenu') || 'Project'} ▾`;
-    projectMenuBtn.title = t('editor.timelinePanel.projectMenuTooltip') ||
-      'New script, import sequence, and language settings';
+    // Top-left bar outside timeline: New, Import, Export, Language
+    const topProjectBar = document.createElement('div');
+    topProjectBar.className = 'timeline-top-project-bar';
+    topProjectBar.style.position = 'absolute';
+    topProjectBar.style.top = '-26px';
+    topProjectBar.style.left = '12px';
+    topProjectBar.style.zIndex = '1003';
 
-    const projectMenuDropdown = document.createElement('div');
-    projectMenuDropdown.className = 'timeline-project-menu';
-    projectMenuDropdown.appendChild(newBtn);
-    projectMenuDropdown.appendChild(libraryBtn);
-    projectMenuDropdown.appendChild(exportBtn);
+    const makeTopSep = () => {
+      const sep = document.createElement('span');
+      sep.className = 'timeline-top-bar-sep';
+      return sep;
+    };
 
-    const menuSep = document.createElement('div');
-    menuSep.className = 'timeline-project-menu-sep';
-    projectMenuDropdown.appendChild(menuSep);
-
-    langSelect.element.style.width = '100%';
-    projectMenuDropdown.appendChild(langSelect.element);
-
-    if (typeof document !== 'undefined' && document.body) {
-      document.body.appendChild(projectMenuDropdown);
-    }
-
-    this.projectMenuBtn = projectMenuBtn;
-    this.projectMenuDropdown = projectMenuDropdown;
-
-    projectMenuBtn.addEventListener('click', (e) => {
+    topProjectBar.appendChild(newBtn);
+    topProjectBar.appendChild(makeTopSep());
+    topProjectBar.appendChild(libraryBtn);
+    topProjectBar.appendChild(makeTopSep());
+    topProjectBar.appendChild(exportBtn);
+    topProjectBar.appendChild(makeTopSep());
+    topProjectBar.appendChild(langSelect.element);
+    topProjectBar.addEventListener('mousedown', (e) => {
       e.stopPropagation();
-      const isOpen = projectMenuDropdown.style.display === 'flex';
-      if (isOpen) {
-        this.closeProjectMenu();
-      } else {
-        this.ensureProjectMenuOpen();
-      }
     });
 
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('click', (e) => {
-        if (
-          this.projectMenuDropdown &&
-          this.projectMenuDropdown.style.display === 'flex' &&
-          !this.projectMenuDropdown.contains(e.target) &&
-          e.target !== this.projectMenuBtn
-        ) {
-          this.closeProjectMenu();
-        }
-      });
-    }
+    this.topProjectBar = topProjectBar;
+    this.container.appendChild(topProjectBar);
 
     const presetHubBtn = document.createElement('button');
     presetHubBtn.className = 'timeline-btn timeline-btn-accent timeline-preset-hub-btn';
@@ -692,16 +697,6 @@ export class TimelineEditor {
     });
     this.recordShowBtn = recordShowBtn;
 
-    const makeDivider = () => {
-      const div = document.createElement('div');
-      div.className = 'timeline-toolbar-divider';
-      return div;
-    };
-
-    const projectGroup = document.createElement('div');
-    projectGroup.className = 'timeline-toolbar-group';
-    projectGroup.appendChild(projectMenuBtn);
-
     const showLibraryBtn = document.createElement('button');
     showLibraryBtn.className = 'timeline-btn timeline-show-library-btn';
     showLibraryBtn.type = 'button';
@@ -736,8 +731,6 @@ export class TimelineEditor {
     rightActionsGroup.appendChild(bugBtn);
     rightActionsGroup.appendChild(settingsBtn);
 
-    toolbar.appendChild(projectGroup);
-    toolbar.appendChild(makeDivider());
     toolbar.appendChild(dataActionsGroup);
     toolbar.appendChild(centerTransport);
     toolbar.appendChild(this.fileInput);
@@ -937,10 +930,10 @@ export class TimelineEditor {
     trackViewport.appendChild(this.trackContainer);
 
     this.fileIndicatorContainer.style.position = 'absolute';
-    this.fileIndicatorContainer.style.top = '1px';
-    this.fileIndicatorContainer.style.right = '18px';
-    this.fileIndicatorContainer.style.zIndex = '60';
-    trackViewport.appendChild(this.fileIndicatorContainer);
+    this.fileIndicatorContainer.style.top = '-26px';
+    this.fileIndicatorContainer.style.right = '12px';
+    this.fileIndicatorContainer.style.zIndex = '1003';
+    this.container.appendChild(this.fileIndicatorContainer);
 
     const zoomControl = document.createElement('div');
     zoomControl.className = 'timeline-zoom-controls';
@@ -1686,7 +1679,92 @@ export class TimelineEditor {
     this.saveStatusBadge.style.background = bgColor;
     this.saveStatusBadge.style.border = `1px solid ${borderColor}`;
     this.saveStatusBadge.style.color = textColor;
-    this.saveStatusBadge.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${dotColor};display:inline-block;"></span><span>${label}</span>`;
+    this.saveStatusBadge.title = label;
+    if (typeof this.saveStatusBadge.setAttribute === 'function') {
+      this.saveStatusBadge.setAttribute(
+        'aria-label',
+        label
+      );
+    }
+    this.saveStatusBadge.innerHTML =
+      `<span class="timeline-save-status-dot" style="background:${dotColor};"></span>` +
+      `<span class="timeline-save-status-label">${label}</span>`;
+  }
+
+  setStatusPillCollapsed(
+    collapsed,
+    persist = true
+  ) {
+    const isCollapsed = Boolean(collapsed);
+    this.isStatusPillCollapsed = isCollapsed;
+
+    if (
+      this.fileIndicatorContainer &&
+      this.fileIndicatorContainer.classList
+    ) {
+      if (typeof this.fileIndicatorContainer.classList.toggle === 'function') {
+        this.fileIndicatorContainer.classList.toggle(
+          'is-collapsed',
+          isCollapsed
+        );
+      } else if (
+        isCollapsed &&
+        typeof this.fileIndicatorContainer.classList.add === 'function'
+      ) {
+        this.fileIndicatorContainer.classList.add('is-collapsed');
+      } else if (
+        !isCollapsed &&
+        typeof this.fileIndicatorContainer.classList.remove === 'function'
+      ) {
+        this.fileIndicatorContainer.classList.remove('is-collapsed');
+      }
+    }
+
+    if (
+      this.statusCollapsible &&
+      typeof this.statusCollapsible.setAttribute === 'function'
+    ) {
+      this.statusCollapsible.setAttribute(
+        'aria-hidden',
+        String(isCollapsed)
+      );
+    }
+
+    if (this.autoSaveCheckbox) {
+      this.autoSaveCheckbox.tabIndex = isCollapsed ? -1 : 0;
+    }
+
+    if (this.statusCollapseBtn) {
+      const actionLabel = isCollapsed
+        ? (t('editor.expandStatusBar') || 'Expand status bar')
+        : (t('editor.collapseStatusBar') || 'Collapse status bar');
+      if (typeof this.statusCollapseBtn.setAttribute === 'function') {
+        this.statusCollapseBtn.setAttribute(
+          'aria-expanded',
+          String(!isCollapsed)
+        );
+        this.statusCollapseBtn.setAttribute(
+          'aria-label',
+          actionLabel
+        );
+      }
+      this.statusCollapseBtn.title = actionLabel;
+    }
+
+    if (persist) {
+      try {
+        localStorage.setItem(
+          'fdshow_timeline_status_collapsed',
+          String(isCollapsed)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  toggleStatusPillCollapsed() {
+    this.setStatusPillCollapsed(!this.isStatusPillCollapsed);
   }
 
   renderRuler() {

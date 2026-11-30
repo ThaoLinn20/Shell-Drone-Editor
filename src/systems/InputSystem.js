@@ -5,6 +5,7 @@ import { t } from '../config/lang/i18n.js';
 import {
   SETTINGS_DEFINITION,
   applySetting,
+  getSettingValue,
   resetSettings,
   resetCategorySettings,
   getSettingsSnapshot,
@@ -41,8 +42,12 @@ export class InputSystem {
       audioSystem: this.audioSystem,
       sceneManager: this.sceneManager,
       smokeSystem: this.smokeSystem,
-      fireworkSystem: this.fireworkSystem
+      fireworkSystem: this.fireworkSystem,
+      inputSystem: this
     };
+
+    const initialShowHints = getSettingValue('show_move_mode_hints');
+    this.moveModeHintsEnabled = initialShowHints === undefined ? true : Boolean(initialShowHints);
 
     this.paused = false;
     this.selectedPresetKey = 'random';
@@ -179,7 +184,7 @@ export class InputSystem {
 
     this.controls.addEventListener('lock', () => {
       this.instructions.style.display = 'none';
-      if (this.moveModeHints) {
+      if (this.moveModeHints && this.moveModeHintsEnabled) {
         this.moveModeHints.style.display = 'block';
       }
       this.status.looking = false;
@@ -209,6 +214,18 @@ export class InputSystem {
     globalEventBus.on('language:changed', () => {
       this.renderMoveModeHints();
     });
+  }
+
+  setMoveModeHintsEnabled(enabled) {
+    this.moveModeHintsEnabled = Boolean(enabled);
+    if (!this.moveModeHints) {
+      return;
+    }
+    if (!this.moveModeHintsEnabled) {
+      this.moveModeHints.style.display = 'none';
+    } else if (this.controls && this.controls.isLocked) {
+      this.moveModeHints.style.display = 'block';
+    }
   }
 
   renderMoveModeHints() {

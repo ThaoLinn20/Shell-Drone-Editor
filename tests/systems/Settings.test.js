@@ -243,4 +243,55 @@ describe('Settings Snapshot, Revert and Scoped Reset Capabilities', () => {
   });
 });
 
+describe('Settings Definition - show_move_mode_hints', () => {
+  it('should define show_move_mode_hints in entities/camera_view with default true', () => {
+    const setting = SETTINGS_DEFINITION.find(
+      (s) => s.key === 'show_move_mode_hints'
+    );
+
+    expect(setting).toBeDefined();
+    expect(setting.type).toBe('checkbox');
+    expect(setting.category).toBe('entities');
+    expect(setting.subgroup).toBe('camera_view');
+    expect(setting.default).toBe(true);
+  });
+
+  it('should call inputSystem.setMoveModeHintsEnabled when applied and not throw when context is empty', () => {
+    const calls = [];
+    const context = {
+      inputSystem: {
+        setMoveModeHintsEnabled(val) {
+          calls.push(val);
+        }
+      }
+    };
+
+    applySetting('show_move_mode_hints', false, context);
+    applySetting('show_move_mode_hints', true, context);
+    expect(() => applySetting('show_move_mode_hints', false, {})).not.toThrow();
+
+    expect(calls).toEqual([
+      false,
+      true
+    ]);
+  });
+
+  it('should provide localized show_move_mode_hints labels in all supported languages without parentheses', () => {
+    const langs = [
+      { name: 'en', dict: en },
+      { name: 'vi', dict: vi },
+      { name: 'zh', dict: zh },
+      { name: 'ja', dict: ja }
+    ];
+
+    for (const { name, dict } of langs) {
+      const label = dict.editor.show_move_mode_hints;
+      expect(label, `Missing show_move_mode_hints in ${name}`).toBeDefined();
+      expect(label).not.toContain('(');
+      expect(label).not.toContain(')');
+    }
+  });
+});
+
+
 

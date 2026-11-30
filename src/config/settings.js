@@ -280,6 +280,26 @@ export const SETTINGS_DEFINITION = [
     }
   },
   {
+    key: 'show_move_mode_hints',
+    label: 'Show 3D Move Mode Hints',
+    type: 'checkbox',
+    category: 'entities',
+    subgroup: 'camera_view',
+    default: true,
+    apply(
+      value,
+      context
+    ) {
+      if (
+        context &&
+        context.inputSystem &&
+        typeof context.inputSystem.setMoveModeHintsEnabled === 'function'
+      ) {
+        context.inputSystem.setMoveModeHintsEnabled(Boolean(value));
+      }
+    }
+  },
+  {
     key: 'lake_mirror_reflection',
     label: 'Lake Mirror Reflection',
     type: 'checkbox',

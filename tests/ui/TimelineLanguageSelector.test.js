@@ -172,7 +172,7 @@ describe('TimelineEditor Language Selector', () => {
     ]);
   });
 
-  it('mounts langSelect inside the Project menu and keeps helpBtn and bugBtn in the right-aligned group', () => {
+  it('mounts newBtn, libraryBtn, exportBtn, and langSelect in topProjectBar and keeps helpBtn and bugBtn in the right-aligned group', () => {
     const editor = new TimelineEditor(
       mockShowDirector,
       mockHotkeyManager
@@ -182,10 +182,11 @@ describe('TimelineEditor Language Selector', () => {
     expect(editor.langSelect).toBeDefined();
     expect(editor.langSelect.value).toBe('en');
     expect(editor.langSelect.enableSearch).toBe(false);
-    expect(editor.projectMenuDropdown).toBeDefined();
-    expect(editor.projectMenuDropdown.children).toContain(editor.newBtn);
-    expect(editor.projectMenuDropdown.children).toContain(editor.libraryBtn);
-    expect(editor.projectMenuDropdown.children).toContain(editor.langSelect.element);
+    expect(editor.topProjectBar).toBeDefined();
+    expect(editor.topProjectBar.children).toContain(editor.newBtn);
+    expect(editor.topProjectBar.children).toContain(editor.libraryBtn);
+    expect(editor.topProjectBar.children).toContain(editor.exportBtn);
+    expect(editor.topProjectBar.children).toContain(editor.langSelect.element);
 
     const rightGroup = editor.helpBtn.parentElement;
     expect(rightGroup).toBeDefined();
