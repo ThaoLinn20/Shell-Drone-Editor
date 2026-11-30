@@ -138,7 +138,7 @@ After tests pass, the local Electron build is verified, and release files are sa
 5. Merge release branch into `dev`:
    - If the active branch is not `dev` (let `<release_branch>` be the current branch name):
      - Checkout `dev` and sync with remote: `git checkout dev && git pull origin dev`
-     - Merge the release branch into `dev`: `git merge <release_branch>`
+     - Merge the release branch into `dev` preserving branch topology: `git merge --no-ff <release_branch>`
      - If a merge conflict occurs, STOP immediately, leave the repository state clear, and report the conflicting files to the user so they can resolve them manually.
      - Push `dev` to remote: `git push origin dev`
      - Switch back to `<release_branch>` (optional, or report clearly which branch is currently checked out).
