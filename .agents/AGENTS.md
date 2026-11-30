@@ -145,4 +145,10 @@
 - **Keep Templates & Docs Aligned**:
   - Whenever introducing a new subfolder or structural pattern, immediately update related workspace skill instructions (e.g., `.agents/skills/*/SKILL.md`) and structural references (`STRUCTURE.md`) so future tasks scaffold files in the right location.
 
+## UI Motion & Transition Polish
+- **Smooth Transitions for Interactive Controls & State Changes**:
+  - Whenever adding or updating buttons, toggles, collapsible panels, floating pills, popovers, or state transitions that move, resize, show, or hide UI elements, prefer smooth CSS transitions/animations (e.g., `160ms` to `260ms` with `cubic-bezier(0.22, 1, 0.36, 1)` or `ease`) rather than abrupt `display: none` / instant jumps.
+  - Favor GPU-friendly properties (`transform`, `opacity`, `background-color`) and CSS Grid track transitions (`grid-template-columns` / `grid-template-rows` `1fr` to `0fr`) so elements slide, expand, and collapse fluidly without layout jitter.
+  - Keep hidden or collapsed controls non-interactive (`pointer-events: none`, `aria-hidden="true"`, `tabIndex = -1`) during and after collapse transitions.
+
 

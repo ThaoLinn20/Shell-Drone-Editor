@@ -512,6 +512,20 @@ export class TimelineEditor {
     });
     this.statusCollapseBtn = statusCollapseBtn;
 
+    const statusDotBtn = document.createElement('button');
+    statusDotBtn.type = 'button';
+    statusDotBtn.className = 'timeline-status-dot-btn';
+    statusDotBtn.style.display = 'none';
+    statusDotBtn.innerHTML = '<span class="timeline-status-dot-indicator"></span>';
+    statusDotBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setStatusPillCollapsed(false);
+    });
+    statusDotBtn.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+    });
+    this.statusDotBtn = statusDotBtn;
+
     this.fileIndicatorContainer.appendChild(statusCollapsible);
     this.fileIndicatorContainer.appendChild(this.saveStatusBadge);
     this.fileIndicatorContainer.appendChild(statusCollapseBtn);
@@ -645,6 +659,38 @@ export class TimelineEditor {
       return sep;
     };
 
+    const projectCollapseBtn = document.createElement('button');
+    projectCollapseBtn.type = 'button';
+    projectCollapseBtn.className = 'timeline-top-project-collapse-btn';
+    projectCollapseBtn.innerHTML =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polyline points="4 6 8 10 12 6"></polyline>' +
+      '</svg>';
+    projectCollapseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setProjectBarCollapsed(true);
+    });
+    projectCollapseBtn.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+    });
+    this.projectCollapseBtn = projectCollapseBtn;
+
+    const projectExpandBtn = document.createElement('button');
+    projectExpandBtn.type = 'button';
+    projectExpandBtn.className = 'timeline-btn timeline-project-expand-btn';
+    projectExpandBtn.textContent =
+      t('editor.timelinePanel.projectMenu') || 'Project';
+    projectExpandBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setProjectBarCollapsed(false);
+    });
+    projectExpandBtn.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+    });
+    this.projectExpandBtn = projectExpandBtn;
+
+    topProjectBar.appendChild(projectCollapseBtn);
+    topProjectBar.appendChild(makeTopSep());
     topProjectBar.appendChild(newBtn);
     topProjectBar.appendChild(makeTopSep());
     topProjectBar.appendChild(libraryBtn);
@@ -658,6 +704,18 @@ export class TimelineEditor {
 
     this.topProjectBar = topProjectBar;
     this.container.appendChild(topProjectBar);
+
+    let initialProjectCollapsed = false;
+    try {
+      initialProjectCollapsed =
+        localStorage.getItem('fdshow_timeline_project_collapsed') === 'true';
+    } catch {
+      initialProjectCollapsed = false;
+    }
+    this.setProjectBarCollapsed(
+      initialProjectCollapsed,
+      false
+    );
 
     const presetHubBtn = document.createElement('button');
     presetHubBtn.className = 'timeline-btn timeline-btn-accent timeline-preset-hub-btn';
@@ -712,6 +770,9 @@ export class TimelineEditor {
 
     const dataActionsGroup = document.createElement('div');
     dataActionsGroup.className = 'timeline-toolbar-group';
+    if (this.projectExpandBtn) {
+      dataActionsGroup.appendChild(this.projectExpandBtn);
+    }
     dataActionsGroup.appendChild(addBtn);
     dataActionsGroup.appendChild(addFileDropdownContainer);
     dataActionsGroup.appendChild(showLibraryBtn);
@@ -730,6 +791,9 @@ export class TimelineEditor {
     rightActionsGroup.appendChild(helpBtn);
     rightActionsGroup.appendChild(bugBtn);
     rightActionsGroup.appendChild(settingsBtn);
+    if (this.statusDotBtn) {
+      rightActionsGroup.appendChild(this.statusDotBtn);
+    }
 
     toolbar.appendChild(dataActionsGroup);
     toolbar.appendChild(centerTransport);
@@ -1689,6 +1753,20 @@ export class TimelineEditor {
     this.saveStatusBadge.innerHTML =
       `<span class="timeline-save-status-dot" style="background:${dotColor};"></span>` +
       `<span class="timeline-save-status-label">${label}</span>`;
+
+    if (this.statusDotBtn) {
+      const expandHint = t('editor.expandStatusBar') || 'Expand status bar';
+      const dotTitle = `${label} - ${expandHint}`;
+      this.statusDotBtn.title = dotTitle;
+      if (typeof this.statusDotBtn.setAttribute === 'function') {
+        this.statusDotBtn.setAttribute(
+          'aria-label',
+          dotTitle
+        );
+      }
+      this.statusDotBtn.innerHTML =
+        `<span class="timeline-status-dot-indicator" style="background:${dotColor};"></span>`;
+    }
   }
 
   setStatusPillCollapsed(
@@ -1751,6 +1829,16 @@ export class TimelineEditor {
       this.statusCollapseBtn.title = actionLabel;
     }
 
+    if (this.statusDotBtn) {
+      this.statusDotBtn.style.display = isCollapsed ? 'inline-flex' : 'none';
+      if (typeof this.statusDotBtn.setAttribute === 'function') {
+        this.statusDotBtn.setAttribute(
+          'aria-expanded',
+          String(!isCollapsed)
+        );
+      }
+    }
+
     if (persist) {
       try {
         localStorage.setItem(
@@ -1765,6 +1853,120 @@ export class TimelineEditor {
 
   toggleStatusPillCollapsed() {
     this.setStatusPillCollapsed(!this.isStatusPillCollapsed);
+  }
+
+  setProjectBarCollapsed(
+    collapsed,
+    persist = true
+  ) {
+    const isCollapsed = Boolean(collapsed);
+    this.isProjectBarCollapsed = isCollapsed;
+
+    if (
+      this.topProjectBar &&
+      this.topProjectBar.classList
+    ) {
+      if (typeof this.topProjectBar.classList.toggle === 'function') {
+        this.topProjectBar.classList.toggle(
+          'is-collapsed',
+          isCollapsed
+        );
+      } else if (
+        isCollapsed &&
+        typeof this.topProjectBar.classList.add === 'function'
+      ) {
+        this.topProjectBar.classList.add('is-collapsed');
+      } else if (
+        !isCollapsed &&
+        typeof this.topProjectBar.classList.remove === 'function'
+      ) {
+        this.topProjectBar.classList.remove('is-collapsed');
+      }
+      if (typeof this.topProjectBar.setAttribute === 'function') {
+        this.topProjectBar.setAttribute(
+          'aria-hidden',
+          String(isCollapsed)
+        );
+      }
+    }
+
+    const topControls = [
+      this.projectCollapseBtn,
+      this.newBtn,
+      this.libraryBtn,
+      this.exportBtn
+    ];
+    for (const btn of topControls) {
+      if (btn) {
+        btn.tabIndex = isCollapsed ? -1 : 0;
+      }
+    }
+
+    if (this.projectCollapseBtn) {
+      const collapseLabel =
+        t('editor.collapseProjectBar') || 'Collapse project bar';
+      this.projectCollapseBtn.title = collapseLabel;
+      if (typeof this.projectCollapseBtn.setAttribute === 'function') {
+        this.projectCollapseBtn.setAttribute(
+          'aria-expanded',
+          String(!isCollapsed)
+        );
+        this.projectCollapseBtn.setAttribute(
+          'aria-label',
+          collapseLabel
+        );
+      }
+    }
+
+    if (this.projectExpandBtn) {
+      const expandLabel =
+        t('editor.expandProjectBar') || 'Expand project bar';
+      this.projectExpandBtn.title = expandLabel;
+      this.projectExpandBtn.tabIndex = isCollapsed ? 0 : -1;
+      if (this.projectExpandBtn.classList) {
+        if (typeof this.projectExpandBtn.classList.toggle === 'function') {
+          this.projectExpandBtn.classList.toggle(
+            'is-visible',
+            isCollapsed
+          );
+        } else if (
+          isCollapsed &&
+          typeof this.projectExpandBtn.classList.add === 'function'
+        ) {
+          this.projectExpandBtn.classList.add('is-visible');
+        } else if (
+          !isCollapsed &&
+          typeof this.projectExpandBtn.classList.remove === 'function'
+        ) {
+          this.projectExpandBtn.classList.remove('is-visible');
+        }
+      }
+      if (typeof this.projectExpandBtn.setAttribute === 'function') {
+        this.projectExpandBtn.setAttribute(
+          'aria-hidden',
+          String(!isCollapsed)
+        );
+        this.projectExpandBtn.setAttribute(
+          'aria-expanded',
+          String(!isCollapsed)
+        );
+        this.projectExpandBtn.setAttribute(
+          'aria-label',
+          expandLabel
+        );
+      }
+    }
+
+    if (persist) {
+      try {
+        localStorage.setItem(
+          'fdshow_timeline_project_collapsed',
+          String(isCollapsed)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }
 
   renderRuler() {

@@ -16,6 +16,8 @@ export default {
     statusError: "保存エラー",
     collapseStatusBar: "ステータスバーを折りたたむ",
     expandStatusBar: "ステータスバーを展開する",
+    collapseProjectBar: "プロジェクトバーを折りたたむ",
+    expandProjectBar: "プロジェクトバーを展開する",
     selectDronesToGroup: "グループ化するドローンを選択してください。",
     enterParentName: "新しい親グループ名を入力：",
     enterFlatName: "新しいフラットグループ名を入力：",

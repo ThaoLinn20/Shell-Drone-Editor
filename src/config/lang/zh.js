@@ -16,6 +16,8 @@ export default {
     statusError: "保存失败",
     collapseStatusBar: "收起状态栏",
     expandStatusBar: "展开状态栏",
+    collapseProjectBar: "收起项目栏",
+    expandProjectBar: "展开项目栏",
     selectDronesToGroup: "请选择无人机以进行分组。",
     enterParentName: "输入新的父组名称：",
     enterFlatName: "输入新的平铺组名称：",

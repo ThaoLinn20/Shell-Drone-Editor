@@ -16,6 +16,8 @@ export default {
     statusError: "Save error",
     collapseStatusBar: "Collapse status bar",
     expandStatusBar: "Expand status bar",
+    collapseProjectBar: "Collapse project bar",
+    expandProjectBar: "Expand project bar",
     selectDronesToGroup: "Select some drones to group.",
     enterParentName: "Enter new Parent Group name:",
     enterFlatName: "Enter new Flat Group name:",

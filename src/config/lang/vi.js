@@ -16,6 +16,8 @@ export default {
     statusError: "Lỗi khi lưu",
     collapseStatusBar: "Thu gọn thanh trạng thái",
     expandStatusBar: "Mở rộng thanh trạng thái",
+    collapseProjectBar: "Thu gọn thanh dự án",
+    expandProjectBar: "Mở rộng thanh dự án",
     selectDronesToGroup: "Vui lòng chọn drone để gộp nhóm.",
     enterParentName: "Nhập tên nhóm Cha mới:",
     enterFlatName: "Nhập tên nhóm Phẳng mới:",
