@@ -25,6 +25,7 @@ import {
   buildInspectorBatchBanner,
   buildInspectorTabsBar
 } from './inspector/InspectorHeaderBuilder.js';
+import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
 import {
   isGroupVisibleInTab,
   hasGroupActiveConfig
@@ -4646,558 +4647,6 @@ export class PropertyInspector {
       cardHeader.appendChild(actionGroup);
       card.appendChild(cardHeader);
 
-      // Row 1: Shape & Dynamics (stacked on 2 rows to prevent horizontal overflow)
-      const row1 = document.createElement('div');
-      row1.style.display = 'grid';
-      row1.style.gridTemplateColumns = '1fr';
-      row1.style.gap = '8px';
-
-      // Shape select
-      const shapeCol = document.createElement('div');
-      shapeCol.style.minWidth = '0';
-      const shapeLbl = document.createElement('label');
-      shapeLbl.className = 'inspector-label';
-      shapeLbl.style.fontSize = '10px';
-      shapeLbl.textContent =
-        t('editor.inspector.fields.shapeType') ||
-        'Shape';
-      const sortedShapes = [...AVAILABLE_SHAPES].sort((a, b) => {
-        const labelA = getEnglishOptionLabel('shapeType', a);
-        const labelB = getEnglishOptionLabel('shapeType', b);
-        return labelA.localeCompare(labelB, 'en', { sensitivity: 'base' });
-      });
-
-      const shapeCustom = new CustomSelect({
-        options: sortedShapes.map((sh) => ({
-          value: sh,
-          label: t(`editor.inspector.options.shapeType.${sh}`) || sh
-        })),
-        value: stage.shapeType || 'sphere',
-        category: PREVIEW_CATEGORIES.SHAPE,
-        fieldName: 'shapeType',
-        onChange: (val) => {
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.shapeType = val;
-            }
-          );
-          this.triggerUpdate();
-        }
-      });
-
-      shapeCol.appendChild(shapeLbl);
-      shapeCol.appendChild(shapeCustom.element);
-
-      // Dynamics select
-      const dynCol = document.createElement('div');
-      dynCol.style.minWidth = '0';
-      const dynLbl = document.createElement('label');
-      dynLbl.className = 'inspector-label';
-      dynLbl.style.fontSize = '10px';
-      dynLbl.textContent =
-        t('editor.inspector.fields.dynamicsType') ||
-        'Dynamics';
-
-      const sortedDynamics = [...AVAILABLE_DYNAMICS].sort((a, b) => {
-        const labelA = getEnglishOptionLabel('dynamicsType', a);
-        const labelB = getEnglishOptionLabel('dynamicsType', b);
-        return labelA.localeCompare(labelB, 'en', { sensitivity: 'base' });
-      });
-
-      const dynCustom = new CustomSelect({
-        options: sortedDynamics.map((dyn) => ({
-          value: dyn,
-          label: t(`editor.inspector.options.dynamicsType.${dyn}`) || dyn
-        })),
-        value: stage.dynamicsType || 'standard',
-        category: PREVIEW_CATEGORIES.DYNAMICS,
-        fieldName: 'dynamicsType',
-        onChange: (val) => {
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.dynamicsType = val;
-            }
-          );
-          this.triggerUpdate();
-        }
-      });
-
-      dynCol.appendChild(dynLbl);
-      dynCol.appendChild(dynCustom.element);
-
-      row1.appendChild(shapeCol);
-      row1.appendChild(dynCol);
-      card.appendChild(row1);
-
-      // Row 2: Color Palette Swatches & Custom Picker
-      const colorWrapper = document.createElement('div');
-      colorWrapper.style.display = 'flex';
-      colorWrapper.style.flexDirection = 'column';
-      colorWrapper.style.gap = '4px';
-
-      const colorLbl = document.createElement('label');
-      colorLbl.className = 'inspector-label';
-      colorLbl.style.fontSize = '10px';
-      colorLbl.textContent =
-        t('editor.inspector.fields.color') ||
-        'Color';
-
-      const colorPaletteRow = document.createElement('div');
-      colorPaletteRow.style.display = 'flex';
-      colorPaletteRow.style.alignItems = 'center';
-      colorPaletteRow.style.flexWrap = 'wrap';
-      colorPaletteRow.style.gap = '5px';
-
-      const COLOR_PALETTE = [
-        { key: 'red', hex: '#ff3333' },
-        { key: 'gold', hex: '#ffd700' },
-        { key: 'white', hex: '#ffffff' },
-        { key: 'blue', hex: '#007aff' },
-        { key: 'green', hex: '#34c759' },
-        { key: 'purple', hex: '#af52de' },
-        { key: 'pink', hex: '#ff2d55' },
-        { key: 'aqua', hex: '#00e5ff' }
-      ];
-
-      COLOR_PALETTE.forEach(c => {
-        const swatch = document.createElement('div');
-        const isActiveColor = (stage.color || '').toLowerCase() === c.hex.toLowerCase();
-        swatch.style.width = '18px';
-        swatch.style.height = '18px';
-        swatch.style.borderRadius = '50%';
-        swatch.style.background = c.hex;
-        swatch.style.cursor = 'pointer';
-        swatch.style.border = isActiveColor
-          ? '2px solid #ffffff'
-          : '1px solid rgba(0, 0, 0, 0.4)';
-        swatch.style.boxShadow = isActiveColor
-          ? '0 0 6px rgba(255, 255, 255, 0.8)'
-          : 'none';
-        swatch.title = c.key;
-
-        swatch.addEventListener(
-          'click',
-          () => {
-            this.triggerUpdate('beforeChange');
-            mutateActiveStageTargets(
-              currentIdx,
-              (targetStage) => {
-                targetStage.color = c.hex;
-              }
-            );
-            this.triggerUpdate();
-            this.render();
-          }
-        );
-        colorPaletteRow.appendChild(swatch);
-      });
-
-      const customColorInput = document.createElement('input');
-      customColorInput.type = 'color';
-      customColorInput.value = stage.color || '#ff4400';
-      customColorInput.style.width = '20px';
-      customColorInput.style.height = '20px';
-      customColorInput.style.border = 'none';
-      customColorInput.style.borderRadius = '3px';
-      customColorInput.style.cursor = 'pointer';
-      customColorInput.style.background = 'transparent';
-      customColorInput.title = t('editor.inspector.fields.customColor') || 'Custom Color';
-
-      customColorInput.addEventListener(
-        'change',
-        (e) => {
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.color = e.target.value;
-            }
-          );
-          this.triggerUpdate();
-          this.render();
-        }
-      );
-      colorPaletteRow.appendChild(customColorInput);
-
-      colorWrapper.appendChild(colorLbl);
-      colorWrapper.appendChild(colorPaletteRow);
-      card.appendChild(colorWrapper);
-
-      // Row 3: Burst Delay Slider & Number
-      const delayWrapper = document.createElement('div');
-      delayWrapper.style.display = 'flex';
-      delayWrapper.style.flexDirection = 'column';
-      delayWrapper.style.gap = '2px';
-
-      const delayHeader = document.createElement('div');
-      delayHeader.style.display = 'flex';
-      delayHeader.style.justifyContent = 'space-between';
-
-      const delayLbl = document.createElement('label');
-      delayLbl.className = 'inspector-label';
-      delayLbl.style.fontSize = '10px';
-      delayLbl.textContent =
-        t('editor.inspector.fields.delay') ||
-        'Burst Delay';
-
-      const delayValText = document.createElement('span');
-      delayValText.style.fontSize = '11px';
-      delayValText.style.color = '#3498db';
-      delayValText.textContent = `${(stage.delay || 0).toFixed(2)}s`;
-
-      delayHeader.appendChild(delayLbl);
-      delayHeader.appendChild(delayValText);
-      delayWrapper.appendChild(delayHeader);
-
-      const delayInputRow = document.createElement('div');
-      delayInputRow.style.display = 'flex';
-      delayInputRow.style.alignItems = 'center';
-      delayInputRow.style.gap = '8px';
-
-      const delaySlider = document.createElement('input');
-      delaySlider.type = 'range';
-      delaySlider.min = '0';
-      delaySlider.max = '3';
-      delaySlider.step = '0.05';
-      delaySlider.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
-      delaySlider.style.flex = '1';
-      delaySlider.style.minWidth = '0';
-
-      const delayNum = document.createElement('input');
-      delayNum.type = 'number';
-      delayNum.className = 'inspector-input';
-      delayNum.style.width = '60px';
-      delayNum.style.fontSize = '11px';
-      delayNum.step = '0.05';
-      delayNum.min = '0';
-      delayNum.max = '3';
-      delayNum.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
-
-      delaySlider.addEventListener(
-        'input',
-        (e) => {
-          const val = parseFloat(e.target.value) || 0;
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.delay = val;
-            }
-          );
-          delayNum.value = val;
-          delayValText.textContent = `${val.toFixed(2)}s`;
-          this.triggerUpdate();
-        }
-      );
-
-      delayNum.addEventListener(
-        'change',
-        (e) => {
-          const val = parseFloat(e.target.value) || 0;
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.delay = val;
-            }
-          );
-          delaySlider.value = val;
-          delayValText.textContent = `${val.toFixed(2)}s`;
-          this.triggerUpdate();
-          this.render();
-        }
-      );
-
-      delayInputRow.appendChild(delaySlider);
-      delayInputRow.appendChild(delayNum);
-      delayWrapper.appendChild(delayInputRow);
-      card.appendChild(delayWrapper);
-
-      // Row 4: Scale Multiplier Slider & Number
-      const scaleWrapper = document.createElement('div');
-      scaleWrapper.style.display = 'flex';
-      scaleWrapper.style.flexDirection = 'column';
-      scaleWrapper.style.gap = '2px';
-
-      const scaleHeader = document.createElement('div');
-      scaleHeader.style.display = 'flex';
-      scaleHeader.style.justifyContent = 'space-between';
-
-      const scaleLbl = document.createElement('label');
-      scaleLbl.className = 'inspector-label';
-      scaleLbl.style.fontSize = '10px';
-      scaleLbl.textContent =
-        t('editor.inspector.fields.stageScale') ||
-        'Scale Multiplier';
-
-      const scaleValText = document.createElement('span');
-      scaleValText.style.fontSize = '11px';
-      scaleValText.style.color = '#3498db';
-      scaleValText.textContent = `${(stage.scale !== undefined ? stage.scale : 1.0).toFixed(2)}x`;
-
-      scaleHeader.appendChild(scaleLbl);
-      scaleHeader.appendChild(scaleValText);
-      scaleWrapper.appendChild(scaleHeader);
-
-      const scaleInputRow = document.createElement('div');
-      scaleInputRow.style.display = 'flex';
-      scaleInputRow.style.alignItems = 'center';
-      scaleInputRow.style.gap = '8px';
-
-      const scaleSlider = document.createElement('input');
-      scaleSlider.type = 'range';
-      scaleSlider.min = '0.2';
-      scaleSlider.max = '2.0';
-      scaleSlider.step = '0.05';
-      scaleSlider.value = stage.scale !== undefined ? stage.scale : 1.0;
-      scaleSlider.style.flex = '1';
-      scaleSlider.style.minWidth = '0';
-
-      const scaleNum = document.createElement('input');
-      scaleNum.type = 'number';
-      scaleNum.className = 'inspector-input';
-      scaleNum.style.width = '60px';
-      scaleNum.style.fontSize = '11px';
-      scaleNum.step = '0.05';
-      scaleNum.min = '0.2';
-      scaleNum.max = '2.0';
-      scaleNum.value = stage.scale !== undefined ? stage.scale : 1.0;
-
-      scaleSlider.addEventListener(
-        'input',
-        (e) => {
-          const val = parseFloat(e.target.value) || 1.0;
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.scale = val;
-            }
-          );
-          scaleNum.value = val;
-          scaleValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      scaleNum.addEventListener(
-        'change',
-        (e) => {
-          const val = parseFloat(e.target.value) || 1.0;
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.scale = val;
-            }
-          );
-          scaleSlider.value = val;
-          scaleValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      scaleInputRow.appendChild(scaleSlider);
-      scaleInputRow.appendChild(scaleNum);
-      scaleWrapper.appendChild(scaleInputRow);
-      card.appendChild(scaleWrapper);
-
-      // Row 4b: Particle Count Multiplier Slider & Number
-      const particleWrapper = document.createElement('div');
-      particleWrapper.style.display = 'flex';
-      particleWrapper.style.flexDirection = 'column';
-      particleWrapper.style.gap = '2px';
-
-      const particleHeader = document.createElement('div');
-      particleHeader.style.display = 'flex';
-      particleHeader.style.justifyContent = 'space-between';
-
-      const particleLbl = document.createElement('label');
-      particleLbl.className = 'inspector-label';
-      particleLbl.style.fontSize = '10px';
-      particleLbl.textContent =
-        t('editor.inspector.fields.stageParticleMultiplier') ||
-        'Particle Density';
-
-      const particleVal = stage.particleCountMultiplier !== undefined
-        ? Number(stage.particleCountMultiplier)
-        : 1.0;
-
-      const particleValText = document.createElement('span');
-      particleValText.style.fontSize = '11px';
-      particleValText.style.color = '#3498db';
-      particleValText.textContent = `${particleVal.toFixed(2)}x`;
-
-      particleHeader.appendChild(particleLbl);
-      particleHeader.appendChild(particleValText);
-      particleWrapper.appendChild(particleHeader);
-
-      const particleInputRow = document.createElement('div');
-      particleInputRow.style.display = 'flex';
-      particleInputRow.style.alignItems = 'center';
-      particleInputRow.style.gap = '8px';
-
-      const particleSlider = document.createElement('input');
-      particleSlider.type = 'range';
-      particleSlider.min = '0.25';
-      particleSlider.max = '3.0';
-      particleSlider.step = '0.25';
-      particleSlider.value = particleVal;
-      particleSlider.style.flex = '1';
-      particleSlider.style.minWidth = '0';
-
-      const particleNum = document.createElement('input');
-      particleNum.type = 'number';
-      particleNum.className = 'inspector-input';
-      particleNum.style.width = '60px';
-      particleNum.style.fontSize = '11px';
-      particleNum.step = '0.25';
-      particleNum.min = '0.25';
-      particleNum.max = '3.0';
-      particleNum.value = particleVal;
-
-      particleSlider.addEventListener(
-        'input',
-        (e) => {
-          const val = parseFloat(e.target.value) || 1.0;
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.particleCountMultiplier = val;
-            }
-          );
-          particleNum.value = val;
-          particleValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      particleNum.addEventListener(
-        'change',
-        (e) => {
-          let val = parseFloat(e.target.value);
-          if (isNaN(val)) val = 1.0;
-          val = Math.max(0, val);
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.particleCountMultiplier = val;
-            }
-          );
-          particleSlider.value = Math.max(0.25, Math.min(3.0, val));
-          particleNum.value = val;
-          particleValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      particleInputRow.appendChild(particleSlider);
-      particleInputRow.appendChild(particleNum);
-      particleWrapper.appendChild(particleInputRow);
-      card.appendChild(particleWrapper);
-
-      // Row 4c: Star Life Multiplier Slider & Number
-      const starLifeWrapper = document.createElement('div');
-      starLifeWrapper.className = 'stage-star-life-wrapper';
-      starLifeWrapper.style.display = 'flex';
-      starLifeWrapper.style.flexDirection = 'column';
-      starLifeWrapper.style.gap = '2px';
-
-      const starLifeHeader = document.createElement('div');
-      starLifeHeader.style.display = 'flex';
-      starLifeHeader.style.justifyContent = 'space-between';
-
-      const starLifeLbl = document.createElement('label');
-      starLifeLbl.className = 'inspector-label';
-      starLifeLbl.style.fontSize = '10px';
-      starLifeLbl.textContent =
-        t('editor.inspector.fields.stageStarLifeMultiplier') ||
-        'Star Lifetime';
-
-      const starLifeVal = stage.starLifeMultiplier !== undefined
-        ? Number(stage.starLifeMultiplier)
-        : 1.0;
-
-      const starLifeValText = document.createElement('span');
-      starLifeValText.className = 'stage-star-life-text';
-      starLifeValText.style.fontSize = '11px';
-      starLifeValText.style.color = '#3498db';
-      starLifeValText.textContent = `${starLifeVal.toFixed(2)}x`;
-
-      starLifeHeader.appendChild(starLifeLbl);
-      starLifeHeader.appendChild(starLifeValText);
-      starLifeWrapper.appendChild(starLifeHeader);
-
-      const starLifeInputRow = document.createElement('div');
-      starLifeInputRow.style.display = 'flex';
-      starLifeInputRow.style.alignItems = 'center';
-      starLifeInputRow.style.gap = '8px';
-
-      const starLifeSlider = document.createElement('input');
-      starLifeSlider.type = 'range';
-      starLifeSlider.className = 'stage-star-life-slider';
-      starLifeSlider.min = '0.25';
-      starLifeSlider.max = '3.0';
-      starLifeSlider.step = '0.05';
-      starLifeSlider.value = starLifeVal;
-      starLifeSlider.style.flex = '1';
-      starLifeSlider.style.minWidth = '0';
-
-      const starLifeNum = document.createElement('input');
-      starLifeNum.type = 'number';
-      starLifeNum.className = 'inspector-input stage-star-life-input';
-      starLifeNum.style.width = '60px';
-      starLifeNum.style.fontSize = '11px';
-      starLifeNum.step = '0.05';
-      starLifeNum.min = '0.01';
-      starLifeNum.max = '5.0';
-      starLifeNum.value = starLifeVal;
-
-      starLifeSlider.addEventListener(
-        'input',
-        (e) => {
-          const val = parseFloat(e.target.value) || 1.0;
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.starLifeMultiplier = val;
-            }
-          );
-          starLifeNum.value = val;
-          starLifeValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      starLifeNum.addEventListener(
-        'change',
-        (e) => {
-          let val = parseFloat(e.target.value);
-          if (isNaN(val)) val = 1.0;
-          val = Math.max(0.01, val);
-          this.triggerUpdate('beforeChange');
-          mutateActiveStageTargets(
-            currentIdx,
-            (targetStage) => {
-              targetStage.starLifeMultiplier = val;
-            }
-          );
-          starLifeSlider.value = Math.max(0.25, Math.min(3.0, val));
-          starLifeNum.value = val;
-          starLifeValText.textContent = `${val.toFixed(2)}x`;
-          this.triggerUpdate();
-        }
-      );
-
-      starLifeInputRow.appendChild(starLifeSlider);
-      starLifeInputRow.appendChild(starLifeNum);
-      starLifeWrapper.appendChild(starLifeInputRow);
-      card.appendChild(starLifeWrapper);
-
-      // Row 5: Active Effects (Timeline and Triggered Modifiers)
       const calculateStageDuration = () => {
         const baseLife = FIREWORK_CONFIG?.BURST?.baseLife ?? 2.3;
         const stageMul = (stage.starLifeMultiplier !== undefined && !isNaN(Number(stage.starLifeMultiplier)))
@@ -5214,18 +4663,147 @@ export class PropertyInspector {
         );
       };
 
-      this.renderSubTargetEffects(
-        card,
-        stage,
-        calculateStageDuration,
-        {
-          onMutate: (applyFn) => {
+      const stageCompEditor = new InspectorCompositionEditor({
+        getTarget: () => stage,
+        mutate: (mutatorFn, opts = {}) => {
+          if (!opts.skipBeforeChange) {
             this.triggerUpdate('beforeChange');
-            mutateActiveStageTargets(
-              currentIdx,
-              (targetStage) => applyFn(targetStage)
+          }
+          mutateActiveStageTargets(
+            currentIdx,
+            mutatorFn
+          );
+          this.triggerUpdate();
+        },
+        onRender: () => this.render(),
+        getEnglishOptionLabel,
+        fieldMeta: {
+          scaleKey: 'scale',
+          scaleLabelKey: 'stageScale',
+          scaleFallbackLabel: 'Scale Multiplier',
+          scaleMin: 0.2,
+          scaleMax: 2.0,
+          scaleStep: 0.05,
+          scaleDefault: 1.0,
+          scaleWithNumberInput: true,
+          soundKey: 'burstSound',
+          showTextWord: true,
+          showInstantBurst: true,
+          showParticleCount: true,
+          showStarLife: true,
+          showBurstSound: true
+        }
+      });
+
+      stageCompEditor.renderFullComposition(
+        card,
+        {
+          renderContextControls: (targetCard) => {
+            // Burst Delay Slider & Number
+            const delayWrapper = document.createElement('div');
+            delayWrapper.style.display = 'flex';
+            delayWrapper.style.flexDirection = 'column';
+            delayWrapper.style.gap = '2px';
+
+            const delayHeader = document.createElement('div');
+            delayHeader.style.display = 'flex';
+            delayHeader.style.justifyContent = 'space-between';
+
+            const delayLbl = document.createElement('label');
+            delayLbl.className = 'inspector-label';
+            delayLbl.style.fontSize = '10px';
+            delayLbl.textContent =
+              t('editor.inspector.fields.delay') ||
+              'Burst Delay';
+
+            const delayValText = document.createElement('span');
+            delayValText.style.fontSize = '11px';
+            delayValText.style.color = '#3498db';
+            delayValText.textContent = `${(stage.delay || 0).toFixed(2)}s`;
+
+            delayHeader.appendChild(delayLbl);
+            delayHeader.appendChild(delayValText);
+            delayWrapper.appendChild(delayHeader);
+
+            const delayInputRow = document.createElement('div');
+            delayInputRow.style.display = 'flex';
+            delayInputRow.style.alignItems = 'center';
+            delayInputRow.style.gap = '8px';
+
+            const delaySlider = document.createElement('input');
+            delaySlider.type = 'range';
+            delaySlider.min = '0';
+            delaySlider.max = '3';
+            delaySlider.step = '0.05';
+            delaySlider.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
+            delaySlider.style.flex = '1';
+            delaySlider.style.minWidth = '0';
+
+            const delayNum = document.createElement('input');
+            delayNum.type = 'number';
+            delayNum.className = 'inspector-input';
+            delayNum.style.width = '60px';
+            delayNum.style.fontSize = '11px';
+            delayNum.step = '0.05';
+            delayNum.min = '0';
+            delayNum.max = '3';
+            delayNum.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
+
+            delaySlider.addEventListener(
+              'input',
+              (e) => {
+                const val = parseFloat(e.target.value) || 0;
+                mutateActiveStageTargets(
+                  currentIdx,
+                  (targetStage) => {
+                    targetStage.delay = val;
+                  }
+                );
+                delayNum.value = val;
+                delayValText.textContent = `${val.toFixed(2)}s`;
+                this.triggerUpdate();
+              }
             );
-            this.triggerUpdate();
+
+            delayNum.addEventListener(
+              'change',
+              (e) => {
+                const val = parseFloat(e.target.value) || 0;
+                this.triggerUpdate('beforeChange');
+                mutateActiveStageTargets(
+                  currentIdx,
+                  (targetStage) => {
+                    targetStage.delay = val;
+                  }
+                );
+                delaySlider.value = val;
+                delayValText.textContent = `${val.toFixed(2)}s`;
+                this.triggerUpdate();
+                this.render();
+              }
+            );
+
+            delayInputRow.appendChild(delaySlider);
+            delayInputRow.appendChild(delayNum);
+            delayWrapper.appendChild(delayInputRow);
+            targetCard.appendChild(delayWrapper);
+          },
+          renderActiveEffects: (targetCard) => {
+            this.renderSubTargetEffects(
+              targetCard,
+              stage,
+              calculateStageDuration,
+              {
+                onMutate: (applyFn) => {
+                  this.triggerUpdate('beforeChange');
+                  mutateActiveStageTargets(
+                    currentIdx,
+                    (targetStage) => applyFn(targetStage)
+                  );
+                  this.triggerUpdate();
+                }
+              }
+            );
           }
         }
       );
@@ -5752,277 +5330,6 @@ export class PropertyInspector {
       templateWrapper.appendChild(templateCustom.element);
       card.appendChild(templateWrapper);
 
-      // 2. Row: Shape & Dynamics (stacked on 2 rows to prevent horizontal overflow)
-      const row1 = document.createElement('div');
-      row1.style.display = 'grid';
-      row1.style.gridTemplateColumns = '1fr';
-      row1.style.gap = '8px';
-
-      // Shape
-      const shapeCol = document.createElement('div');
-      shapeCol.style.minWidth = '0';
-      const shapeLbl = document.createElement('label');
-      shapeLbl.className = 'inspector-label';
-      shapeLbl.style.fontSize = '10px';
-      shapeLbl.textContent = t('editor.inspector.fields.shapeType') || 'Shape';
-
-      const sortedShapes = [...AVAILABLE_SHAPES].sort((a, b) => {
-        const labelA = getEnglishOptionLabel('shapeType', a);
-        const labelB = getEnglishOptionLabel('shapeType', b);
-        return labelA.localeCompare(labelB, 'en', { sensitivity: 'base' });
-      });
-
-      const shapeCustom = new CustomSelect({
-        options: sortedShapes.map((sh) => ({
-          value: sh,
-          label: t(`editor.inspector.options.shapeType.${sh}`) || sh
-        })),
-        value: activeChild.shapeType || 'sphere',
-        category: PREVIEW_CATEGORIES.SHAPE,
-        fieldName: 'shapeType',
-        onChange: (val) => {
-          this.mutateBatchSecondBurstChild((child) => {
-            child.shapeType = val;
-          });
-        }
-      });
-
-      shapeCol.appendChild(shapeLbl);
-      shapeCol.appendChild(shapeCustom.element);
-
-      // Dynamics
-      const dynCol = document.createElement('div');
-      dynCol.style.minWidth = '0';
-      const dynLbl = document.createElement('label');
-      dynLbl.className = 'inspector-label';
-      dynLbl.style.fontSize = '10px';
-      dynLbl.textContent = t('editor.inspector.fields.dynamicsType') || 'Dynamics';
-
-      const sortedDynamics = [...AVAILABLE_DYNAMICS].sort((a, b) => {
-        const labelA = getEnglishOptionLabel('dynamicsType', a);
-        const labelB = getEnglishOptionLabel('dynamicsType', b);
-        return labelA.localeCompare(labelB, 'en', { sensitivity: 'base' });
-      });
-
-      const dynCustom = new CustomSelect({
-        options: sortedDynamics.map((dyn) => ({
-          value: dyn,
-          label: t(`editor.inspector.options.dynamicsType.${dyn}`) || dyn
-        })),
-        value: activeChild.dynamicsType || 'standard',
-        category: PREVIEW_CATEGORIES.DYNAMICS,
-        fieldName: 'dynamicsType',
-        onChange: (val) => {
-          this.mutateBatchSecondBurstChild((child) => {
-            child.dynamicsType = val;
-          });
-        }
-      });
-
-      dynCol.appendChild(dynLbl);
-      dynCol.appendChild(dynCustom.element);
-
-      row1.appendChild(shapeCol);
-      row1.appendChild(dynCol);
-      card.appendChild(row1);
-
-      // 3. Row: Structural Modifiers (Pistil)
-      const modRow = document.createElement('div');
-      modRow.style.display = 'flex';
-      modRow.style.gap = '14px';
-      modRow.style.alignItems = 'center';
-      modRow.style.padding = '2px 0';
-
-      // Pistil
-      const pistilLabel = document.createElement('label');
-      pistilLabel.className = 'inspector-checkbox-container';
-      pistilLabel.style.fontSize = '10px';
-      pistilLabel.style.cursor = 'pointer';
-
-      const pistilInput = document.createElement('input');
-      pistilInput.className = 'inspector-checkbox';
-      pistilInput.type = 'checkbox';
-      pistilInput.checked = Boolean(activeChild.pistil);
-      pistilInput.addEventListener('change', (e) => {
-        const checked = e.target.checked;
-        this.mutateBatchSecondBurstChild((child) => {
-          child.pistil = checked;
-        });
-        this.render();
-      });
-
-      const pistilText = document.createElement('span');
-      pistilText.textContent = t('editor.inspector.fields.pistil') || 'Pistil';
-
-      pistilLabel.appendChild(pistilInput);
-      pistilLabel.appendChild(pistilText);
-      EffectPreviewTooltip.getInstance().bindElement(
-        pistilLabel,
-        'pistil',
-        PREVIEW_CATEGORIES.OPTICAL_EFFECT
-      );
-      modRow.appendChild(pistilLabel);
-
-      card.appendChild(modRow);
-
-      // Row: Color Palette Swatches & Custom Picker
-      const colorWrapper = document.createElement('div');
-      colorWrapper.style.display = 'flex';
-      colorWrapper.style.flexDirection = 'column';
-      colorWrapper.style.gap = '4px';
-
-      const colorLbl = document.createElement('label');
-      colorLbl.className = 'inspector-label';
-      colorLbl.style.fontSize = '10px';
-      colorLbl.textContent = t('editor.inspector.fields.color') || 'Color';
-
-      const colorPaletteRow = document.createElement('div');
-      colorPaletteRow.style.display = 'flex';
-      colorPaletteRow.style.alignItems = 'center';
-      colorPaletteRow.style.flexWrap = 'wrap';
-      colorPaletteRow.style.gap = '5px';
-
-      const COLOR_PALETTE = [
-        { key: 'red', hex: '#ff3333' },
-        { key: 'gold', hex: '#ffd700' },
-        { key: 'white', hex: '#ffffff' },
-        { key: 'blue', hex: '#007aff' },
-        { key: 'green', hex: '#34c759' },
-        { key: 'purple', hex: '#af52de' },
-        { key: 'pink', hex: '#ff2d55' },
-        { key: 'aqua', hex: '#00e5ff' }
-      ];
-
-      COLOR_PALETTE.forEach((c) => {
-        const swatch = document.createElement('div');
-        const isActiveColor = (activeChild.color || '').toLowerCase() === c.hex.toLowerCase();
-        swatch.style.width = '18px';
-        swatch.style.height = '18px';
-        swatch.style.borderRadius = '50%';
-        swatch.style.background = c.hex;
-        swatch.style.cursor = 'pointer';
-        swatch.style.border = isActiveColor
-          ? '2px solid #ffffff'
-          : '1px solid rgba(0, 0, 0, 0.4)';
-        swatch.style.boxShadow = isActiveColor
-          ? '0 0 6px rgba(255, 255, 255, 0.8)'
-          : 'none';
-        swatch.title = c.key;
-
-        swatch.addEventListener('click', () => {
-          this.mutateBatchSecondBurstChild((child) => {
-            child.color = c.hex;
-          });
-          this.render();
-        });
-        colorPaletteRow.appendChild(swatch);
-      });
-
-      const customColorInput = document.createElement('input');
-      customColorInput.type = 'color';
-      customColorInput.value = activeChild.color || '#ffd700';
-      customColorInput.style.width = '20px';
-      customColorInput.style.height = '20px';
-      customColorInput.style.border = 'none';
-      customColorInput.style.borderRadius = '3px';
-      customColorInput.style.cursor = 'pointer';
-      customColorInput.style.background = 'transparent';
-
-      customColorInput.addEventListener('change', (e) => {
-        const hex = e.target.value;
-        this.mutateBatchSecondBurstChild((child) => {
-          child.color = hex;
-        });
-        this.render();
-      });
-      colorPaletteRow.appendChild(customColorInput);
-
-      colorWrapper.appendChild(colorLbl);
-      colorWrapper.appendChild(colorPaletteRow);
-      card.appendChild(colorWrapper);
-
-      // Row: Scale Slider
-      const scaleWrapper = document.createElement('div');
-      scaleWrapper.style.display = 'flex';
-      scaleWrapper.style.flexDirection = 'column';
-      scaleWrapper.style.gap = '2px';
-
-      const scaleHeader = document.createElement('div');
-      scaleHeader.style.display = 'flex';
-      scaleHeader.style.justifyContent = 'space-between';
-
-      const scaleLbl = document.createElement('label');
-      scaleLbl.className = 'inspector-label';
-      scaleLbl.style.fontSize = '10px';
-      scaleLbl.textContent = t('editor.inspector.fields.childShellScale') || 'Scale';
-
-      const currentScale = typeof activeChild.scale === 'number' ? activeChild.scale : 0.35;
-      const scaleValText = document.createElement('span');
-      scaleValText.style.fontSize = '11px';
-      scaleValText.style.color = '#3498db';
-      scaleValText.textContent = `${currentScale.toFixed(2)}x`;
-
-      scaleHeader.appendChild(scaleLbl);
-      scaleHeader.appendChild(scaleValText);
-      scaleWrapper.appendChild(scaleHeader);
-
-      const scaleSlider = document.createElement('input');
-      scaleSlider.type = 'range';
-      scaleSlider.min = '0.15';
-      scaleSlider.max = '0.80';
-      scaleSlider.step = '0.05';
-      scaleSlider.value = currentScale;
-      scaleSlider.style.width = '100%';
-
-      let isSlidingScale = false;
-      scaleSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value) || 0.35;
-        this.mutateBatchSecondBurstChild((child) => {
-          child.scale = val;
-        }, { skipBeforeChange: isSlidingScale });
-        isSlidingScale = true;
-        scaleValText.textContent = `${val.toFixed(2)}x`;
-      });
-
-      scaleSlider.addEventListener('change', () => {
-        isSlidingScale = false;
-        this.render();
-      });
-
-      scaleWrapper.appendChild(scaleSlider);
-      card.appendChild(scaleWrapper);
-
-      // Row: Child Burst Sound
-      const soundWrapper = document.createElement('div');
-      soundWrapper.style.display = 'flex';
-      soundWrapper.style.flexDirection = 'column';
-      soundWrapper.style.gap = '2px';
-
-      const soundLbl = document.createElement('label');
-      soundLbl.className = 'inspector-label';
-      soundLbl.style.fontSize = '10px';
-      soundLbl.textContent = t('editor.inspector.fields.burstSound') || 'Burst Sound';
-
-      const SOUND_OPTIONS = ['standard', 'heavy', 'soft', 'silent'];
-      const soundCustom = new CustomSelect({
-        options: SOUND_OPTIONS.map((snd) => ({
-          value: snd,
-          label: t(`editor.inspector.options.burstSound.${snd}`) || formatOptionLabelFallback(snd)
-        })),
-        value: activeChild.burstSound || 'standard',
-        fieldName: 'burstSound',
-        onChange: (val) => {
-          this.mutateBatchSecondBurstChild((child) => {
-            child.burstSound = val;
-          });
-        }
-      });
-
-      soundWrapper.appendChild(soundLbl);
-      soundWrapper.appendChild(soundCustom.element);
-      card.appendChild(soundWrapper);
-
-      // Row: Active Effects (Timeline and Triggered Modifiers)
       const calculateChildDuration = () => {
         const childBaseLife = FIREWORK_CONFIG?.SECOND_BURST?.defaultLife ?? 0.9;
         const childMul = (activeChild.starLifeMultiplier !== undefined && !isNaN(Number(activeChild.starLifeMultiplier)))
@@ -6036,13 +5343,48 @@ export class PropertyInspector {
         );
       };
 
-      this.renderSubTargetEffects(
+      const childCompEditor = new InspectorCompositionEditor({
+        getTarget: () => activeChild,
+        mutate: (mutatorFn, opts = {}) => {
+          this.mutateBatchSecondBurstChild(
+            mutatorFn,
+            opts
+          );
+        },
+        onRender: () => this.render(),
+        getEnglishOptionLabel,
+        fieldMeta: {
+          scaleKey: 'scale',
+          scaleLabelKey: 'childShellScale',
+          scaleFallbackLabel: 'Scale',
+          scaleMin: 0.15,
+          scaleMax: 0.80,
+          scaleStep: 0.05,
+          scaleDefault: 0.35,
+          scaleWithNumberInput: false,
+          soundKey: 'burstSound',
+          showTextWord: true,
+          showInstantBurst: true,
+          showParticleCount: true,
+          showStarLife: true,
+          showBurstSound: true
+        }
+      });
+
+      childCompEditor.renderFullComposition(
         card,
-        activeChild,
-        calculateChildDuration,
         {
-          onMutate: (mutatorFn) => {
-            this.mutateBatchSecondBurstChild(mutatorFn);
+          renderActiveEffects: (targetCard) => {
+            this.renderSubTargetEffects(
+              targetCard,
+              activeChild,
+              calculateChildDuration,
+              {
+                onMutate: (mutatorFn) => {
+                  this.mutateBatchSecondBurstChild(mutatorFn);
+                }
+              }
+            );
           }
         }
       );

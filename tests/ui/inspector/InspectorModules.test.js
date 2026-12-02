@@ -19,6 +19,11 @@ import {
 } from '../../../src/ui/inspector/InspectorGroupMeta.js';
 import { applyAccordionCollapsedState } from '../../../src/ui/inspector/InspectorAccordionHelper.js';
 import { buildInspectorTabsBar } from '../../../src/ui/inspector/InspectorHeaderBuilder.js';
+import {
+  InspectorCompositionEditor,
+  COMPOSITION_COLOR_PALETTE,
+  BURST_SOUND_OPTIONS
+} from '../../../src/ui/inspector/InspectorCompositionEditor.js';
 
 describe('PropertyInspector Modular Helpers (src/ui/inspector)', () => {
   beforeEach(() => {
@@ -64,7 +69,15 @@ describe('PropertyInspector Modular Helpers (src/ui/inspector)', () => {
           contains: vi.fn((c) => classes.has(c))
         },
         innerHTML: '',
-        textContent: ''
+        textContent: '',
+        getBoundingClientRect: vi.fn(() => ({
+          left: 0,
+          top: 0,
+          right: 100,
+          bottom: 24,
+          width: 100,
+          height: 24
+        }))
       };
       return el;
     };
@@ -72,7 +85,19 @@ describe('PropertyInspector Modular Helpers (src/ui/inspector)', () => {
     vi.stubGlobal(
       'document',
       {
-        createElement: vi.fn((tag) => createMockEl(tag))
+        createElement: vi.fn((tag) => createMockEl(tag)),
+        body: createMockEl('body'),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn()
+      }
+    );
+    vi.stubGlobal(
+      'window',
+      {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        innerWidth: 1280,
+        innerHeight: 720
       }
     );
   });
@@ -190,5 +215,64 @@ describe('PropertyInspector Modular Helpers (src/ui/inspector)', () => {
         expect(val).not.toContain(')');
       }
     }
+  });
+
+  it('renders unified InspectorCompositionEditor card and mutates target via adapter', () => {
+    const target = {
+      shapeType: 'text_word',
+      textWord: '2026',
+      textScale: 1.2,
+      dynamicsType: 'standard',
+      pistil: false,
+      instantBurst: false,
+      color: '#ff3333',
+      scale: 0.5,
+      particleCountMultiplier: 1.0,
+      starLifeMultiplier: 1.5,
+      burstSound: 'heavy'
+    };
+
+    const mutate = vi.fn((fn) => fn(target));
+    const onRender = vi.fn();
+    const renderContextControls = vi.fn();
+    const renderActiveEffects = vi.fn();
+
+    const editor = new InspectorCompositionEditor({
+      getTarget: () => target,
+      mutate,
+      onRender,
+      fieldMeta: {
+        scaleMin: 0.15,
+        scaleMax: 0.80,
+        scaleDefault: 0.35,
+        scaleWithNumberInput: false
+      }
+    });
+
+    const card = document.createElement('div');
+    editor.renderFullComposition(
+      card,
+      {
+        renderContextControls,
+        renderActiveEffects
+      }
+    );
+
+    expect(COMPOSITION_COLOR_PALETTE.length).toBe(8);
+    expect(BURST_SOUND_OPTIONS).toContain('standard');
+    expect(renderContextControls).toHaveBeenCalledWith(card);
+    expect(renderActiveEffects).toHaveBeenCalledWith(card);
+    expect(card.children.length).toBeGreaterThanOrEqual(6);
+
+    // Verify ringCount slider appears when shapeType is 'sphere_rings'
+    target.shapeType = 'sphere_rings';
+    target.ringCount = 7;
+    const ringsCard = document.createElement('div');
+    editor.renderShapeAndDynamics(ringsCard);
+    const ringWrapper = ringsCard.children.find(
+      (c) => c.className === 'inspector-ring-count-wrapper'
+    );
+    expect(ringWrapper).toBeDefined();
+    expect(ringWrapper.children[0].children[1].textContent).toBe('7');
   });
 });
