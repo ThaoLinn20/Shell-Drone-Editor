@@ -179,6 +179,8 @@ export default {
       distributedSpacingToast: "ブロックの間隔を均等に配置しました",
       distributedStartsToast: "ブロックの開始時間を均等に配置しました",
       resizeHandleTooltip: "ドラッグして長さを変更。Altキーを押しながらドラッグで選択したブロックの間隔を伸縮。",
+      trimAudioLeftTooltip: "ドラッグして音声の先頭をトリム",
+      trimAudioRightTooltip: "ドラッグして音声の末尾をトリム",
       noSelectionExport: "エクスポートするブロックが選択されていません！",
       exportSuccess: "新しいシナリオを正常にエクスポートしました: {filename}",
       exportError: "新規エクスポートエラー: {error}",
@@ -1065,6 +1067,8 @@ export default {
       fields: {
         time: "開始時間",
         volume: "音量",
+        audioStartTime: "開始位置 s",
+        audioEndTime: "終了位置 s",
         url: "ファイルパス",
         type: "タイプ",
         pattern: "発射パターン",

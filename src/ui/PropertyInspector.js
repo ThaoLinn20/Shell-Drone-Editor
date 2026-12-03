@@ -27,6 +27,10 @@ import {
 } from './inspector/InspectorHeaderBuilder.js';
 import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
 import {
+  applyAudioTrimBounds,
+  resolveAudioTrim
+} from '../utils/audioTrim.js';
+import {
   isGroupVisibleInTab,
   hasGroupActiveConfig
 } from './inspector/InspectorGroupMeta.js';
@@ -453,6 +457,8 @@ export class PropertyInspector {
           fields: [
             { name: 'time', labelKey: 'time', type: 'number', step: '0.1' },
             { name: 'volume', labelKey: 'volume', type: 'number', step: '0.1' },
+            { name: 'audioStartTime', labelKey: 'audioStartTime', type: 'number', step: '0.1' },
+            { name: 'audioEndTime', labelKey: 'audioEndTime', type: 'number', step: '0.1' },
             { name: 'url', labelKey: 'url', type: 'text', span: 2 }
           ]
         },
@@ -1217,6 +1223,15 @@ export class PropertyInspector {
     const isBatch = this.isBatchMode();
     const isMixed = this.isMixedValue(field.name);
     let currentEventValue = isMixed ? undefined : targetEvent[field.name];
+    if (
+      currentEventValue === undefined &&
+      !isMixed &&
+      targetEvent.type === 'audio' &&
+      (field.name === 'audioStartTime' || field.name === 'audioEndTime')
+    ) {
+      const trimInfo = resolveAudioTrim(targetEvent);
+      currentEventValue = trimInfo[field.name];
+    }
     if (currentEventValue === undefined && targetEvent.sound && !isMixed) {
       if (field.name === 'launchSound') currentEventValue = targetEvent.sound.launch;
       else if (field.name === 'burstSound') currentEventValue = targetEvent.sound.burst;
@@ -1257,6 +1272,16 @@ export class PropertyInspector {
       const targets = this.getBatchTargets();
 
       targets.forEach((target) => {
+        if (
+          target.type === 'audio' &&
+          (field.name === 'audioStartTime' || field.name === 'audioEndTime')
+        ) {
+          applyAudioTrimBounds(
+            target,
+            { [field.name]: val }
+          );
+          return;
+        }
         if (val === '' || val === undefined) {
           if (field.name === 'sectorId') {
             target[field.name] = '';

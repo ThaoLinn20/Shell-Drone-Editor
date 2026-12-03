@@ -39,6 +39,13 @@ import {
   assignGroupAwareRows,
   resolveGroupColor
 } from '../utils/timelineGrouping.js';
+import {
+  resolveAudioTrim,
+  trimAudioLeft,
+  trimAudioRight,
+  getVisibleAudioBeats,
+  splitAudioAtTime
+} from '../utils/audioTrim.js';
 import { InspectorSectionGuideFlow } from './guides/InspectorSectionGuideFlow.js';
 import { KnownIssuesModal } from './KnownIssuesModal.js';
 import { PresetHubModal } from './modals/PresetHubModal.js';
@@ -1247,6 +1254,22 @@ export class TimelineEditor {
         'b',
         () => {
           this.tapBeat();
+        }
+      );
+
+      this.hotkeyManager.register(
+        'timeline',
+        'v',
+        () => {
+          this.deleteBeatAtPlayhead();
+        }
+      );
+
+      this.hotkeyManager.register(
+        'timeline',
+        'ctrl+b',
+        () => {
+          this.splitAudioAtPlayhead();
         }
       );
 
@@ -2578,6 +2601,9 @@ export class TimelineEditor {
         name: file.name,
         duration: duration,
         uiDuration: duration, // start visual duration exactly same as true duration
+        sourceDuration: Math.round(duration * 10) / 10,
+        audioStartTime: 0,
+        audioEndTime: Math.round(duration * 10) / 10,
         url: file.name,
         _blobUrl: blobUrl,
         _file: file,
@@ -3044,13 +3070,21 @@ export class TimelineEditor {
         block.appendChild(canvas);
 
         const renderWave = (peaks) => {
+          const {
+            sourceDuration,
+            audioStartTime,
+            audioEndTime
+          } = resolveAudioTrim(seq);
+          const safeSource = sourceDuration > 0 ? sourceDuration : 1;
           WaveformGenerator.renderWaveform(
             canvas,
             peaks,
             {
               width,
               height: this.rowHeight,
-              color: 'rgba(255, 255, 255, 0.75)'
+              color: 'rgba(255, 255, 255, 0.75)',
+              startRatio: audioStartTime / safeSource,
+              endRatio: audioEndTime / safeSource
             }
           );
         };
@@ -3105,9 +3139,10 @@ export class TimelineEditor {
 
       // Render yellow dots for beats if it's an audio block
       if (seq.type === 'audio' && seq.beats) {
-        seq.beats.forEach((beatTime) => {
-          const beatX = beatTime * this.pixelsPerSecond;
-          if (beatX <= width) {
+        const visibleBeats = getVisibleAudioBeats(seq);
+        visibleBeats.forEach(({ sourceTime: beatTime, offsetTime }) => {
+          const beatX = offsetTime * this.pixelsPerSecond;
+          if (beatX >= 0 && beatX <= width) {
             const dot = document.createElement('div');
             dot.style.position = 'absolute';
             dot.style.left = beatX + 'px';
@@ -3120,7 +3155,7 @@ export class TimelineEditor {
             dot.style.border = '1px solid rgba(0,0,0,0.5)';
             dot.style.cursor = 'pointer';
             dot.style.zIndex = '3';
-            dot.title = `Beat: ${beatTime.toFixed(2)}s (Double click to delete)`;
+            dot.title = `Beat: ${beatTime.toFixed(2)}s`;
 
             dot.addEventListener(
               'dblclick',
@@ -3151,7 +3186,7 @@ export class TimelineEditor {
               (e) => {
                 e.stopPropagation();
                 this.setAnchorTime(
-                  seq.time + beatTime,
+                  seq.time + offsetTime,
                   true,
                   'beat_dot'
                 );
@@ -3269,6 +3304,53 @@ export class TimelineEditor {
         this.emitSelectionChanged();
       });
 
+      if (seq.type === 'audio') {
+        const leftTrimHandle = document.createElement('div');
+        leftTrimHandle.className = 'timeline-block-resize-handle timeline-block-resize-handle-left';
+        if (!leftTrimHandle.dataset) {
+          leftTrimHandle.dataset = {};
+        }
+        leftTrimHandle.dataset.role = 'resize-handle-left';
+        leftTrimHandle.style.position = 'absolute';
+        leftTrimHandle.style.left = '0';
+        leftTrimHandle.style.top = '0';
+        leftTrimHandle.style.bottom = '0';
+        leftTrimHandle.style.width = '8px';
+        leftTrimHandle.style.cursor = 'ew-resize';
+        leftTrimHandle.style.backgroundColor = 'rgba(255, 255, 255, 0.25)';
+        leftTrimHandle.style.zIndex = '10';
+        leftTrimHandle.title =
+          t('editor.timelinePanel.trimAudioLeftTooltip') ||
+          'Drag to trim audio start';
+
+        leftTrimHandle.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.inspector.show(seq);
+          this.saveHistoryState();
+          this.renderTracks();
+          this.isResizing = true;
+          this.resizeSide = 'left';
+          this.resizedEvent = seq;
+          this.resizeOffsetX = e.clientX;
+          const trimInfo = resolveAudioTrim(seq);
+          this.initialDuration = trimInfo.duration;
+          this.initialAudioTrimState = {
+            time: seq.time,
+            ...trimInfo
+          };
+          this.isStretchingSelection = false;
+        });
+
+        leftTrimHandle.addEventListener('mouseenter', () => {
+          leftTrimHandle.style.backgroundColor = 'rgba(255, 255, 255, 0.55)';
+        });
+        leftTrimHandle.addEventListener('mouseleave', () => {
+          leftTrimHandle.style.backgroundColor = 'rgba(255, 255, 255, 0.25)';
+        });
+
+        block.appendChild(leftTrimHandle);
+      }
+
       const resizeHandle = document.createElement('div');
       resizeHandle.className = 'timeline-block-resize-handle';
       if (!resizeHandle.dataset) {
@@ -3284,9 +3366,12 @@ export class TimelineEditor {
       } else {
         resizeHandle.style.right = '0';
         resizeHandle.style.left = 'auto';
-        resizeHandle.title =
-          t('editor.timelinePanel.resizeHandleTooltip') ||
-          'Drag to resize duration. Hold Alt to stretch spacing between selected blocks.';
+        resizeHandle.title = seq.type === 'audio'
+          ? (t('editor.timelinePanel.trimAudioRightTooltip') || 'Drag to trim audio end')
+          : (
+            t('editor.timelinePanel.resizeHandleTooltip') ||
+            'Drag to resize duration. Hold Alt to stretch spacing between selected blocks.'
+          );
       }
       resizeHandle.style.top = '0';
       resizeHandle.style.bottom = '0';
@@ -3301,11 +3386,22 @@ export class TimelineEditor {
         this.saveHistoryState();
         this.renderTracks();
         this.isResizing = true;
+        this.resizeSide = 'right';
         this.resizedEvent = seq;
         this.resizeOffsetX = e.clientX;
-        this.initialDuration = seq.uiDuration !== undefined
-          ? seq.uiDuration
-          : (seq.duration || 0);
+        if (seq.type === 'audio') {
+          const trimInfo = resolveAudioTrim(seq);
+          this.initialDuration = trimInfo.duration;
+          this.initialAudioTrimState = {
+            time: seq.time,
+            ...trimInfo
+          };
+        } else {
+          this.initialDuration = seq.uiDuration !== undefined
+            ? seq.uiDuration
+            : (seq.duration || 0);
+          this.initialAudioTrimState = null;
+        }
 
         if (
           e.altKey &&
@@ -3456,6 +3552,46 @@ export class TimelineEditor {
         return;
       }
 
+      if (
+        this.resizedEvent.type === 'audio' &&
+        this.initialAudioTrimState
+      ) {
+        const prevTime = this.resizedEvent.time;
+        const prevStart = this.resizedEvent.audioStartTime;
+        const prevEnd = this.resizedEvent.audioEndTime;
+        if (this.resizeSide === 'left') {
+          trimAudioLeft(
+            this.resizedEvent,
+            dTime,
+            this.initialAudioTrimState
+          );
+        } else {
+          trimAudioRight(
+            this.resizedEvent,
+            dTime,
+            this.initialAudioTrimState
+          );
+        }
+        if (
+          this.resizedEvent.time !== prevTime ||
+          this.resizedEvent.audioStartTime !== prevStart ||
+          this.resizedEvent.audioEndTime !== prevEnd
+        ) {
+          this.renderTracks();
+          if (this.showDirector) {
+            this.showDirector.seek(this.showDirector.elapsedTime);
+          }
+          if (
+            this.inspector &&
+            this.inspector.selectedEvent &&
+            this.selectedEvents.includes(this.resizedEvent)
+          ) {
+            this.inspector.updateValues();
+          }
+        }
+        return;
+      }
+
       let newDuration = Math.max(0.1, this.initialDuration + dTime);
       newDuration = Math.round(newDuration * 10) / 10; // Snap to 0.1s
 
@@ -3497,9 +3633,9 @@ export class TimelineEditor {
         s !== this.draggedEvent &&
         s.beats
       ) {
-        s.beats.forEach((beatOffset) => {
+        getVisibleAudioBeats(s).forEach(({ offsetTime }) => {
           absoluteBeatTimes.push(
-            s.time + beatOffset
+            s.time + offsetTime
           );
         });
       }
@@ -3639,7 +3775,9 @@ export class TimelineEditor {
     this.isDragging = false;
     this.draggedEvent = null;
     this.isResizing = false;
+    this.resizeSide = null;
     this.resizedEvent = null;
+    this.initialAudioTrimState = null;
     this.isStretchingSelection = false;
     if (this.selectedEvents) {
       this.selectedEvents.forEach((s) => {
@@ -3666,6 +3804,9 @@ export class TimelineEditor {
     }
 
     if (hasResizedBlock) {
+      if (resizedEvent && resizedEvent.type === 'audio' && this.showDirector) {
+        this.showDirector.seek(this.showDirector.elapsedTime);
+      }
       globalEventBus.emit(
         'timeline:block-resized',
         {
@@ -4009,6 +4150,18 @@ export class TimelineEditor {
       uiDuration,
       ...cleanObj
     } = s;
+    if (cleanObj.type === 'audio') {
+      const {
+        sourceDuration,
+        audioStartTime,
+        audioEndTime,
+        duration
+      } = resolveAudioTrim(s);
+      cleanObj.sourceDuration = sourceDuration;
+      cleanObj.audioStartTime = audioStartTime;
+      cleanObj.audioEndTime = audioEndTime;
+      cleanObj.duration = duration;
+    }
     if (cleanObj.type === 'group' && cleanObj.children) {
       cleanObj.children = cleanObj.children.map((child) => {
         return this.cleanSequence(child);
@@ -4413,7 +4566,7 @@ export class TimelineEditor {
     }
   }
 
-  tapBeat() {
+  findTargetAudioForPlayhead(currentTime) {
     let audioSeq = this.selectedEvents.find(
       (s) => {
         return !s._deleted && s.type === 'audio';
@@ -4421,14 +4574,13 @@ export class TimelineEditor {
     );
 
     if (!audioSeq) {
-      const currentTime = this.showDirector.elapsedTime;
       audioSeq = this.sequences.find(
         (s) => {
+          if (s._deleted || s.type !== 'audio') return false;
+          const { duration: clipDur } = resolveAudioTrim(s);
           return (
-            !s._deleted &&
-            s.type === 'audio' &&
             currentTime >= s.time &&
-            currentTime <= s.time + (s.duration || 999)
+            currentTime <= s.time + (clipDur || 999)
           );
         }
       );
@@ -4442,96 +4594,167 @@ export class TimelineEditor {
       );
     }
 
+    return audioSeq || null;
+  }
+
+  tapBeat() {
+    const currentTime = this.showDirector.elapsedTime;
+    const audioSeq = this.findTargetAudioForPlayhead(currentTime);
     if (!audioSeq) return;
 
-    const currentTime = this.showDirector.elapsedTime;
     const relativeTime = currentTime - audioSeq.time;
+    const {
+      audioStartTime,
+      duration: clipDuration
+    } = resolveAudioTrim(audioSeq);
+    const sourceBeatTime = audioStartTime + relativeTime;
 
     if (
       relativeTime >= 0 &&
-      relativeTime <= (audioSeq.duration || 9999)
+      relativeTime <= (clipDuration || 9999)
     ) {
-      const now = Date.now();
-      const isDoublePress = now - (this.lastBPressTime || 0) < 400;
-      this.lastBPressTime = now;
+      this.saveHistoryState();
+      if (!audioSeq.beats) {
+        audioSeq.beats = [];
+      }
 
-      if (isDoublePress) {
-        // Tìm beat gần nhất trong khoảng 0.4s để xóa
-        let closestBeat = null;
-        let minDiff = 0.4;
-        if (audioSeq.beats) {
-          audioSeq.beats.forEach((b) => {
-            const diff = Math.abs(b - relativeTime);
-            if (diff < minDiff) {
-              minDiff = diff;
-              closestBeat = b;
-            }
-          });
+      const roundedTime =
+        Math.round(sourceBeatTime * 100) / 100;
+      const isDuplicate = audioSeq.beats.some(
+        (b) => {
+          return Math.abs(b - roundedTime) < 0.1;
         }
+      );
 
-        if (closestBeat !== null) {
-          this.saveHistoryState();
-          audioSeq.beats = audioSeq.beats.filter(
-            (b) => {
-              return b !== closestBeat;
-            }
-          );
-          this.renderTracks();
-          if (
-            this.inspector.selectedEvent === audioSeq
-          ) {
-            this.inspector.render();
-          }
-          globalEventBus.emit(
-            'audio:beat-deleted',
-            {
-              beatTime: closestBeat,
-              beatCount: audioSeq.beats.length,
-              source: 'double_press_b',
-              audioEvent: audioSeq
-            }
-          );
-        }
-      } else {
-        // Single press: Thêm beat
-        this.saveHistoryState();
-        if (!audioSeq.beats) {
-          audioSeq.beats = [];
-        }
-
-        const roundedTime =
-          Math.round(relativeTime * 100) / 100;
-        const isDuplicate = audioSeq.beats.some(
-          (b) => {
-            return Math.abs(b - roundedTime) < 0.1;
+      if (!isDuplicate) {
+        audioSeq.beats.push(roundedTime);
+        audioSeq.beats.sort(
+          (a, b) => {
+            return a - b;
           }
         );
-
-        if (!isDuplicate) {
-          audioSeq.beats.push(roundedTime);
-          audioSeq.beats.sort(
-            (a, b) => {
-              return a - b;
-            }
-          );
-          this.renderTracks();
-          if (
-            this.inspector.selectedEvent === audioSeq
-          ) {
-            this.inspector.render();
-          }
-          globalEventBus.emit(
-            'audio:beat-tapped',
-            {
-              beatTime: roundedTime,
-              beatCount: audioSeq.beats.length,
-              isPlaying: Boolean(this.showDirector?.isPlaying),
-              audioEvent: audioSeq
-            }
-          );
+        this.renderTracks();
+        if (
+          this.inspector.selectedEvent === audioSeq
+        ) {
+          this.inspector.render();
         }
+        globalEventBus.emit(
+          'audio:beat-tapped',
+          {
+            beatTime: roundedTime,
+            beatCount: audioSeq.beats.length,
+            isPlaying: Boolean(this.showDirector?.isPlaying),
+            audioEvent: audioSeq
+          }
+        );
       }
     }
+  }
+
+  deleteBeatAtPlayhead() {
+    const currentTime = this.showDirector.elapsedTime;
+    const audioSeq = this.findTargetAudioForPlayhead(currentTime);
+    if (!audioSeq || !Array.isArray(audioSeq.beats) || audioSeq.beats.length === 0) {
+      return;
+    }
+
+    const relativeTime = currentTime - audioSeq.time;
+    const {
+      audioStartTime,
+      duration: clipDuration
+    } = resolveAudioTrim(audioSeq);
+    const sourceBeatTime = audioStartTime + relativeTime;
+
+    if (
+      relativeTime < -0.4 ||
+      relativeTime > (clipDuration || 9999) + 0.4
+    ) {
+      return;
+    }
+
+    let closestBeat = null;
+    let minDiff = 0.4;
+    audioSeq.beats.forEach((b) => {
+      const diff = Math.abs(b - sourceBeatTime);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestBeat = b;
+      }
+    });
+
+    if (closestBeat !== null) {
+      this.saveHistoryState();
+      audioSeq.beats = audioSeq.beats.filter(
+        (b) => {
+          return b !== closestBeat;
+        }
+      );
+      this.renderTracks();
+      if (
+        this.inspector.selectedEvent === audioSeq
+      ) {
+        this.inspector.render();
+      }
+      globalEventBus.emit(
+        'audio:beat-deleted',
+        {
+          beatTime: closestBeat,
+          beatCount: audioSeq.beats.length,
+          source: 'press_v',
+          audioEvent: audioSeq
+        }
+      );
+    }
+  }
+
+  splitAudioAtPlayhead() {
+    const currentTime = this.showDirector.elapsedTime;
+    const audioSeq = this.findTargetAudioForPlayhead(currentTime);
+    if (!audioSeq) return;
+
+    const previewSplit = splitAudioAtTime(
+      { ...audioSeq },
+      currentTime
+    );
+    if (!previewSplit) return;
+
+    this.saveHistoryState();
+    const rightSeq = splitAudioAtTime(
+      audioSeq,
+      currentTime
+    );
+    if (!rightSeq) return;
+
+    const idx = this.sequences.indexOf(audioSeq);
+    if (idx !== -1) {
+      this.sequences.splice(
+        idx + 1,
+        0,
+        rightSeq
+      );
+    } else {
+      this.sequences.push(rightSeq);
+    }
+
+    this.selectedEvents = [rightSeq];
+    this.renderTracks();
+    this.inspector.show(rightSeq);
+    this.emitSelectionChanged();
+
+    if (this.showDirector) {
+      this.showDirector.loadScript(this.getFlattenedSequences());
+      this.showDirector.seek(currentTime);
+    }
+
+    globalEventBus.emit(
+      'timeline:audio-split',
+      {
+        leftAudio: audioSeq,
+        rightAudio: rightSeq,
+        splitTime: currentTime
+      }
+    );
   }
 
   getSortedAbsoluteBeats() {
@@ -4542,9 +4765,9 @@ export class TimelineEditor {
         s.type === 'audio' &&
         s.beats
       ) {
-        s.beats.forEach((beatOffset) => {
+        getVisibleAudioBeats(s).forEach(({ offsetTime }) => {
           absoluteBeats.push(
-            s.time + beatOffset
+            s.time + offsetTime
           );
         });
       }

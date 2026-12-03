@@ -10,7 +10,8 @@ export const editorConfig = {
   },
   timeline: {
     groupColor: '#22c55e',
-    doubleClickMs: 350
+    doubleClickMs: 350,
+    minAudioDuration: 0.2
   },
   colorMap: {
     'red': '#ff3333',
