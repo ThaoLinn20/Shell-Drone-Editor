@@ -311,14 +311,6 @@ export default {
       allCategories: "All Categories",
       noPresetsFound: "No presets match your current search or category filter",
       customBadge: "CUSTOM",
-      cloudBadge: "CLOUD",
-      refreshCloud: "Refresh Online Presets",
-      loadingCloud: "Loading online presets...",
-      cloudOffline: "Could not load online presets.",
-      retry: "Retry",
-      loadMore: "Load More",
-      saveLocal: "Save",
-      savedLocal: "Saved to My Presets",
       apply: "Apply",
       edit: "Edit",
       share: "Share",
@@ -362,8 +354,7 @@ export default {
       sources: {
         all: "All",
         builtin: "Built-in",
-        custom: "Custom",
-        cloud: "Online"
+        custom: "Custom"
       },
       itemsPerRow: "Presets per row",
       columns: {

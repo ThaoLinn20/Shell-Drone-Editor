@@ -4,8 +4,6 @@ import {
   createModalShell
 } from '../ModalShell.js';
 import { presetRegistry } from '../../core/PresetRegistry.js';
-import { cloudPresetService } from '../../core/CloudPresetService.js';
-import { CLOUD_PRESETS_CONFIG } from '../../config/cloudPresets.js';
 import { showToast } from '../../utils/Toast.js';
 import { customConfirm } from '../utils/Modal.js';
 import { resolveAssetUrl } from '../../utils/assetUrl.js';
@@ -24,8 +22,7 @@ export class PresetHubModal {
     this.isVisible = false;
     this.searchQuery = '';
     this.selectedCategory = 'all';
-    this.selectedSource = 'all'; // 'all', 'builtin', 'custom', 'cloud'
-    this.visibleLimit = CLOUD_PRESETS_CONFIG.pageSize;
+    this.selectedSource = 'all'; // 'all', 'builtin', 'custom'
     this.activeEditingPreset = null;
     this.hoverVideoTimer = null;
     this.activeVideoEl = null;
@@ -105,13 +102,12 @@ export class PresetHubModal {
     searchInput.style.padding = '6px 10px';
     searchInput.addEventListener('input', (e) => {
       this.searchQuery = e.target.value.toLowerCase().trim();
-      this.visibleLimit = CLOUD_PRESETS_CONFIG.pageSize;
       this.renderGrid();
     });
     this.searchInput = searchInput;
     leftControls.appendChild(searchInput);
 
-    // Source Filter Toggle (All / Built-in / Custom / Online)
+    // Source Filter Toggle (All / Built-in / Custom)
     const sourceToggle = document.createElement('div');
     sourceToggle.style.display = 'flex';
     sourceToggle.style.background = 'rgba(0, 0, 0, 0.3)';
@@ -122,8 +118,7 @@ export class PresetHubModal {
     const sources = [
       { key: 'all', label: t('editor.presetHub.sources.all') || 'All' },
       { key: 'builtin', label: t('editor.presetHub.sources.builtin') || 'Built-in' },
-      { key: 'custom', label: t('editor.presetHub.sources.custom') || 'Custom' },
-      { key: 'cloud', label: t('editor.presetHub.sources.cloud') || 'Online' }
+      { key: 'custom', label: t('editor.presetHub.sources.custom') || 'Custom' }
     ];
 
     this.sourceButtons = [];
@@ -142,13 +137,9 @@ export class PresetHubModal {
 
       btn.addEventListener('click', () => {
         this.selectedSource = src.key;
-        this.visibleLimit = CLOUD_PRESETS_CONFIG.pageSize;
         for (const b of this.sourceButtons) {
           b.el.style.background = b.key === this.selectedSource ? '#00bcd4' : 'transparent';
           b.el.style.color = b.key === this.selectedSource ? '#000' : '#94a3b8';
-        }
-        if (src.key === 'cloud' && presetRegistry.cloudPresets.length === 0) {
-          presetRegistry.loadCloudPresets();
         }
         this.renderGrid();
       });
@@ -157,29 +148,6 @@ export class PresetHubModal {
       sourceToggle.appendChild(btn);
     }
     leftControls.appendChild(sourceToggle);
-
-    const refreshCloudBtn = document.createElement('button');
-    refreshCloudBtn.type = 'button';
-    refreshCloudBtn.title = t('editor.presetHub.refreshCloud') || 'Refresh Online Presets';
-    if (typeof refreshCloudBtn.setAttribute === 'function') {
-      refreshCloudBtn.setAttribute(
-        'aria-label',
-        refreshCloudBtn.title
-      );
-    }
-    refreshCloudBtn.style.background = 'transparent';
-    refreshCloudBtn.style.border = 'none';
-    refreshCloudBtn.style.borderRadius = '3px';
-    refreshCloudBtn.style.color = '#94a3b8';
-    refreshCloudBtn.style.cursor = 'pointer';
-    refreshCloudBtn.style.padding = '4px 6px';
-    refreshCloudBtn.style.display = 'inline-flex';
-    refreshCloudBtn.style.alignItems = 'center';
-    refreshCloudBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
-    refreshCloudBtn.addEventListener('click', () => {
-      presetRegistry.loadCloudPresets({ forceRefresh: true });
-    });
-    leftControls.appendChild(refreshCloudBtn);
 
     // Presets Per Row Selector (Auto, 1, 5, 10, Custom)
     const columnsControl = document.createElement('div');
@@ -378,7 +346,6 @@ export class PresetHubModal {
       this.renderCategories();
       this.renderGrid();
     });
-    presetRegistry.loadCloudPresets();
   }
 
   hide() {
@@ -446,7 +413,6 @@ export class PresetHubModal {
 
       btn.addEventListener('click', () => {
         this.selectedCategory = cat;
-        this.visibleLimit = CLOUD_PRESETS_CONFIG.pageSize;
         this.renderCategories();
         this.renderGrid();
       });
@@ -496,7 +462,6 @@ export class PresetHubModal {
       // Source filter
       if (this.selectedSource === 'builtin' && !preset.isBuiltin) return false;
       if (this.selectedSource === 'custom' && !preset.isCustom) return false;
-      if (this.selectedSource === 'cloud' && !preset.isCloud) return false;
 
       // Category filter
       if (this.selectedCategory !== 'all' && preset.category !== this.selectedCategory) {
@@ -522,57 +487,14 @@ export class PresetHubModal {
       emptyNotice.style.textAlign = 'center';
       emptyNotice.style.color = '#64748b';
       emptyNotice.style.fontSize = '13px';
-
-      const cloudStatus = presetRegistry.cloudStatus || {};
-      if (this.selectedSource === 'cloud' && cloudStatus.loading) {
-        emptyNotice.textContent = t('editor.presetHub.loadingCloud') || 'Loading online presets...';
-      } else if (this.selectedSource === 'cloud' && cloudStatus.error) {
-        const msg = document.createElement('div');
-        msg.textContent = t('editor.presetHub.cloudOffline') || 'Could not load online presets.';
-        msg.style.marginBottom = '10px';
-        emptyNotice.appendChild(msg);
-
-        const retryBtn = createModalButton(
-          t('editor.presetHub.retry') || 'Retry',
-          'secondary'
-        );
-        retryBtn.addEventListener('click', () => {
-          presetRegistry.loadCloudPresets({ forceRefresh: true });
-        });
-        emptyNotice.appendChild(retryBtn);
-      } else {
-        emptyNotice.textContent = t('editor.presetHub.noPresetsFound') || 'No presets match your current search or category filter.';
-      }
+      emptyNotice.textContent = t('editor.presetHub.noPresetsFound') || 'No presets match your current search or category filter.';
       this.gridContainer.appendChild(emptyNotice);
       return;
     }
 
-    const visibleItems = filtered.slice(
-      0,
-      this.visibleLimit
-    );
-    for (const preset of visibleItems) {
+    for (const preset of filtered) {
       const card = this.createPresetCard(preset);
       this.gridContainer.appendChild(card);
-    }
-
-    if (filtered.length > visibleItems.length) {
-      const loadMoreWrap = document.createElement('div');
-      loadMoreWrap.style.gridColumn = '1 / -1';
-      loadMoreWrap.style.display = 'flex';
-      loadMoreWrap.style.justifyContent = 'center';
-      loadMoreWrap.style.padding = '12px 0';
-
-      const loadMoreBtn = createModalButton(
-        t('editor.presetHub.loadMore') || 'Load More',
-        'secondary'
-      );
-      loadMoreBtn.addEventListener('click', () => {
-        this.visibleLimit += CLOUD_PRESETS_CONFIG.pageSize;
-        this.renderGrid();
-      });
-      loadMoreWrap.appendChild(loadMoreBtn);
-      this.gridContainer.appendChild(loadMoreWrap);
     }
   }
 
@@ -721,7 +643,6 @@ export class PresetHubModal {
 
     const showCatBadge = this.selectedCategory === 'all';
     const showCustomBadge = Boolean(preset.isCustom) && this.selectedSource === 'all';
-    const showCloudBadge = Boolean(preset.isCloud) && (this.selectedSource === 'all' || this.selectedSource === 'cloud');
 
     const title = document.createElement('div');
     title.textContent = preset.name;
@@ -769,20 +690,6 @@ export class PresetHubModal {
         customBadge.style.color = '#34d399';
         customBadge.textContent = t('editor.presetHub.customBadge') || 'CUSTOM';
         badgesRow.appendChild(customBadge);
-      }
-
-      if (showCloudBadge) {
-        const cloudBadge = document.createElement('span');
-        cloudBadge.className = 'preset-card-badge-cloud';
-        cloudBadge.style.fontSize = '9px';
-        cloudBadge.style.fontWeight = '600';
-        cloudBadge.style.padding = '1px 6px';
-        cloudBadge.style.borderRadius = '4px';
-        cloudBadge.style.background = 'rgba(168, 85, 247, 0.16)';
-        cloudBadge.style.border = '1px solid rgba(168, 85, 247, 0.35)';
-        cloudBadge.style.color = '#d8b4fe';
-        cloudBadge.textContent = t('editor.presetHub.cloudBadge') || 'CLOUD';
-        badgesRow.appendChild(cloudBadge);
       }
 
       return badgesRow;
@@ -873,24 +780,9 @@ export class PresetHubModal {
     if (isDenseGrid) {
       applyBtn.style.width = '100%';
     }
-    applyBtn.addEventListener('click', async () => {
-      let targetPreset = preset;
-      if (preset.isCloud) {
-        applyBtn.disabled = true;
-        try {
-          targetPreset = await cloudPresetService.resolvePresetComposition(preset);
-        } catch (err) {
-          showToast(
-            t('editor.presetHub.cloudOffline') || 'Could not load online preset.',
-            'error'
-          );
-          applyBtn.disabled = false;
-          return;
-        }
-        applyBtn.disabled = false;
-      }
+    applyBtn.addEventListener('click', () => {
       if (typeof this.onApply === 'function') {
-        this.onApply(targetPreset);
+        this.onApply(preset);
       }
       this.hide();
     });
@@ -946,48 +838,14 @@ export class PresetHubModal {
       return btn;
     };
 
-    if (preset.isCloud) {
-      const saveLocalBtn = createCardIconBtn({
-        svg: `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`,
-        label: t('editor.presetHub.saveLocal') || 'Save',
-        hoverColor: '#38bdf8'
-      });
-      saveLocalBtn.addEventListener('click', async () => {
-        saveLocalBtn.disabled = true;
-        try {
-          const hydrated = await cloudPresetService.resolvePresetComposition(preset);
-          await presetRegistry.savePreset({
-            slug: hydrated.slug,
-            name: hydrated.name,
-            category: hydrated.category || 'custom',
-            tags: hydrated.tags || [],
-            summary: hydrated.summary || '',
-            composition: hydrated.composition
-          });
-          showToast(
-            t('editor.presetHub.savedLocal') || 'Saved to My Presets',
-            'success'
-          );
-        } catch (err) {
-          showToast(
-            t('editor.presetHub.cloudOffline') || 'Could not save online preset.',
-            'error'
-          );
-        } finally {
-          saveLocalBtn.disabled = false;
-        }
-      });
-      iconGroup.appendChild(saveLocalBtn);
-    } else {
-      const editBtn = createCardIconBtn({
-        svg: `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
-        label: t('editor.presetHub.edit') || 'Edit'
-      });
-      editBtn.addEventListener('click', () => {
-        this.openDrawerForEdit(preset);
-      });
-      iconGroup.appendChild(editBtn);
-    }
+    const editBtn = createCardIconBtn({
+      svg: `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
+      label: t('editor.presetHub.edit') || 'Edit'
+    });
+    editBtn.addEventListener('click', () => {
+      this.openDrawerForEdit(preset);
+    });
+    iconGroup.appendChild(editBtn);
 
     if (preset.isCustom) {
       const shareBtn = createCardIconBtn({

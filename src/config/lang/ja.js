@@ -302,14 +302,6 @@ export default {
       allCategories: "すべてのカテゴリ",
       noPresetsFound: "条件に一致するプリセットが見つかりません",
       customBadge: "カスタム",
-      cloudBadge: "オンライン",
-      refreshCloud: "オンラインプリセットを更新",
-      loadingCloud: "オンラインプリセットを読み込み中...",
-      cloudOffline: "オンラインプリセットを読み込めませんでした。",
-      retry: "再試行",
-      loadMore: "もっと見る",
-      saveLocal: "保存",
-      savedLocal: "マイプリセットに保存しました",
       apply: "適用",
       edit: "編集",
       share: "共有",
@@ -353,8 +345,7 @@ export default {
       sources: {
         all: "すべて",
         builtin: "内蔵",
-        custom: "カスタム",
-        cloud: "オンライン"
+        custom: "カスタム"
       },
       itemsPerRow: "1行あたりの表示数",
       columns: {
