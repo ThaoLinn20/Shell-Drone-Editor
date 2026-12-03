@@ -311,8 +311,21 @@ export default {
       allCategories: "All Categories",
       noPresetsFound: "No presets match your current search or category filter",
       customBadge: "CUSTOM",
+      cloudBadge: "CLOUD",
+      refreshCloud: "Refresh Online Presets",
+      loadingCloud: "Loading online presets...",
+      cloudOffline: "Could not load online presets.",
+      retry: "Retry",
+      loadMore: "Load More",
+      saveLocal: "Save",
+      savedLocal: "Saved to My Presets",
       apply: "Apply",
       edit: "Edit",
+      share: "Share",
+      shareTooltip: "Export preset folder as ZIP",
+      sharedSuccess: "Preset exported as ZIP",
+      shareFailed: "Could not export preset",
+      folderSlugPreview: "Folder",
       delete: "Delete",
       confirmDelete: "Delete preset and all associated media files?",
       deleted: "Preset deleted",
@@ -349,7 +362,8 @@ export default {
       sources: {
         all: "All",
         builtin: "Built-in",
-        custom: "Custom"
+        custom: "Custom",
+        cloud: "Online"
       },
       itemsPerRow: "Presets per row",
       columns: {

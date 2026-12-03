@@ -302,8 +302,21 @@ export default {
       allCategories: "すべてのカテゴリ",
       noPresetsFound: "条件に一致するプリセットが見つかりません",
       customBadge: "カスタム",
+      cloudBadge: "オンライン",
+      refreshCloud: "オンラインプリセットを更新",
+      loadingCloud: "オンラインプリセットを読み込み中...",
+      cloudOffline: "オンラインプリセットを読み込めませんでした。",
+      retry: "再試行",
+      loadMore: "もっと見る",
+      saveLocal: "保存",
+      savedLocal: "マイプリセットに保存しました",
       apply: "適用",
       edit: "編集",
+      share: "共有",
+      shareTooltip: "プリセットフォルダをZIPで書き出す",
+      sharedSuccess: "プリセットをZIPとして書き出しました",
+      shareFailed: "プリセットを書き出せませんでした",
+      folderSlugPreview: "フォルダ",
       delete: "削除",
       confirmDelete: "このプリセットと関連メディアファイルをすべて削除しますか？",
       deleted: "プリセットを削除しました",
@@ -340,7 +353,8 @@ export default {
       sources: {
         all: "すべて",
         builtin: "内蔵",
-        custom: "カスタム"
+        custom: "カスタム",
+        cloud: "オンライン"
       },
       itemsPerRow: "1行あたりの表示数",
       columns: {

@@ -311,8 +311,21 @@ export default {
       allCategories: "Tất cả Phân loại",
       noPresetsFound: "Không tìm thấy mẫu pháo nào phù hợp bộ lọc",
       customBadge: "TÙY BIẾN",
+      cloudBadge: "TRỰC TUYẾN",
+      refreshCloud: "Làm mới kho mẫu trực tuyến",
+      loadingCloud: "Đang tải mẫu pháo trực tuyến...",
+      cloudOffline: "Không thể tải mẫu pháo trực tuyến.",
+      retry: "Thử lại",
+      loadMore: "Xem thêm",
+      saveLocal: "Lưu về máy",
+      savedLocal: "Đã lưu vào Mẫu của tôi",
       apply: "Áp dụng",
       edit: "Chỉnh sửa",
+      share: "Chia sẻ",
+      shareTooltip: "Xuất thư mục mẫu pháo thành tệp ZIP",
+      sharedSuccess: "Đã xuất mẫu pháo thành tệp ZIP",
+      shareFailed: "Không thể xuất mẫu pháo",
+      folderSlugPreview: "Thư mục",
       delete: "Xóa",
       confirmDelete: "Xóa mẫu pháo này cùng toàn bộ tệp media liên quan?",
       deleted: "Đã xóa mẫu pháo",
@@ -349,7 +362,8 @@ export default {
       sources: {
         all: "Tất cả",
         builtin: "Mặc định",
-        custom: "Tùy biến"
+        custom: "Tùy biến",
+        cloud: "Trực tuyến"
       },
       itemsPerRow: "Số preset trên hàng",
       columns: {

@@ -302,8 +302,21 @@ export default {
       allCategories: "所有分类",
       noPresetsFound: "未找到匹配当前筛选条件的预设",
       customBadge: "自定义",
+      cloudBadge: "在线",
+      refreshCloud: "刷新在线预设",
+      loadingCloud: "正在加载在线预设...",
+      cloudOffline: "无法加载在线预设。",
+      retry: "重试",
+      loadMore: "加载更多",
+      saveLocal: "保存",
+      savedLocal: "已保存到我的预设",
       apply: "应用",
       edit: "编辑",
+      share: "分享",
+      shareTooltip: "将预设文件夹导出为 ZIP",
+      sharedSuccess: "预设已导出为 ZIP",
+      shareFailed: "无法导出预设",
+      folderSlugPreview: "文件夹",
       delete: "删除",
       confirmDelete: "删除该预设及所有关联媒体文件？",
       deleted: "预设已删除",
@@ -340,7 +353,8 @@ export default {
       sources: {
         all: "全部",
         builtin: "内置",
-        custom: "自定义"
+        custom: "自定义",
+        cloud: "在线"
       },
       itemsPerRow: "每行预设数",
       columns: {
