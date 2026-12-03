@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
-import { slugifyPresetName } from '../utils/presetSlug.js';
+import { slugifyPresetName } from './presetSlug.js';
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
 const VIDEO_EXTENSIONS = ['.mp4', '.webm'];

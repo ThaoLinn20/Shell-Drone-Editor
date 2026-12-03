@@ -162,4 +162,17 @@ describe('PresetRegistry.sharePreset & i18n keys', () => {
       }
     }
   });
+
+  it('ensures src/electron modules do not import relative files outside src/electron', () => {
+    const electronDir = path.resolve(process.cwd(), 'src', 'electron');
+    const files = fs.readdirSync(electronDir).filter((f) => f.endsWith('.js'));
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(electronDir, file), 'utf8');
+      const importMatches = content.matchAll(/from\s+['"](\.[^'"]+)['"]/g);
+      for (const match of importMatches) {
+        const resolved = path.resolve(electronDir, match[1]);
+        expect(resolved.startsWith(electronDir)).toBe(true);
+      }
+    }
+  });
 });
