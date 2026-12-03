@@ -1,19 +1,18 @@
-# Release Notes - v4.1.0
+# Release Notes - v4.2.0
 
 ## Downloads
-- Windows Installer (.exe): [FDShowStudio-Setup-4.1.0.exe](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/download/v4.1.0/FDShowStudio-Setup-4.1.0.exe)
-- Portable Archive (.zip): [FDShowStudio-4.1.0-win.zip](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/download/v4.1.0/FDShowStudio-4.1.0-win.zip)
-- All Release Assets: [GitHub Releases v4.1.0](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/tag/v4.1.0)
+- Windows Installer (.exe): [FDShowStudio-Setup-4.2.0.exe](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/download/v4.2.0/FDShowStudio-Setup-4.2.0.exe)
+- Portable Archive (.zip): [FDShowStudio-4.2.0-win.zip](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/download/v4.2.0/FDShowStudio-4.2.0-win.zip)
+- All Release Assets: [GitHub Releases v4.2.0](https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/tag/v4.2.0)
 
 ## Features
-- Linked timeline groups now keep blocks in their original positions and rows with a unified green highlight, selecting the whole group on single click and isolating an individual block on double click.
-- Redesigned Property Inspector with category tabs and smooth collapsible sections for faster navigation.
-- Added Sweep Left pattern and automatic firing-order reversal when horizontally mirroring in Wave Curve Studio.
-- Enabled free horizontal dragging of burst apex points across neighboring shots while preserving shot firing order.
-- Added collapsible top project and status bars with centered timeline transport controls, plus a toggleable 3D move mode hint overlay.
+- Added an online preset library tab in the Preset Hub so users can browse, preview, apply, and save community fireworks directly without manual downloads.
+- Added readable custom preset folder naming based on the preset title and a one-click Share button to export any custom preset bundle as a ZIP archive.
+- Added start/end MP3 audio trimming, quick audio block splitting at the anchor head with Ctrl+B, and beat marker deletion with the V key.
 
-## Bug Fixes
-- Fixed horizontal overflow in Second Burst and Multi Nested Stages controls, including shape/dynamics selectors, Cascade Wave, and Terminal Flare sliders.
-- Fixed missing shape label for Willow Arch in all supported languages.
-- Synchronized Multi Nested Stages edits cleanly across multiple selected blocks.
-- Collapsed the launch phase on timeline blocks when launch trail is disabled.
+## Updates
+- Unified shell composition controls across Multi Nested Stages and Second Burst for a cleaner and more consistent editing workflow.
+- Replaced text labels on secondary preset card actions with compact, borderless icon buttons.
+
+## Chores
+- Updated release workflow documentation and automated release verification checks.

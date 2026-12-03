@@ -1,4 +1,5 @@
 import { ShowEventDispatcher } from './ShowEventDispatcher.js';
+import { resolveAudioTrim } from '../utils/audioTrim.js';
 
 export class ShowDirector {
   constructor(sequencer, fireworkSystem, dispatcher = null) {
@@ -56,12 +57,13 @@ export class ShowDirector {
 
     // Sync audio times
     this.audioPlayers.forEach((audio, seq) => {
-      const isTime = this.elapsedTime >= seq.time && this.elapsedTime < seq.time + (seq.duration || 0);
+      const { audioStartTime, duration: clipDuration } = resolveAudioTrim(seq);
+      const isTime = this.elapsedTime >= seq.time && this.elapsedTime < seq.time + clipDuration;
       if (isTime) {
-        audio.currentTime = this.elapsedTime - seq.time;
+        audio.currentTime = audioStartTime + (this.elapsedTime - seq.time);
       } else {
         audio.pause();
-        audio.currentTime = 0;
+        audio.currentTime = audioStartTime;
       }
     });
   }
@@ -215,15 +217,16 @@ export class ShowDirector {
     
     // Continuous sync for audio tracks
     this.audioPlayers.forEach((audio, seq) => {
-      const isTime = this.elapsedTime >= seq.time && this.elapsedTime < seq.time + (seq.duration || 0);
-      
+      const { audioStartTime, duration: clipDuration } = resolveAudioTrim(seq);
+      const isTime = this.elapsedTime >= seq.time && this.elapsedTime < seq.time + clipDuration;
+
       // Update volume if changed via inspector
       if (audio.volume !== seq.volume && seq.volume !== undefined) {
         audio.volume = seq.volume;
       }
 
       if (isTime && audio.paused) {
-        const targetTime = this.elapsedTime - seq.time;
+        const targetTime = audioStartTime + (this.elapsedTime - seq.time);
         if (Math.abs(audio.currentTime - targetTime) > 0.2) {
           audio.currentTime = targetTime;
         }

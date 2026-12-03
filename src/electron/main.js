@@ -16,7 +16,8 @@ import {
   scanPresetBundles,
   savePresetBundle,
   deletePresetBundle,
-  seedDirectoryRecursively
+  seedDirectoryRecursively,
+  exportPresetBundleZip
 } from './presetStorage.js';
 import {
   scanPatterns,
@@ -961,6 +962,56 @@ ipcMain.handle('presets:open-folder', async (_event, slug) => {
 
 ipcMain.handle('presets:get-path', async () => {
   return getPresetsDir();
+});
+
+ipcMain.handle('presets:share', async (_event, slug) => {
+  try {
+    if (!slug) {
+      return {
+        canceled: true,
+        error: 'Preset slug is required'
+      };
+    }
+    const presetsDir = getPresetsDir();
+    const safeSlug = path.basename(String(slug));
+    const bundleDir = path.join(presetsDir, safeSlug);
+    if (!fs.existsSync(bundleDir)) {
+      return {
+        canceled: true,
+        error: 'Preset bundle not found'
+      };
+    }
+
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Share Preset Bundle',
+      defaultPath: `${safeSlug}.zip`,
+      filters: [
+        {
+          name: 'ZIP Archive',
+          extensions: ['zip']
+        }
+      ]
+    });
+
+    if (canceled || !filePath) {
+      return {
+        canceled: true
+      };
+    }
+
+    const result = exportPresetBundleZip(presetsDir, safeSlug, filePath);
+    return {
+      ...result,
+      canceled: false
+    };
+  } catch (err) {
+    console.error('Error sharing preset bundle:', err);
+    return {
+      success: false,
+      canceled: false,
+      error: err.message
+    };
+  }
 });
 
 // Sweep Pattern Library IPC Handlers

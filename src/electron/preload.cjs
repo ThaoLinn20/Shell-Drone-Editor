@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   importPresetMedia: (slug, mediaType) => ipcRenderer.invoke('presets:import-media', { slug, mediaType }),
   openPresetsFolder: (slug) => ipcRenderer.invoke('presets:open-folder', slug),
   getPresetsPath: () => ipcRenderer.invoke('presets:get-path'),
+  sharePreset: (slug) => ipcRenderer.invoke('presets:share', slug),
   scanPatterns: () => ipcRenderer.invoke('patterns:scan'),
   savePattern: (payload) => ipcRenderer.invoke('patterns:save', payload),
   deletePattern: (slug) => ipcRenderer.invoke('patterns:delete', slug),

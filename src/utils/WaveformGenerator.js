@@ -164,10 +164,27 @@ export class WaveformGenerator {
     const maxBarHeight = height * 0.85;
     const color = options.color || 'rgba(255, 255, 255, 0.7)';
 
+    const startRatio = Math.max(
+      0,
+      Math.min(1, Number(options.startRatio) || 0)
+    );
+    const endRatio = options.endRatio !== undefined
+      ? Math.max(startRatio, Math.min(1, Number(options.endRatio)))
+      : 1;
+    const startIdx = Math.floor(startRatio * peaks.length);
+    const endIdx = Math.max(
+      startIdx + 1,
+      Math.ceil(endRatio * peaks.length)
+    );
+    const sliceLen = Math.max(1, endIdx - startIdx);
+
     ctx.fillStyle = color;
 
     for (let i = 0; i < totalBars; i++) {
-      const peakIndex = Math.floor((i / totalBars) * peaks.length);
+      const peakIndex = Math.min(
+        peaks.length - 1,
+        startIdx + Math.floor((i / totalBars) * sliceLen)
+      );
       const amplitude = peaks[peakIndex] || 0;
       const barHeight = Math.max(1, amplitude * maxBarHeight);
       const x = i * slotWidth;
