@@ -2,21 +2,13 @@ import {
   EFFECT_PREVIEW_METADATA,
   PREVIEW_CATEGORIES
 } from '../config/effectPreviews.js';
-import { cloudPresetService } from './CloudPresetService.js';
 
 export class PresetRegistry {
   constructor() {
     this.customPresets = [];
-    this.cloudPresets = [];
     this.mergedPresets = [];
     this.listeners = new Set();
     this.isLoaded = false;
-    this.cloudStatus = {
-      loading: false,
-      error: null,
-      fromCache: false,
-      offline: false
-    };
   }
 
   /**
@@ -62,32 +54,6 @@ export class PresetRegistry {
   }
 
   /**
-   * Load online/cloud presets from configured CDN catalog.
-   * @param {object} [options]
-   * @param {boolean} [options.forceRefresh]
-   */
-  async loadCloudPresets(options = {}) {
-    this.cloudStatus = {
-      ...this.cloudStatus,
-      loading: true,
-      error: null
-    };
-    this.notify();
-
-    const result = await cloudPresetService.fetchCatalog(options);
-    this.cloudPresets = Array.isArray(result.presets) ? result.presets : [];
-    this.cloudStatus = {
-      loading: false,
-      error: result.error || null,
-      fromCache: Boolean(result.fromCache),
-      offline: Boolean(result.offline)
-    };
-    this.rebuildMergedList();
-    this.notify();
-    return this.cloudPresets;
-  }
-
-  /**
    * Rebuild the merged list of built-in presets and custom presets.
    */
   rebuildMergedList() {
@@ -124,7 +90,6 @@ export class PresetRegistry {
             hasVideo: Boolean(override?.hasVideo || videoUrl),
             isBuiltin: true,
             isCustom: false,
-            isCloud: false,
             isOverridden: Boolean(override),
             updatedAt: override?.updatedAt || null
           });
@@ -150,19 +115,9 @@ export class PresetRegistry {
         hasVideo: Boolean(cp.hasVideo),
         isBuiltin: false,
         isCustom: true,
-        isCloud: false,
         isOverridden: false,
         updatedAt: cp.updatedAt || null
       });
-    }
-
-    // 3. Append online cloud presets not already present locally
-    const localIds = new Set(list.map((item) => item.id));
-    for (const cloudPreset of this.cloudPresets) {
-      if (!cloudPreset || localIds.has(cloudPreset.id)) {
-        continue;
-      }
-      list.push(cloudPreset);
     }
 
     list.sort((a, b) => a.name.localeCompare(b.name));
