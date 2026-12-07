@@ -843,10 +843,13 @@ export class TimelineEditor {
       });
     });
 
+    this.reservedAudioRows = 1;
+    this.nonAudioRowCount = 0;
+
     this.anchorHead = document.createElement('div');
     this.anchorHead.style.position = 'absolute';
     this.anchorHead.style.top = '0';
-    this.anchorHead.style.bottom = '0';
+    this.anchorHead.style.height = '1060px';
     this.anchorHead.style.width = '2px';
     this.anchorHead.style.background = '#03a9f4';
     this.anchorHead.style.zIndex = '40';
@@ -858,7 +861,7 @@ export class TimelineEditor {
     this.playhead = document.createElement('div');
     this.playhead.style.position = 'absolute';
     this.playhead.style.top = '0';
-    this.playhead.style.bottom = '0';
+    this.playhead.style.height = '1060px';
     this.playhead.style.width = '2px';
     this.playhead.style.background = 'red';
     this.playhead.style.zIndex = '50';
@@ -866,13 +869,21 @@ export class TimelineEditor {
     this.playhead.style.willChange = 'left';
     this.trackContainer.appendChild(this.playhead);
 
+    // Sticky top header pinning both the time ruler and audio track lane during vertical scroll
+    const rowPitch = this.rowHeight + 5;
+    this.stickyHeader = document.createElement('div');
+    this.stickyHeader.className = 'timeline-sticky-header';
+    this.stickyHeader.style.position = 'sticky';
+    this.stickyHeader.style.top = '0';
+    this.stickyHeader.style.zIndex = '30';
+    this.stickyHeader.style.width = '10000px';
+
     // Time ruler
     this.ruler = document.createElement('div');
-    this.ruler.style.position = 'absolute';
-    this.ruler.style.top = '0';
-    this.ruler.style.left = '0';
+    this.ruler.style.position = 'relative';
     this.ruler.style.height = '20px';
     this.ruler.style.width = '10000px';
+    this.ruler.style.background = '#0f172a';
     this.ruler.style.borderBottom = '1px solid #555';
     this.ruler.style.cursor = 'text'; // Indicate it's clickable
     this.ruler.addEventListener('mousedown', (e) => {
@@ -890,18 +901,79 @@ export class TimelineEditor {
     this.ruler.addEventListener('contextmenu', (e) => {
       e.preventDefault();
     });
-    this.trackContainer.appendChild(this.ruler);
+    this.stickyHeader.appendChild(this.ruler);
 
-    // Tracks area
-    const rowPitch = this.rowHeight + 5;
+    // Pinned Audio Track Lane (stays visible below the ruler on vertical scroll)
+    this.audioTracksArea = document.createElement('div');
+    this.audioTracksArea.className = 'timeline-audio-tracks-area';
+    this.audioTracksArea.style.position = 'relative';
+    this.audioTracksArea.style.width = '10000px';
+    this.audioTracksArea.style.height = `${rowPitch + 3}px`;
+    this.audioTracksArea.style.backgroundColor = '#0b111d';
+    this.audioTracksArea.style.backgroundImage = `linear-gradient(to bottom, transparent ${rowPitch - 1}px, rgba(148, 163, 184, 0.22) ${rowPitch - 1}px)`;
+    this.audioTracksArea.style.backgroundSize = `64px ${rowPitch}px`;
+    this.audioTracksArea.style.backgroundRepeat = 'repeat';
+    this.audioTracksArea.style.backgroundPosition = '0 3px';
+    this.audioTracksArea.style.borderBottom = '1px solid rgba(148, 163, 184, 0.32)';
+    this.audioTracksArea.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.45)';
+    this.audioTracksArea.addEventListener('contextmenu', (e) => {
+      if (e.target !== this.audioTracksArea) {
+        return;
+      }
+      e.preventDefault();
+      const rect = this.audioTracksArea.getBoundingClientRect();
+      const time = Math.max(
+        0,
+        (e.clientX - rect.left) / this.pixelsPerSecond
+      );
+      this.setAnchorTime(
+        time,
+        true,
+        'empty_space_context'
+      );
+      this.contextMenu.show(
+        e.clientX,
+        e.clientY,
+        {
+          targetType: 'empty_space',
+          targetEvent: null,
+          selectedEvents: this.selectedEvents,
+          timelineEditor: this
+        }
+      );
+    });
+    this.audioTracksArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      this.audioTracksArea.style.backgroundColor = '#162033';
+    });
+    this.audioTracksArea.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      this.audioTracksArea.style.backgroundColor = '#0b111d';
+    });
+    this.audioTracksArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      this.audioTracksArea.style.backgroundColor = '#0b111d';
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        if (file.type.startsWith('audio/') || file.name.endsWith('.mp3')) {
+          const rect = this.audioTracksArea.getBoundingClientRect();
+          const time = Math.max(0, (e.clientX - rect.left) / this.pixelsPerSecond);
+          this.addAudioSequence(time, file);
+        }
+      }
+    });
+    this.stickyHeader.appendChild(this.audioTracksArea);
+    this.trackContainer.appendChild(this.stickyHeader);
+
+    // Tracks area (in-flow below stickyHeader so sticky header pins cleanly on vertical scroll)
     this.tracksArea = document.createElement('div');
-    this.tracksArea.style.position = 'absolute';
-    this.tracksArea.style.top = '20px';
-    this.tracksArea.style.left = '0';
+    this.tracksArea.style.position = 'relative';
+    this.tracksArea.style.zIndex = '1';
     this.tracksArea.style.width = '10000px';
     this.tracksArea.style.height = '1000px';
     this.tracksArea.style.backgroundImage = `linear-gradient(to bottom, transparent ${rowPitch - 1}px, rgba(148, 163, 184, 0.22) ${rowPitch - 1}px)`;
-    this.tracksArea.style.backgroundSize = `100% ${rowPitch}px`;
+    this.tracksArea.style.backgroundSize = `64px ${rowPitch}px`;
     this.tracksArea.style.backgroundRepeat = 'repeat';
     this.tracksArea.style.backgroundPosition = '0 3px';
 
@@ -2008,8 +2080,14 @@ export class TimelineEditor {
 
   renderRuler() {
     const maxSeconds = 600; // 10 minutes limit
-    const totalWidth = maxSeconds * this.pixelsPerSecond;
+    const minWidth = this.trackContainer?.clientWidth || 0;
+    const totalWidth = Math.max(
+      minWidth,
+      maxSeconds * this.pixelsPerSecond
+    );
+    if (this.stickyHeader) this.stickyHeader.style.width = totalWidth + 'px';
     if (this.ruler) this.ruler.style.width = totalWidth + 'px';
+    if (this.audioTracksArea) this.audioTracksArea.style.width = totalWidth + 'px';
     if (this.tracksArea) this.tracksArea.style.width = totalWidth + 'px';
 
     this.updateRulerTicks();
@@ -2777,8 +2855,9 @@ export class TimelineEditor {
       1,
       audioRowCount
     );
+    this.reservedAudioRows = reservedAudioRows;
 
-    assignGroupAwareRows(
+    const nonAudioRowCount = assignGroupAwareRows(
       otherSequences,
       (seq) => {
         const start = seq.time;
@@ -2799,6 +2878,7 @@ export class TimelineEditor {
       },
       reservedAudioRows
     );
+    this.nonAudioRowCount = nonAudioRowCount;
   }
 
   initMarqueeBox() {
@@ -2815,9 +2895,30 @@ export class TimelineEditor {
   }
 
   renderTracks() {
+    if (this.audioTracksArea) {
+      this.audioTracksArea.innerHTML = '';
+    }
     this.tracksArea.innerHTML = '';
     this.blockDomMap.clear();
     this.assignTracks();
+
+    const rowPitch = this.rowHeight + 5;
+    const audioLaneHeight = (this.reservedAudioRows || 1) * rowPitch + 3;
+    const tracksHeight = Math.max(
+      1000,
+      ((this.nonAudioRowCount || 0) + 4) * rowPitch
+    );
+    if (this.audioTracksArea) {
+      this.audioTracksArea.style.height = `${audioLaneHeight}px`;
+    }
+    this.tracksArea.style.height = `${tracksHeight}px`;
+    const totalContentHeight = 20 + audioLaneHeight + tracksHeight;
+    if (this.anchorHead) {
+      this.anchorHead.style.height = `${totalContentHeight}px`;
+    }
+    if (this.playhead) {
+      this.playhead.style.height = `${totalContentHeight}px`;
+    }
 
     // Clean up selectedEvents to remove any deleted or missing sequences
     this.selectedEvents = this.selectedEvents.filter(s => !s._deleted && this.sequences.includes(s));
@@ -2862,10 +2963,14 @@ export class TimelineEditor {
         : (seq.uiDuration !== undefined ? seq.uiDuration : (seq.duration || 0));
       const width = Math.max(visualDurationVal * this.pixelsPerSecond, this.minBlockWidth);
       const row = seq._trackRow || 0;
+      const isAudioTrack = seq.type === 'audio';
+      const displayRow = isAudioTrack
+        ? row
+        : Math.max(0, row - (this.reservedAudioRows || 1));
 
       block.style.position = 'absolute';
       block.style.left = startX + 'px';
-      block.style.top = (row * (this.rowHeight + 5) + 5) + 'px';
+      block.style.top = (displayRow * (this.rowHeight + 5) + 5) + 'px';
       block.style.width = width + 'px';
       block.style.height = this.rowHeight + 'px';
       block.style.borderRadius = '3px';
@@ -3447,7 +3552,11 @@ export class TimelineEditor {
         }
       );
 
-      this.tracksArea.appendChild(block);
+      if (seq.type === 'audio' && this.audioTracksArea) {
+        this.audioTracksArea.appendChild(block);
+      } else {
+        this.tracksArea.appendChild(block);
+      }
     });
 
     if (!this.marqueeBox) {
@@ -3494,6 +3603,20 @@ export class TimelineEditor {
 
       const newlySelected = [];
       this.sequences.filter(s => !s._deleted).forEach((seq) => {
+        if (seq.type === 'audio') {
+          const domBlock = this.blockDomMap.get(seq);
+          const keepSelected = this.marqueeIsAdditive &&
+            this.marqueeInitialSelected.includes(seq);
+          if (keepSelected) {
+            newlySelected.push(seq);
+          }
+          if (domBlock) {
+            domBlock.style.border = keepSelected
+              ? '2px solid #00ffcc'
+              : '1px solid rgba(0,0,0,0.5)';
+          }
+          return;
+        }
         const startX = seq.time * this.pixelsPerSecond;
         const visualDur = isFireworkLifecycleEvent(seq)
           ? getFireworkLifespan(seq).totalVisualDuration
@@ -3505,9 +3628,10 @@ export class TimelineEditor {
           this.minBlockWidth
         );
         const row = seq._trackRow || 0;
+        const visualRow = Math.max(0, row - (this.reservedAudioRows || 1));
         const blockLeft = startX;
         const blockRight = startX + blockWidth;
-        const blockTop = row * (this.rowHeight + 5) + 5;
+        const blockTop = visualRow * (this.rowHeight + 5) + 5;
         const blockBottom = blockTop + this.rowHeight;
 
         const intersects = (
