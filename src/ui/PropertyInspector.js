@@ -26,6 +26,12 @@ import {
   buildInspectorTabsBar
 } from './inspector/InspectorHeaderBuilder.js';
 import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
+import { NestedStageEditorModal } from './modals/nestedStage/NestedStageEditorModal.js';
+import {
+  MAX_NESTED_STAGES,
+  COLOR_HARMONY_PALETTES,
+  applyColorHarmonyToStages
+} from './modals/nestedStage/NestedStagePointSampler.js';
 import {
   applyAudioTrimBounds,
   resolveAudioTrim
@@ -3965,9 +3971,70 @@ export class PropertyInspector {
     parent.appendChild(btnContainer);
   }
 
-  renderNestedStages(parent) {
+  openNestedStageModal() {
+    if (!this.selectedEvent) return;
+    if (!this.nestedStageModal) {
+      this.nestedStageModal = new NestedStageEditorModal({
+        getStages: () => (Array.isArray(this.selectedEvent?.stages) ? this.selectedEvent.stages : []),
+        getActiveStageIndex: () => (
+          typeof this.activeStageIndex === 'number' ? this.activeStageIndex : 0
+        ),
+        renderLeftContent: (targetEl, opts) => {
+          this.renderNestedStages(targetEl, opts);
+        },
+        onSelectStage: (stageIdx) => {
+          this.activeStageIndex = stageIdx;
+        },
+        onTransformChange: (stageIdx, patch, isFinal) => {
+          const event = this.selectedEvent;
+          if (!event || !Array.isArray(event.stages) || !event.stages[stageIdx] || !patch) {
+            return;
+          }
+          if (isFinal) {
+            this.triggerUpdate('beforeChange');
+          }
+          const targets = this.getBatchTargets().filter(
+            (item) => item && item.type !== 'audio' && item.type !== 'group'
+          );
+          for (const target of targets) {
+            if (!Array.isArray(target.stages) || !target.stages[stageIdx]) {
+              continue;
+            }
+            Object.assign(target.stages[stageIdx], patch);
+          }
+          this.triggerUpdate();
+        },
+        onClose: () => {
+          this.render();
+        }
+      });
+    }
+    this.nestedStageModal.show();
+  }
+
+  renderNestedStages(parent, options = {}) {
     const event = this.selectedEvent;
     if (!event) return;
+
+    const {
+      showExpandButton = true,
+      onStageMutated = null,
+      onRefreshUi = null
+    } = options;
+
+    const refreshNestedUi = () => {
+      if (typeof onRefreshUi === 'function') {
+        onRefreshUi();
+      } else {
+        this.render();
+      }
+    };
+
+    const notifyStageMutated = () => {
+      if (typeof onStageMutated === 'function') {
+        onStageMutated();
+      }
+    };
 
     if (!Array.isArray(event.stages) || event.stages.length === 0) {
       const defaultColor = event.color || '#ff4400';
@@ -4051,11 +4118,58 @@ export class PropertyInspector {
     templateWrapper.style.flexDirection = 'column';
     templateWrapper.style.gap = '4px';
 
+    const templateHeaderRow = document.createElement('div');
+    templateHeaderRow.style.display = 'flex';
+    templateHeaderRow.style.alignItems = 'center';
+    templateHeaderRow.style.justifyContent = 'space-between';
+    templateHeaderRow.style.gap = '6px';
+
     const templateLabel = document.createElement('label');
     templateLabel.className = 'inspector-label';
     templateLabel.textContent =
       t('editor.inspector.fields.templates') ||
       'Quick Templates';
+    templateHeaderRow.appendChild(templateLabel);
+
+    if (showExpandButton) {
+      const expandBtn = document.createElement('button');
+      expandBtn.type = 'button';
+      expandBtn.className = 'nested-stage-expand-btn';
+      const expandLabel =
+        t('editor.inspector.nestedPreview.expandTooltip') ||
+        'Open Detailed Shape Editor';
+      expandBtn.title = expandLabel;
+      if (typeof expandBtn.setAttribute === 'function') {
+        expandBtn.setAttribute('aria-label', expandLabel);
+      }
+      expandBtn.style.width = '26px';
+      expandBtn.style.height = '26px';
+      expandBtn.style.padding = '0';
+      expandBtn.style.border = 'none';
+      expandBtn.style.borderRadius = '3px';
+      expandBtn.style.background = 'transparent';
+      expandBtn.style.color = '#94a3b8';
+      expandBtn.style.cursor = 'pointer';
+      expandBtn.style.display = 'inline-flex';
+      expandBtn.style.alignItems = 'center';
+      expandBtn.style.justifyContent = 'center';
+      expandBtn.style.flexShrink = '0';
+      expandBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+      expandBtn.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
+      expandBtn.addEventListener('mouseenter', () => {
+        expandBtn.style.background = 'rgba(255, 255, 255, 0.08)';
+        expandBtn.style.color = '#00e5ff';
+      });
+      expandBtn.addEventListener('mouseleave', () => {
+        expandBtn.style.background = 'transparent';
+        expandBtn.style.color = '#94a3b8';
+      });
+      expandBtn.addEventListener('click', () => {
+        this.openNestedStageModal();
+      });
+      templateHeaderRow.appendChild(expandBtn);
+    }
 
     const templateSelect = document.createElement('select');
     templateSelect.className = 'inspector-input';
@@ -4307,12 +4421,12 @@ export class PropertyInspector {
           this.activeStageIndex = 0;
           this.triggerUpdate();
           this.onUpdate();
-          this.render();
+          refreshNestedUi();
         }
       }
     );
 
-    templateWrapper.appendChild(templateLabel);
+    templateWrapper.appendChild(templateHeaderRow);
     templateWrapper.appendChild(templateSelect);
     container.appendChild(templateWrapper);
 
@@ -4376,7 +4490,7 @@ export class PropertyInspector {
               target.nestingMode = m.key;
             });
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         }
       );
@@ -4386,6 +4500,76 @@ export class PropertyInspector {
     modeWrapper.appendChild(modeLabel);
     modeWrapper.appendChild(modeButtonGroup);
     container.appendChild(modeWrapper);
+
+    // 2.5 Quick Color Harmony Bar (apply coordinated palette across all stages in 1 click)
+    const harmonyWrap = document.createElement('div');
+    harmonyWrap.style.display = 'flex';
+    harmonyWrap.style.flexDirection = 'column';
+    harmonyWrap.style.gap = '4px';
+
+    const harmonyLbl = document.createElement('label');
+    harmonyLbl.className = 'inspector-label';
+    harmonyLbl.textContent =
+      t('editor.inspector.nestedPreview.colorHarmony') ||
+      'Color Harmony';
+    harmonyWrap.appendChild(harmonyLbl);
+
+    const harmonyRow = document.createElement('div');
+    harmonyRow.style.display = 'flex';
+    harmonyRow.style.flexWrap = 'wrap';
+    harmonyRow.style.gap = '4px';
+
+    for (const pal of COLOR_HARMONY_PALETTES) {
+      const palBtn = document.createElement('button');
+      palBtn.type = 'button';
+      const palLabel =
+        t(`editor.inspector.nestedPreview.palettes.${pal.key}`) ||
+        pal.key;
+      palBtn.title = palLabel;
+      if (typeof palBtn.setAttribute === 'function') {
+        palBtn.setAttribute('aria-label', palLabel);
+      }
+      palBtn.style.display = 'inline-flex';
+      palBtn.style.alignItems = 'center';
+      palBtn.style.gap = '2px';
+      palBtn.style.padding = '3px 5px';
+      palBtn.style.border = 'none';
+      palBtn.style.borderRadius = '3px';
+      palBtn.style.background = 'rgba(255, 255, 255, 0.04)';
+      palBtn.style.cursor = 'pointer';
+      palBtn.style.transition = 'background-color 160ms ease';
+      palBtn.addEventListener('mouseenter', () => {
+        palBtn.style.background = 'rgba(255, 255, 255, 0.12)';
+      });
+      palBtn.addEventListener('mouseleave', () => {
+        palBtn.style.background = 'rgba(255, 255, 255, 0.04)';
+      });
+
+      for (let ci = 0; ci < 4; ci += 1) {
+        const sw = document.createElement('span');
+        sw.style.width = '7px';
+        sw.style.height = '7px';
+        sw.style.borderRadius = '50%';
+        sw.style.background = pal.colors[ci];
+        palBtn.appendChild(sw);
+      }
+
+      palBtn.addEventListener('click', () => {
+        this.triggerUpdate('beforeChange');
+        mutateNestedTargets((target) => {
+          if (!Array.isArray(target.stages) || target.stages.length === 0) {
+            target.stages = JSON.parse(JSON.stringify(stages));
+          }
+          applyColorHarmonyToStages(target.stages, pal.key);
+        });
+        this.triggerUpdate();
+        refreshNestedUi();
+      });
+      harmonyRow.appendChild(palBtn);
+    }
+
+    harmonyWrap.appendChild(harmonyRow);
+    container.appendChild(harmonyWrap);
 
     // 3. Stage Tabs Bar
     const tabsWrapper = document.createElement('div');
@@ -4436,13 +4620,13 @@ export class PropertyInspector {
         'click',
         () => {
           this.activeStageIndex = idx;
-          this.render();
+          refreshNestedUi();
         }
       );
       tabsWrapper.appendChild(tabBtn);
     });
 
-    if (stages.length < 5) {
+    if (stages.length < MAX_NESTED_STAGES) {
       const addTabBtn = document.createElement('button');
       addTabBtn.type = 'button';
       addTabBtn.style.padding = '5px 8px';
@@ -4465,14 +4649,17 @@ export class PropertyInspector {
             '#00e5ff',
             '#ffd700',
             '#ffffff',
-            '#ff00ff'
+            '#ff00ff',
+            '#34c759',
+            '#38bdf8',
+            '#ff6b6b'
           ];
           const newStageTemplate = {
             shapeType: 'sphere',
             dynamicsType: 'standard',
             color: fallbackColors[nextIdx % fallbackColors.length],
-            delay: nextIdx * 0.45,
-            scale: Math.max(0.35, 1.0 - nextIdx * 0.15),
+            delay: parseFloat((nextIdx * 0.45).toFixed(2)),
+            scale: Math.max(0.3, parseFloat((1.0 - nextIdx * 0.1).toFixed(2))),
             particleCountMultiplier: 1.0,
             starLifeMultiplier: 1.0,
             effects: []
@@ -4481,13 +4668,13 @@ export class PropertyInspector {
             if (!Array.isArray(target.stages) || target.stages.length === 0) {
               target.stages = JSON.parse(JSON.stringify(stages));
             }
-            if (target.stages.length < 5) {
+            if (target.stages.length < MAX_NESTED_STAGES) {
               target.stages.push(JSON.parse(JSON.stringify(newStageTemplate)));
             }
           });
           this.activeStageIndex = stages.length - 1;
           this.triggerUpdate();
-          this.render();
+          refreshNestedUi();
         }
       );
       tabsWrapper.appendChild(addTabBtn);
@@ -4544,7 +4731,7 @@ export class PropertyInspector {
         'click',
         () => {
           this.activeStageIndex = idx;
-          this.render();
+          refreshNestedUi();
         }
       );
       timelineStrip.appendChild(pip);
@@ -4599,7 +4786,7 @@ export class PropertyInspector {
       actionGroup.style.gap = '4px';
 
       // Duplicate Stage
-      if (stages.length < 5) {
+      if (stages.length < MAX_NESTED_STAGES) {
         const dupBtn = document.createElement('button');
         dupBtn.type = 'button';
         dupBtn.style.background = 'rgba(255, 255, 255, 0.06)';
@@ -4622,7 +4809,7 @@ export class PropertyInspector {
               if (!Array.isArray(target.stages) || target.stages.length === 0) {
                 target.stages = JSON.parse(JSON.stringify(stages));
               }
-              if (target.stages.length < 5) {
+              if (target.stages.length < MAX_NESTED_STAGES) {
                 target.stages.splice(
                   currentIdx + 1,
                   0,
@@ -4632,7 +4819,7 @@ export class PropertyInspector {
             });
             this.activeStageIndex = currentIdx + 1;
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         );
         actionGroup.appendChild(dupBtn);
@@ -4663,7 +4850,7 @@ export class PropertyInspector {
             });
             this.activeStageIndex = Math.max(0, currentIdx - 1);
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         );
         actionGroup.appendChild(delBtn);
@@ -4699,8 +4886,9 @@ export class PropertyInspector {
             mutatorFn
           );
           this.triggerUpdate();
+          notifyStageMutated();
         },
-        onRender: () => this.render(),
+        onRender: () => refreshNestedUi(),
         getEnglishOptionLabel,
         fieldMeta: {
           scaleKey: 'scale',
@@ -4787,6 +4975,7 @@ export class PropertyInspector {
                 delayNum.value = val;
                 delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
+                notifyStageMutated();
               }
             );
 
@@ -4804,7 +4993,7 @@ export class PropertyInspector {
                 delaySlider.value = val;
                 delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
-                this.render();
+                refreshNestedUi();
               }
             );
 
@@ -4812,6 +5001,171 @@ export class PropertyInspector {
             delayInputRow.appendChild(delayNum);
             delayWrapper.appendChild(delayInputRow);
             targetCard.appendChild(delayWrapper);
+
+            // Stage Geometry Transform Controls (Offset, Rotation, Axis Scale)
+            const geomBox = document.createElement('div');
+            geomBox.style.display = 'flex';
+            geomBox.style.flexDirection = 'column';
+            geomBox.style.gap = '6px';
+            geomBox.style.paddingTop = '6px';
+            geomBox.style.borderTop = '1px solid rgba(255, 255, 255, 0.08)';
+
+            const geomHeader = document.createElement('div');
+            geomHeader.style.display = 'flex';
+            geomHeader.style.alignItems = 'center';
+            geomHeader.style.justifyContent = 'space-between';
+
+            const geomTitle = document.createElement('label');
+            geomTitle.className = 'inspector-label';
+            geomTitle.style.fontSize = '10px';
+            geomTitle.textContent =
+              t('editor.inspector.nestedPreview.stageGeometry') ||
+              'Stage Geometry Transform';
+            geomHeader.appendChild(geomTitle);
+
+            const resetGeomBtn = document.createElement('button');
+            resetGeomBtn.type = 'button';
+            resetGeomBtn.style.background = 'transparent';
+            resetGeomBtn.style.border = 'none';
+            resetGeomBtn.style.borderRadius = '3px';
+            resetGeomBtn.style.color = '#94a3b8';
+            resetGeomBtn.style.fontSize = '10px';
+            resetGeomBtn.style.cursor = 'pointer';
+            resetGeomBtn.style.padding = '2px 5px';
+            resetGeomBtn.textContent =
+              t('editor.inspector.nestedPreview.reset') || 'Reset';
+            resetGeomBtn.title =
+              t('editor.inspector.nestedPreview.resetShapeTooltip') ||
+              'Reset active stage offset, rotation, and axis scale';
+            resetGeomBtn.addEventListener('click', () => {
+              this.triggerUpdate('beforeChange');
+              mutateActiveStageTargets(
+                currentIdx,
+                (targetStage) => {
+                  targetStage.offsetX = 0;
+                  targetStage.offsetY = 0;
+                  targetStage.offsetZ = 0;
+                  targetStage.rotX = 0;
+                  targetStage.rotY = 0;
+                  targetStage.rotZ = 0;
+                  targetStage.scaleX = 1;
+                  targetStage.scaleY = 1;
+                  targetStage.scaleZ = 1;
+                }
+              );
+              this.triggerUpdate();
+              refreshNestedUi();
+            });
+            geomHeader.appendChild(resetGeomBtn);
+            geomBox.appendChild(geomHeader);
+
+            const addTripleRow = (rowLabel, specs) => {
+              const rowWrap = document.createElement('div');
+              rowWrap.style.display = 'flex';
+              rowWrap.style.flexDirection = 'column';
+              rowWrap.style.gap = '2px';
+
+              const lbl = document.createElement('span');
+              lbl.style.fontSize = '10px';
+              lbl.style.color = '#94a3b8';
+              lbl.textContent = rowLabel;
+              rowWrap.appendChild(lbl);
+
+              const grid = document.createElement('div');
+              grid.style.display = 'grid';
+              grid.style.gridTemplateColumns = '1fr 1fr 1fr';
+              grid.style.gap = '4px';
+
+              for (const spec of specs) {
+                const cell = document.createElement('div');
+                cell.style.display = 'flex';
+                cell.style.alignItems = 'center';
+                cell.style.gap = '3px';
+
+                const axisTag = document.createElement('span');
+                axisTag.style.fontSize = '10px';
+                axisTag.style.color = '#64748b';
+                axisTag.style.width = '10px';
+                axisTag.textContent = spec.axis;
+
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.className = 'inspector-input';
+                inp.style.width = '100%';
+                inp.style.minWidth = '0';
+                inp.style.fontSize = '10px';
+                inp.style.padding = '3px 4px';
+                inp.step = String(spec.step);
+                inp.min = String(spec.min);
+                inp.max = String(spec.max);
+                const curVal = stage[spec.key] !== undefined && Number.isFinite(Number(stage[spec.key]))
+                  ? Number(stage[spec.key])
+                  : spec.defaultVal;
+                inp.value = String(curVal);
+
+                inp.addEventListener('input', (e) => {
+                  const raw = parseFloat(e.target.value);
+                  if (!Number.isFinite(raw)) return;
+                  const clamped = Math.max(spec.min, Math.min(spec.max, raw));
+                  mutateActiveStageTargets(
+                    currentIdx,
+                    (targetStage) => {
+                      targetStage[spec.key] = clamped;
+                    }
+                  );
+                  this.triggerUpdate();
+                  notifyStageMutated();
+                });
+                inp.addEventListener('change', (e) => {
+                  const raw = parseFloat(e.target.value);
+                  const clamped = Number.isFinite(raw)
+                    ? Math.max(spec.min, Math.min(spec.max, raw))
+                    : spec.defaultVal;
+                  this.triggerUpdate('beforeChange');
+                  mutateActiveStageTargets(
+                    currentIdx,
+                    (targetStage) => {
+                      targetStage[spec.key] = clamped;
+                    }
+                  );
+                  inp.value = String(clamped);
+                  this.triggerUpdate();
+                  notifyStageMutated();
+                });
+
+                cell.appendChild(axisTag);
+                cell.appendChild(inp);
+                grid.appendChild(cell);
+              }
+              rowWrap.appendChild(grid);
+              geomBox.appendChild(rowWrap);
+            };
+
+            addTripleRow(
+              t('editor.inspector.nestedPreview.offset') || 'Center Offset',
+              [
+                { axis: 'X', key: 'offsetX', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                { axis: 'Y', key: 'offsetY', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                { axis: 'Z', key: 'offsetZ', min: -2, max: 2, step: 0.05, defaultVal: 0 }
+              ]
+            );
+            addTripleRow(
+              t('editor.inspector.nestedPreview.rotation') || 'Rotation Degrees',
+              [
+                { axis: 'X', key: 'rotX', min: -180, max: 180, step: 5, defaultVal: 0 },
+                { axis: 'Y', key: 'rotY', min: -180, max: 180, step: 5, defaultVal: 0 },
+                { axis: 'Z', key: 'rotZ', min: -180, max: 180, step: 5, defaultVal: 0 }
+              ]
+            );
+            addTripleRow(
+              t('editor.inspector.nestedPreview.axisScale') || 'Axis Scale',
+              [
+                { axis: 'X', key: 'scaleX', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 },
+                { axis: 'Y', key: 'scaleY', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 },
+                { axis: 'Z', key: 'scaleZ', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 }
+              ]
+            );
+            targetCard.appendChild(geomBox);
           },
           renderActiveEffects: (targetCard) => {
             this.renderSubTargetEffects(
