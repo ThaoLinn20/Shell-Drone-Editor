@@ -2047,7 +2047,9 @@ export class PropertyInspector {
       if (!isBurstSmokeChip) {
         chip.type = 'button';
       } else {
-        chip.setAttribute('role', 'button');
+        if (typeof chip.setAttribute === 'function') {
+          chip.setAttribute('role', 'button');
+        }
         chip.tabIndex = 0;
         chip.style.userSelect = 'none';
       }
