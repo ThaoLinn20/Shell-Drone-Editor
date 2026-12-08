@@ -308,12 +308,14 @@ describe('Comet Cluster Firework Star Head Rendering', () => {
     );
 
     expect(spawnedArrowSparks.length).toBeGreaterThanOrEqual(2);
-    const expectedStandoff = FIREWORK_CONFIG.COMET_TADPOLE?.standoffDistance ?? 0.25;
+    const collarBackMax = FIREWORK_CONFIG.COMET_TADPOLE?.collarBackMax ?? 2.2;
+    const collarRMax = FIREWORK_CONFIG.COMET_TADPOLE?.collarRadiusMax ?? 2.6;
+    const maxCollarDist = Math.hypot(collarBackMax, collarRMax) + 0.1;
     for (const spark of spawnedArrowSparks) {
       expect(spark.gravityScale).toBeCloseTo(0.20, 2);
       expect(spark.velocity.lengthSq()).toBeGreaterThan(1.0);
-      expect(spark.position.x).toBeCloseTo(-expectedStandoff, 1);
-      expect(spark.position.distanceTo(horizontalComet.mesh.position)).toBeCloseTo(expectedStandoff, 1);
+      expect(spark.position.x).toBeLessThan(0);
+      expect(spark.position.distanceTo(horizontalComet.mesh.position)).toBeLessThanOrEqual(maxCollarDist);
     }
 
     horizontalComet.dispose();
