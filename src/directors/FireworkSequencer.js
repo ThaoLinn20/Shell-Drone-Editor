@@ -521,6 +521,11 @@ export class FireworkSequencer {
         || config.smokeTrailDuration !== undefined
         || config.customSmokeColor !== undefined
         || config.smokeColor !== undefined
+        || config.sound !== undefined
+        || config.launchSound !== undefined
+        || config.burstSound !== undefined
+        || config.crackleSound !== undefined
+        || config.soundVolume !== undefined
         || config.textWord !== undefined
         || config.textScale !== undefined
         || config.letterSpacing !== undefined
@@ -1180,6 +1185,11 @@ export class FireworkSequencer {
         || config.smokeTrailDuration !== undefined
         || config.customSmokeColor !== undefined
         || config.smokeColor !== undefined
+        || config.sound !== undefined
+        || config.launchSound !== undefined
+        || config.burstSound !== undefined
+        || config.crackleSound !== undefined
+        || config.soundVolume !== undefined
         || config.textWord !== undefined
         || config.textScale !== undefined
         || config.letterSpacing !== undefined
