@@ -1158,6 +1158,7 @@ export default {
         ascentBurstCount: "Ascent Bursts Count",
         color: "Shell Color",
         customColor: "Custom Color",
+        customSmokeColor: "Custom Smoke Color",
         shellSize: "Shell Size",
         starLifeMultiplier: "Star Lifetime",
         pistil: "Pistil",

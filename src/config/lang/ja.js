@@ -1125,6 +1125,7 @@ export default {
         ascentBurstCount: "上昇中子弾炸裂数",
         color: "花火カラー",
         customColor: "カスタム色",
+        customSmokeColor: "カスタム煙の色",
         shellSize: "花火サイズ",
         starLifeMultiplier: "燃焼時間",
         pistil: "芯付 Pistil",

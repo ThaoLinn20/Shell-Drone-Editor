@@ -48,7 +48,8 @@ const BOOLEAN_EFFECT_KEYS = [
   'thinTrail',
   'detachedTrail',
   'flightSmoke',
-  'ascentBursts'
+  'ascentBursts',
+  'customSmokeColor'
 ];
 
 const OPTIONAL_SCALAR_KEYS = [
@@ -71,6 +72,7 @@ const OPTIONAL_SCALAR_KEYS = [
   'tadpoleFlurryColor',
   'smokeTrailStartTime',
   'smokeTrailDuration',
+  'smokeColor',
   'textWord',
   'textScale',
   'letterSpacing',

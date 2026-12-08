@@ -1158,6 +1158,7 @@ export default {
         ascentBurstCount: "Số pháo con bung nổ",
         color: "Màu sắc pháo",
         customColor: "Màu tùy chỉnh",
+        customSmokeColor: "Màu khói tùy chỉnh",
         shellSize: "Kích thước shell",
         starLifeMultiplier: "Thời Gian Cháy",
         pistil: "Nhị pháo Pistil",

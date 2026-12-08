@@ -1992,6 +1992,7 @@ export class PropertyInspector {
     const chipsRow = document.createElement('div');
     chipsRow.style.display = 'flex';
     chipsRow.style.flexWrap = 'wrap';
+    chipsRow.style.alignItems = 'center';
     chipsRow.style.gap = '6px';
 
     TOGGLE_MODIFIER_TAGS.forEach((mod) => {
@@ -2040,11 +2041,26 @@ export class PropertyInspector {
       const someActive = targets.some(checkKeyActive);
       const isMixed = someActive && !allActive;
 
-      const chip = document.createElement('button');
-      chip.type = 'button';
+      const isBurstSmokeChip = mod.key === 'burst-smoke';
+      const chip = document.createElement(isBurstSmokeChip ? 'div' : 'button');
+      if (!isBurstSmokeChip) {
+        chip.type = 'button';
+      } else {
+        chip.setAttribute('role', 'button');
+        chip.tabIndex = 0;
+        chip.style.userSelect = 'none';
+      }
       chip.className = 'inspector-modifier-chip';
       chip.dataset.key = mod.key;
-      chip.style.padding = '3px 8px';
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.justifyContent = 'center';
+      chip.style.gap = isBurstSmokeChip ? '6px' : '0';
+      chip.style.height = '22px';
+      chip.style.boxSizing = 'border-box';
+      chip.style.lineHeight = '1';
+      chip.style.fontFamily = 'inherit';
+      chip.style.padding = '0 8px';
       chip.style.fontSize = '11px';
       chip.style.borderRadius = '4px';
       chip.style.cursor = 'pointer';
@@ -2070,7 +2086,106 @@ export class PropertyInspector {
       const label = t(`editor.inspector.fields.${mod.labelKey}`)
         || en?.editor?.inspector?.fields?.[mod.labelKey]
         || mod.key;
-      chip.textContent = label;
+
+      if (isBurstSmokeChip) {
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = label;
+        chip.appendChild(labelSpan);
+
+        const primaryTarget = targets[0];
+        const currentSmokeHex = (primaryTarget?.customSmokeColor && primaryTarget?.smokeColor)
+          ? primaryTarget.smokeColor
+          : '#ffffff';
+
+        const smokeColorSwatch = document.createElement('span');
+        smokeColorSwatch.className = 'burst-smoke-color-swatch';
+        smokeColorSwatch.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorSwatch.style.position = 'relative';
+        smokeColorSwatch.style.display = 'inline-block';
+        smokeColorSwatch.style.width = '12px';
+        smokeColorSwatch.style.height = '12px';
+        smokeColorSwatch.style.boxSizing = 'border-box';
+        smokeColorSwatch.style.borderRadius = '50%';
+        smokeColorSwatch.style.backgroundColor = currentSmokeHex;
+        smokeColorSwatch.style.border = '1px solid rgba(255, 255, 255, 0.75)';
+        smokeColorSwatch.style.boxShadow = '0 0 3px rgba(0, 0, 0, 0.45)';
+        smokeColorSwatch.style.flexShrink = '0';
+        smokeColorSwatch.style.overflow = 'hidden';
+        smokeColorSwatch.style.cursor = 'pointer';
+        smokeColorSwatch.style.transition = 'opacity 160ms ease, transform 160ms ease';
+        smokeColorSwatch.style.opacity = allActive || isMixed ? '1' : '0.75';
+
+        const smokeColorInput = document.createElement('input');
+        smokeColorInput.type = 'color';
+        smokeColorInput.className = 'burst-smoke-color-input';
+        smokeColorInput.value = currentSmokeHex;
+        smokeColorInput.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorInput.style.position = 'absolute';
+        smokeColorInput.style.inset = '0';
+        smokeColorInput.style.width = '100%';
+        smokeColorInput.style.height = '100%';
+        smokeColorInput.style.padding = '0';
+        smokeColorInput.style.margin = '0';
+        smokeColorInput.style.border = 'none';
+        smokeColorInput.style.opacity = '0';
+        smokeColorInput.style.cursor = 'pointer';
+
+        smokeColorSwatch.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorSwatch.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+
+        const applySmokeColor = (hexValue) => {
+          const normalized = String(hexValue || '#ffffff').toLowerCase();
+          smokeColorSwatch.style.backgroundColor = normalized;
+          const isDefaultWhite = normalized === '#ffffff' || normalized === '#f2f5f9';
+          const currentTargets = this.getBatchTargets();
+          currentTargets.forEach((evt) => {
+            if (isDefaultWhite) {
+              evt.customSmokeColor = false;
+              delete evt.smokeColor;
+            } else {
+              evt.customSmokeColor = true;
+              evt.smokeColor = normalized;
+              evt.burstSmoke = true;
+              evt['burst-smoke'] = true;
+              if (!Array.isArray(evt.effects)) {
+                evt.effects = [];
+              }
+              if (!evt.effects.some((item) => (typeof item === 'object' && item !== null ? (item.type || item.key) : item) === 'burst-smoke')) {
+                evt.effects.push('burst-smoke');
+              }
+            }
+          });
+        };
+
+        smokeColorInput.addEventListener('input', (e) => {
+          e.stopPropagation();
+          this.triggerUpdate('beforeChange');
+          applySmokeColor(e.target.value);
+          this.triggerUpdate();
+        });
+
+        smokeColorInput.addEventListener('change', (e) => {
+          e.stopPropagation();
+          applySmokeColor(e.target.value);
+          this.render();
+          this.emitFieldChanged('smokeColor');
+        });
+
+        smokeColorSwatch.appendChild(smokeColorInput);
+        chip.appendChild(smokeColorSwatch);
+      } else {
+        chip.textContent = label;
+      }
 
       EffectPreviewTooltip.getInstance().bindElement(
         chip,
@@ -3169,11 +3284,19 @@ export class PropertyInspector {
 
     TOGGLE_MODIFIER_TAGS.forEach((mod) => {
       const isActive = checkKeyActive(subTarget, mod.key);
+      const isBurstSmokeChip = mod.key === 'burst-smoke';
       const chip = document.createElement('span');
       chip.className = 'effect-chip';
       chip.dataset.key = mod.key;
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.justifyContent = 'center';
+      chip.style.gap = isBurstSmokeChip ? '5px' : '0';
+      chip.style.height = '20px';
+      chip.style.boxSizing = 'border-box';
+      chip.style.lineHeight = '1';
       chip.style.fontSize = '10px';
-      chip.style.padding = '3px 7px';
+      chip.style.padding = '0 7px';
       chip.style.borderRadius = '4px';
       chip.style.cursor = 'pointer';
       chip.style.userSelect = 'none';
@@ -3194,7 +3317,105 @@ export class PropertyInspector {
       const label = t(`editor.inspector.fields.${mod.labelKey}`)
         || en?.editor?.inspector?.fields?.[mod.labelKey]
         || mod.key;
-      chip.textContent = label;
+
+      if (isBurstSmokeChip) {
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = label;
+        chip.appendChild(labelSpan);
+
+        const currentSmokeHex = (subTarget?.customSmokeColor && subTarget?.smokeColor)
+          ? subTarget.smokeColor
+          : '#ffffff';
+
+        const smokeColorSwatch = document.createElement('span');
+        smokeColorSwatch.className = 'burst-smoke-color-swatch';
+        smokeColorSwatch.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorSwatch.style.position = 'relative';
+        smokeColorSwatch.style.display = 'inline-block';
+        smokeColorSwatch.style.width = '11px';
+        smokeColorSwatch.style.height = '11px';
+        smokeColorSwatch.style.boxSizing = 'border-box';
+        smokeColorSwatch.style.borderRadius = '50%';
+        smokeColorSwatch.style.backgroundColor = currentSmokeHex;
+        smokeColorSwatch.style.border = '1px solid rgba(255, 255, 255, 0.75)';
+        smokeColorSwatch.style.boxShadow = '0 0 3px rgba(0, 0, 0, 0.45)';
+        smokeColorSwatch.style.flexShrink = '0';
+        smokeColorSwatch.style.overflow = 'hidden';
+        smokeColorSwatch.style.cursor = 'pointer';
+        smokeColorSwatch.style.transition = 'opacity 160ms ease, transform 160ms ease';
+        smokeColorSwatch.style.opacity = isActive ? '1' : '0.75';
+
+        const smokeColorInput = document.createElement('input');
+        smokeColorInput.type = 'color';
+        smokeColorInput.className = 'burst-smoke-color-input';
+        smokeColorInput.value = currentSmokeHex;
+        smokeColorInput.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorInput.style.position = 'absolute';
+        smokeColorInput.style.inset = '0';
+        smokeColorInput.style.width = '100%';
+        smokeColorInput.style.height = '100%';
+        smokeColorInput.style.padding = '0';
+        smokeColorInput.style.margin = '0';
+        smokeColorInput.style.border = 'none';
+        smokeColorInput.style.opacity = '0';
+        smokeColorInput.style.cursor = 'pointer';
+
+        smokeColorSwatch.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorSwatch.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+
+        const applySubSmokeColor = (hexValue) => {
+          const normalized = String(hexValue || '#ffffff').toLowerCase();
+          smokeColorSwatch.style.backgroundColor = normalized;
+          const isDefaultWhite = normalized === '#ffffff' || normalized === '#f2f5f9';
+          const mutateObj = (targetObj) => {
+            if (isDefaultWhite) {
+              targetObj.customSmokeColor = false;
+              delete targetObj.smokeColor;
+            } else {
+              targetObj.customSmokeColor = true;
+              targetObj.smokeColor = normalized;
+              targetObj.burstSmoke = true;
+              targetObj['burst-smoke'] = true;
+              if (!Array.isArray(targetObj.effects)) {
+                targetObj.effects = [];
+              }
+              if (!targetObj.effects.some((item) => (typeof item === 'object' && item !== null ? (item.type || item.key) : item) === 'burst-smoke')) {
+                targetObj.effects.push('burst-smoke');
+              }
+            }
+          };
+          mutateObj(subTarget);
+        };
+
+        smokeColorInput.addEventListener('input', (e) => {
+          e.stopPropagation();
+          this.triggerUpdate('beforeChange');
+          applySubSmokeColor(e.target.value);
+          this.triggerUpdate();
+        });
+
+        smokeColorInput.addEventListener('change', (e) => {
+          e.stopPropagation();
+          applySubSmokeColor(e.target.value);
+          this.render();
+          this.emitFieldChanged('smokeColor');
+        });
+
+        smokeColorSwatch.appendChild(smokeColorInput);
+        chip.appendChild(smokeColorSwatch);
+      } else {
+        chip.textContent = label;
+      }
 
       EffectPreviewTooltip.getInstance().bindElement(
         chip,

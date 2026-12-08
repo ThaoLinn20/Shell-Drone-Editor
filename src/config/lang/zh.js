@@ -1146,6 +1146,7 @@ export default {
         ascentBurstCount: "升空子弹数量",
         color: "烟花颜色",
         customColor: "自定义颜色",
+        customSmokeColor: "自定义烟雾颜色",
         shellSize: "烟花大小",
         starLifeMultiplier: "燃烧时长",
         pistil: "花芯 Pistil",
