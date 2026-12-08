@@ -7,6 +7,7 @@ import {
   MAX_NESTED_STAGES,
   COLOR_HARMONY_PALETTES,
   applyColorHarmonyToStages,
+  applyStageColorGradient,
   computeStageScrubFactor,
   VIEW_PRESETS,
   resolveStagePreviewPointCount,
@@ -148,6 +149,40 @@ describe('NestedStagePointSampler', () => {
     expect(applyColorHarmonyToStages(stages, 'unknown')).toBe(false);
   });
 
+  it('blends intermediate stage colors smoothly from Stage 1 to Last Stage', () => {
+    expect(applyStageColorGradient([{ color: '#ff0000' }, { color: '#0000ff' }])).toBe(false);
+
+    const stages = [
+      { color: '#ff0000' },
+      { color: '#000000' },
+      { color: '#000000' },
+      { color: '#000000' },
+      { color: '#00ff00' }
+    ];
+    expect(applyStageColorGradient(stages)).toBe(true);
+    // Endpoints stay untouched
+    expect(stages[0].color).toBe('#ff0000');
+    expect(stages[4].color).toBe('#00ff00');
+    // Midpoint between Red (0 deg) and Green (120 deg) in HSL is Yellow (#ffff00)
+    expect(stages[2].color).toBe('#ffff00');
+    expect(stages[1].color).not.toBe('#000000');
+    expect(stages[3].color).not.toBe('#000000');
+
+    // Blending chromatic cyan into white preserves cyan hue instead of turning muddy
+    const cyanToWhite = [
+      { color: '#00ffff' },
+      { color: '#111111' },
+      { color: '#ffffff' }
+    ];
+    expect(applyStageColorGradient(cyanToWhite)).toBe(true);
+    expect(cyanToWhite[1].color).toMatch(/^#[0-9a-f]{6}$/);
+    const midR = parseInt(cyanToWhite[1].color.slice(1, 3), 16);
+    const midG = parseInt(cyanToWhite[1].color.slice(3, 5), 16);
+    const midB = parseInt(cyanToWhite[1].color.slice(5, 7), 16);
+    expect(midG).toBe(midB);
+    expect(midG).toBeGreaterThan(midR);
+  });
+
   it('provides complete nestedPreview translations across en, vi, ja, zh without parentheses', () => {
     const keys = [
       'expandTooltip',
@@ -172,6 +207,7 @@ describe('NestedStagePointSampler', () => {
       'staticAll',
       'staticAllTooltip',
       'colorHarmony',
+      'blendStageColors',
       'hint'
     ];
     for (const pack of [en, vi, ja, zh]) {

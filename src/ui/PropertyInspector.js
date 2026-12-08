@@ -29,8 +29,7 @@ import { InspectorCompositionEditor } from './inspector/InspectorCompositionEdit
 import { NestedStageEditorModal } from './modals/nestedStage/NestedStageEditorModal.js';
 import {
   MAX_NESTED_STAGES,
-  COLOR_HARMONY_PALETTES,
-  applyColorHarmonyToStages
+  applyStageColorGradient
 } from './modals/nestedStage/NestedStagePointSampler.js';
 import {
   applyAudioTrimBounds,
@@ -1990,10 +1989,11 @@ export class PropertyInspector {
     wrapper.appendChild(header);
 
     const chipsRow = document.createElement('div');
-    chipsRow.style.display = 'flex';
-    chipsRow.style.flexWrap = 'wrap';
+    chipsRow.style.display = 'grid';
+    chipsRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
     chipsRow.style.alignItems = 'center';
-    chipsRow.style.gap = '6px';
+    chipsRow.style.gap = '5px';
+    chipsRow.style.width = '100%';
 
     TOGGLE_MODIFIER_TAGS.forEach((mod) => {
       const targets = this.getBatchTargets();
@@ -2054,14 +2054,18 @@ export class PropertyInspector {
       chip.dataset.key = mod.key;
       chip.style.display = 'inline-flex';
       chip.style.alignItems = 'center';
-      chip.style.justifyContent = 'center';
+      chip.style.justifyContent = isBurstSmokeChip ? 'space-between' : 'center';
       chip.style.gap = isBurstSmokeChip ? '6px' : '0';
-      chip.style.height = '22px';
+      chip.style.width = '100%';
+      chip.style.height = '24px';
       chip.style.boxSizing = 'border-box';
       chip.style.lineHeight = '1';
       chip.style.fontFamily = 'inherit';
       chip.style.padding = '0 8px';
-      chip.style.fontSize = '11px';
+      chip.style.fontSize = '10.5px';
+      chip.style.whiteSpace = 'nowrap';
+      chip.style.overflow = 'hidden';
+      chip.style.textOverflow = 'ellipsis';
       chip.style.borderRadius = '4px';
       chip.style.cursor = 'pointer';
 
@@ -4722,75 +4726,82 @@ export class PropertyInspector {
     modeWrapper.appendChild(modeButtonGroup);
     container.appendChild(modeWrapper);
 
-    // 2.5 Quick Color Harmony Bar (apply coordinated palette across all stages in 1 click)
-    const harmonyWrap = document.createElement('div');
-    harmonyWrap.style.display = 'flex';
-    harmonyWrap.style.flexDirection = 'column';
-    harmonyWrap.style.gap = '4px';
+    // 2.5 Stage Color Gradient Blend (smoothly interpolate from Stage 1 to Last Stage)
+    const canBlendGradient = stages.length >= 3;
+    const firstStageColor = stages[0]?.color || '#ff4444';
+    const lastStageColor = stages[stages.length - 1]?.color || '#ffd700';
 
-    const harmonyLbl = document.createElement('label');
-    harmonyLbl.className = 'inspector-label';
-    harmonyLbl.textContent =
-      t('editor.inspector.nestedPreview.colorHarmony') ||
-      'Color Harmony';
-    harmonyWrap.appendChild(harmonyLbl);
+    const gradientWrap = document.createElement('div');
+    gradientWrap.style.display = 'flex';
+    gradientWrap.style.alignItems = 'center';
+    gradientWrap.style.justifyContent = 'space-between';
+    gradientWrap.style.gap = '6px';
 
-    const harmonyRow = document.createElement('div');
-    harmonyRow.style.display = 'flex';
-    harmonyRow.style.flexWrap = 'wrap';
-    harmonyRow.style.gap = '4px';
+    const blendBtn = document.createElement('button');
+    blendBtn.type = 'button';
+    blendBtn.className = 'nested-stage-blend-gradient-btn';
+    blendBtn.disabled = !canBlendGradient;
+    const blendLabelText =
+      t('editor.inspector.nestedPreview.blendStageColors') ||
+      'Blend Stage Colors';
+    blendBtn.title = blendLabelText;
+    if (typeof blendBtn.setAttribute === 'function') {
+      blendBtn.setAttribute('aria-label', blendLabelText);
+    }
+    blendBtn.style.display = 'inline-flex';
+    blendBtn.style.alignItems = 'center';
+    blendBtn.style.gap = '6px';
+    blendBtn.style.padding = '3px 7px';
+    blendBtn.style.border = 'none';
+    blendBtn.style.borderRadius = '3px';
+    blendBtn.style.background = 'transparent';
+    blendBtn.style.color = canBlendGradient ? '#cbd5e1' : '#64748b';
+    blendBtn.style.fontSize = '11px';
+    blendBtn.style.cursor = canBlendGradient ? 'pointer' : 'not-allowed';
+    blendBtn.style.opacity = canBlendGradient ? '1' : '0.45';
+    blendBtn.style.transition = 'background-color 160ms ease, color 160ms ease, opacity 160ms ease';
 
-    for (const pal of COLOR_HARMONY_PALETTES) {
-      const palBtn = document.createElement('button');
-      palBtn.type = 'button';
-      const palLabel =
-        t(`editor.inspector.nestedPreview.palettes.${pal.key}`) ||
-        pal.key;
-      palBtn.title = palLabel;
-      if (typeof palBtn.setAttribute === 'function') {
-        palBtn.setAttribute('aria-label', palLabel);
-      }
-      palBtn.style.display = 'inline-flex';
-      palBtn.style.alignItems = 'center';
-      palBtn.style.gap = '2px';
-      palBtn.style.padding = '3px 5px';
-      palBtn.style.border = 'none';
-      palBtn.style.borderRadius = '3px';
-      palBtn.style.background = 'rgba(255, 255, 255, 0.04)';
-      palBtn.style.cursor = 'pointer';
-      palBtn.style.transition = 'background-color 160ms ease';
-      palBtn.addEventListener('mouseenter', () => {
-        palBtn.style.background = 'rgba(255, 255, 255, 0.12)';
+    if (canBlendGradient) {
+      blendBtn.addEventListener('mouseenter', () => {
+        blendBtn.style.background = 'rgba(255, 255, 255, 0.09)';
+        blendBtn.style.color = '#ffffff';
       });
-      palBtn.addEventListener('mouseleave', () => {
-        palBtn.style.background = 'rgba(255, 255, 255, 0.04)';
+      blendBtn.addEventListener('mouseleave', () => {
+        blendBtn.style.background = 'transparent';
+        blendBtn.style.color = '#cbd5e1';
       });
-
-      for (let ci = 0; ci < 4; ci += 1) {
-        const sw = document.createElement('span');
-        sw.style.width = '7px';
-        sw.style.height = '7px';
-        sw.style.borderRadius = '50%';
-        sw.style.background = pal.colors[ci];
-        palBtn.appendChild(sw);
-      }
-
-      palBtn.addEventListener('click', () => {
-        this.triggerUpdate('beforeChange');
-        mutateNestedTargets((target) => {
-          if (!Array.isArray(target.stages) || target.stages.length === 0) {
-            target.stages = JSON.parse(JSON.stringify(stages));
-          }
-          applyColorHarmonyToStages(target.stages, pal.key);
-        });
-        this.triggerUpdate();
-        refreshNestedUi();
-      });
-      harmonyRow.appendChild(palBtn);
     }
 
-    harmonyWrap.appendChild(harmonyRow);
-    container.appendChild(harmonyWrap);
+    const gradBar = document.createElement('span');
+    gradBar.style.display = 'inline-block';
+    gradBar.style.width = '34px';
+    gradBar.style.height = '8px';
+    gradBar.style.borderRadius = '2px';
+    gradBar.style.background = `linear-gradient(90deg, ${firstStageColor}, ${lastStageColor})`;
+    gradBar.style.flexShrink = '0';
+    blendBtn.appendChild(gradBar);
+
+    const blendTxt = document.createElement('span');
+    blendTxt.textContent = `${blendLabelText} S1 -> S${stages.length}`;
+    blendBtn.appendChild(blendTxt);
+
+    blendBtn.addEventListener('click', () => {
+      if (!canBlendGradient) {
+        return;
+      }
+      this.triggerUpdate('beforeChange');
+      mutateNestedTargets((target) => {
+        if (!Array.isArray(target.stages) || target.stages.length === 0) {
+          target.stages = JSON.parse(JSON.stringify(stages));
+        }
+        applyStageColorGradient(target.stages);
+      });
+      this.triggerUpdate();
+      refreshNestedUi();
+    });
+
+    gradientWrap.appendChild(blendBtn);
+    container.appendChild(gradientWrap);
 
     // 3. Stage Tabs Bar
     const tabsWrapper = document.createElement('div');
@@ -5510,47 +5521,33 @@ export class PropertyInspector {
     summaryRow.style.display = 'flex';
     summaryRow.style.justifyContent = 'space-between';
     summaryRow.style.alignItems = 'center';
-    summaryRow.style.padding = '4px 6px';
-    summaryRow.style.background = 'rgba(255, 255, 255, 0.04)';
-    summaryRow.style.borderRadius = '4px';
+    summaryRow.style.padding = '0 2px';
 
-    const summaryLabel = document.createElement('span');
-    summaryLabel.style.fontSize = '11px';
-    summaryLabel.style.fontWeight = 'bold';
-    summaryLabel.style.color = '#ffffff';
-    const localizedBurstTitle = t('editor.inspector.fields.secondBurst');
-    const baseTitle = localizedBurstTitle && localizedBurstTitle !== 'editor.inspector.fields.secondBurst'
-      ? localizedBurstTitle
-      : (t('editor.inspector.groups.secondBurst') || 'Second Burst');
     const targets = this.getBatchTargets();
     const syncCount = targets.filter((tgt) => tgt && tgt.secondBurst).length;
+
+    const summaryLabel = document.createElement('span');
+    summaryLabel.style.fontSize = '10px';
+    summaryLabel.style.color = '#64748b';
     summaryLabel.textContent = this.isBatchMode() && syncCount > 1
-      ? `${baseTitle} (${t('editor.inspector.batchSyncing') || 'Syncing'} ${syncCount})`
-      : baseTitle;
+      ? `${t('editor.inspector.batchSyncing') || 'Syncing'} ${syncCount}`
+      : (t('editor.inspector.fields.secondBurstRatio') || 'Ratio');
+
+    const hintTooltip = t('editor.inspector.fields.secondBurstHint') ||
+      'Keep ratio between 20% and 35% for optimal density and 60 FPS performance';
 
     const summaryPercent = document.createElement('span');
-    summaryPercent.style.fontSize = '11px';
-    summaryPercent.style.color = totalAllocated > 0.6 ? '#f39c12' : '#3498db';
+    summaryPercent.style.fontSize = '10.5px';
+    summaryPercent.style.fontWeight = '600';
+    summaryPercent.style.color = totalAllocated > 0.6 ? '#f39c12' : '#38bdf8';
     summaryPercent.style.whiteSpace = 'nowrap';
-    summaryPercent.style.marginLeft = '8px';
-    summaryPercent.textContent = `${Math.round(totalAllocated * 100)}% Total Active`;
+    summaryPercent.style.cursor = 'help';
+    summaryPercent.title = hintTooltip;
+    summaryPercent.textContent = `${Math.round(totalAllocated * 100)}%`;
 
     summaryRow.appendChild(summaryLabel);
     summaryRow.appendChild(summaryPercent);
     container.appendChild(summaryRow);
-
-    // Performance guidance note
-    const hintText = document.createElement('div');
-    hintText.style.fontSize = '10px';
-    hintText.style.lineHeight = '1.3';
-    hintText.style.color = totalAllocated > 0.6 ? '#f39c12' : '#7f8c8d';
-    hintText.style.padding = '3px 6px';
-    hintText.style.background = 'rgba(255, 255, 255, 0.02)';
-    hintText.style.borderRadius = '3px';
-    hintText.style.border = '1px dashed rgba(255, 255, 255, 0.08)';
-    hintText.textContent = t('editor.inspector.fields.secondBurstHint') ||
-      'Keep ratio between 20% and 35% for optimal density and 60 FPS performance';
-    container.appendChild(hintText);
 
     // 1. Child Shells Tabs Bar
     const tabsWrapper = document.createElement('div');

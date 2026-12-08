@@ -1092,6 +1092,7 @@ export default {
         staticAll: "静止",
         staticAllTooltip: "遅延なしで全ステージを静止表示",
         colorHarmony: "カラーハーモニー",
+        blendStageColors: "ステージ色を補間",
         palettes: {
           warmSunset: "サンセット",
           goldWhite: "ゴールドホワイト",

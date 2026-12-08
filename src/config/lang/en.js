@@ -1103,6 +1103,7 @@ export default {
         staticAll: "Static",
         staticAllTooltip: "Show all stages statically without delay scrubbing",
         colorHarmony: "Color Harmony",
+        blendStageColors: "Blend Stage Colors",
         palettes: {
           warmSunset: "Warm Sunset",
           goldWhite: "Gold and White",

@@ -46,6 +46,129 @@ export function applyColorHarmonyToStages(stages, paletteKey) {
   return true;
 }
 
+function parseHexToRgb(hex) {
+  if (typeof hex !== 'string') {
+    return null;
+  }
+  const clean = hex.trim().replace(/^#/, '');
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+      return null;
+    }
+    return { r, g, b };
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+      return null;
+    }
+    return { r, g, b };
+  }
+  return null;
+}
+
+function rgbToHsl(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) * 0.5;
+  if (max === min) {
+    return { h: 0, s: 0, l };
+  }
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) {
+    h = (gn - bn) / d + (gn < bn ? 6 : 0);
+  } else if (max === gn) {
+    h = (bn - rn) / d + 2;
+  } else {
+    h = (rn - gn) / d + 4;
+  }
+  h /= 6;
+  return { h, s, l };
+}
+
+function hslToHex(h, s, l) {
+  const hue2rgb = (p, q, t) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  let r;
+  let g;
+  let b;
+  if (s === 0) {
+    r = l;
+    g = l;
+    b = l;
+  } else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1 / 3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1 / 3);
+  }
+  const toHex = (v) => Math.round(Math.min(255, Math.max(0, v * 255)))
+    .toString(16)
+    .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/**
+ * Smoothly interpolate colors from stage 0 to the last stage across all intermediate stages.
+ * Uses shortest-arc HSL interpolation with achromatic guard to avoid muddy midtones.
+ * @param {Array<object>} stages
+ * @returns {boolean}
+ */
+export function applyStageColorGradient(stages) {
+  if (!Array.isArray(stages) || stages.length < 3) {
+    return false;
+  }
+  const startRgb = parseHexToRgb(stages[0]?.color || '#ff4444');
+  const endRgb = parseHexToRgb(stages[stages.length - 1]?.color || '#ffd700');
+  if (!startRgb || !endRgb) {
+    return false;
+  }
+
+  const startHsl = rgbToHsl(startRgb.r, startRgb.g, startRgb.b);
+  const endHsl = rgbToHsl(endRgb.r, endRgb.g, endRgb.b);
+
+  // Preserve chromatic hue when blending into/from white, gray, or black
+  let h0 = startHsl.h;
+  let h1 = endHsl.h;
+  if (startHsl.s < 0.05 && endHsl.s >= 0.05) {
+    h0 = h1;
+  } else if (endHsl.s < 0.05 && startHsl.s >= 0.05) {
+    h1 = h0;
+  }
+
+  let dh = h1 - h0;
+  if (dh > 0.5) dh -= 1;
+  if (dh < -0.5) dh += 1;
+
+  const lastIdx = stages.length - 1;
+  for (let i = 1; i < lastIdx; i += 1) {
+    const t = i / lastIdx;
+    const h = (h0 + dh * t + 1) % 1;
+    const s = startHsl.s + (endHsl.s - startHsl.s) * t;
+    const l = startHsl.l + (endHsl.l - startHsl.l) * t;
+    stages[i].color = hslToHex(h, s, l);
+  }
+  return true;
+}
+
 /**
  * Compute static 2D expansion factor (0 = hidden, 0.18..1.0 = expanding) for delay scrubbing.
  * @param {number} stageDelay

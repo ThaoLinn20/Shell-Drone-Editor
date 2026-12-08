@@ -1103,6 +1103,7 @@ export default {
         staticAll: "Tĩnh",
         staticAllTooltip: "Hiển thị tĩnh toàn bộ các tầng cùng lúc",
         colorHarmony: "Phối màu nhanh",
+        blendStageColors: "Chuyển màu các tầng",
         palettes: {
           warmSunset: "Hoàng hôn ấm",
           goldWhite: "Vàng kim trắng",

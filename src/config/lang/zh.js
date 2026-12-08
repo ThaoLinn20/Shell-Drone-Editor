@@ -1092,6 +1092,7 @@ export default {
         staticAll: "静态",
         staticAllTooltip: "静态显示所有阶段",
         colorHarmony: "快速配色",
+        blendStageColors: "渐变各层颜色",
         palettes: {
           warmSunset: "暖色落日",
           goldWhite: "金白经典",
