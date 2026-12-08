@@ -519,6 +519,8 @@ export class FireworkSequencer {
         || config.smoke_trail !== undefined
         || config.smokeTrailStartTime !== undefined
         || config.smokeTrailDuration !== undefined
+        || config.customSmokeColor !== undefined
+        || config.smokeColor !== undefined
         || config.textWord !== undefined
         || config.textScale !== undefined
         || config.letterSpacing !== undefined
@@ -619,6 +621,8 @@ export class FireworkSequencer {
         if (config.smoke_trail !== undefined) overrides.smokeTrail = config.smoke_trail;
         if (config.smokeTrailStartTime !== undefined) overrides.smokeTrailStartTime = config.smokeTrailStartTime;
         if (config.smokeTrailDuration !== undefined) overrides.smokeTrailDuration = config.smokeTrailDuration;
+        if (config.customSmokeColor !== undefined) overrides.customSmokeColor = Boolean(config.customSmokeColor);
+        if (config.smokeColor !== undefined) overrides.smokeColor = config.smokeColor;
         if (config.sound || config.launchSound || config.burstSound || config.crackleSound || config.soundVolume !== undefined) {
           overrides.sound = {
             launch: config.sound?.launch || config.launchSound || undefined,
@@ -644,6 +648,13 @@ export class FireworkSequencer {
             overrides.thickTrail = false;
             overrides.thinTrail = true;
             overrides.detachedTrail = false;
+          } else if (config.cometTrail === 'wiggle') {
+            overrides.launchTrail = true;
+            overrides.thickTrail = false;
+            overrides.thinTrail = false;
+            overrides.detachedTrail = false;
+            overrides.wiggleTrail = true;
+            overrides.cometTrail = 'wiggle';
           } else if (config.cometTrail === 'detached' || config.cometTrail === 'detached-trail') {
             overrides.launchTrail = true;
             overrides.thickTrail = false;
@@ -1167,6 +1178,8 @@ export class FireworkSequencer {
         || config.smoke_trail !== undefined
         || config.smokeTrailStartTime !== undefined
         || config.smokeTrailDuration !== undefined
+        || config.customSmokeColor !== undefined
+        || config.smokeColor !== undefined
         || config.textWord !== undefined
         || config.textScale !== undefined
         || config.letterSpacing !== undefined
@@ -1266,6 +1279,8 @@ export class FireworkSequencer {
         if (config.smoke_trail !== undefined) overrides.smokeTrail = config.smoke_trail;
         if (config.smokeTrailStartTime !== undefined) overrides.smokeTrailStartTime = config.smokeTrailStartTime;
         if (config.smokeTrailDuration !== undefined) overrides.smokeTrailDuration = config.smokeTrailDuration;
+        if (config.customSmokeColor !== undefined) overrides.customSmokeColor = Boolean(config.customSmokeColor);
+        if (config.smokeColor !== undefined) overrides.smokeColor = config.smokeColor;
         if (config.sound || config.launchSound || config.burstSound || config.crackleSound || config.soundVolume !== undefined) {
           overrides.sound = {
             launch: config.sound?.launch || config.launchSound || undefined,
@@ -1299,6 +1314,13 @@ export class FireworkSequencer {
             overrides.thinTrail = true;
             overrides.detachedTrail = false;
             overrides.cometTrail = 'thin';
+          } else if (config.cometTrail === 'wiggle') {
+            overrides.launchTrail = true;
+            overrides.thickTrail = false;
+            overrides.thinTrail = false;
+            overrides.detachedTrail = false;
+            overrides.wiggleTrail = true;
+            overrides.cometTrail = 'wiggle';
           } else if (config.cometTrail === 'detached' || config.cometTrail === 'detached-trail') {
             overrides.launchTrail = true;
             overrides.thickTrail = false;

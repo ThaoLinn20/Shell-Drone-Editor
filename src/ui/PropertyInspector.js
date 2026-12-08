@@ -26,6 +26,11 @@ import {
   buildInspectorTabsBar
 } from './inspector/InspectorHeaderBuilder.js';
 import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
+import { NestedStageEditorModal } from './modals/nestedStage/NestedStageEditorModal.js';
+import {
+  MAX_NESTED_STAGES,
+  applyStageColorGradient
+} from './modals/nestedStage/NestedStagePointSampler.js';
 import {
   applyAudioTrimBounds,
   resolveAudioTrim
@@ -680,6 +685,7 @@ export class PropertyInspector {
                 'normal',
                 'thin',
                 'thick',
+                'wiggle',
                 'detached',
                 'smoke',
                 'none',
@@ -1984,9 +1990,11 @@ export class PropertyInspector {
     wrapper.appendChild(header);
 
     const chipsRow = document.createElement('div');
-    chipsRow.style.display = 'flex';
-    chipsRow.style.flexWrap = 'wrap';
-    chipsRow.style.gap = '6px';
+    chipsRow.style.display = 'grid';
+    chipsRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+    chipsRow.style.alignItems = 'center';
+    chipsRow.style.gap = '5px';
+    chipsRow.style.width = '100%';
 
     TOGGLE_MODIFIER_TAGS.forEach((mod) => {
       const targets = this.getBatchTargets();
@@ -2034,12 +2042,33 @@ export class PropertyInspector {
       const someActive = targets.some(checkKeyActive);
       const isMixed = someActive && !allActive;
 
-      const chip = document.createElement('button');
-      chip.type = 'button';
+      const isBurstSmokeChip = mod.key === 'burst-smoke';
+      const chip = document.createElement(isBurstSmokeChip ? 'div' : 'button');
+      if (!isBurstSmokeChip) {
+        chip.type = 'button';
+      } else {
+        if (typeof chip.setAttribute === 'function') {
+          chip.setAttribute('role', 'button');
+        }
+        chip.tabIndex = 0;
+        chip.style.userSelect = 'none';
+      }
       chip.className = 'inspector-modifier-chip';
       chip.dataset.key = mod.key;
-      chip.style.padding = '3px 8px';
-      chip.style.fontSize = '11px';
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.justifyContent = isBurstSmokeChip ? 'space-between' : 'center';
+      chip.style.gap = isBurstSmokeChip ? '6px' : '0';
+      chip.style.width = '100%';
+      chip.style.height = '24px';
+      chip.style.boxSizing = 'border-box';
+      chip.style.lineHeight = '1';
+      chip.style.fontFamily = 'inherit';
+      chip.style.padding = '0 8px';
+      chip.style.fontSize = '10.5px';
+      chip.style.whiteSpace = 'nowrap';
+      chip.style.overflow = 'hidden';
+      chip.style.textOverflow = 'ellipsis';
       chip.style.borderRadius = '4px';
       chip.style.cursor = 'pointer';
 
@@ -2064,7 +2093,106 @@ export class PropertyInspector {
       const label = t(`editor.inspector.fields.${mod.labelKey}`)
         || en?.editor?.inspector?.fields?.[mod.labelKey]
         || mod.key;
-      chip.textContent = label;
+
+      if (isBurstSmokeChip) {
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = label;
+        chip.appendChild(labelSpan);
+
+        const primaryTarget = targets[0];
+        const currentSmokeHex = (primaryTarget?.customSmokeColor && primaryTarget?.smokeColor)
+          ? primaryTarget.smokeColor
+          : '#ffffff';
+
+        const smokeColorSwatch = document.createElement('span');
+        smokeColorSwatch.className = 'burst-smoke-color-swatch';
+        smokeColorSwatch.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorSwatch.style.position = 'relative';
+        smokeColorSwatch.style.display = 'inline-block';
+        smokeColorSwatch.style.width = '12px';
+        smokeColorSwatch.style.height = '12px';
+        smokeColorSwatch.style.boxSizing = 'border-box';
+        smokeColorSwatch.style.borderRadius = '50%';
+        smokeColorSwatch.style.backgroundColor = currentSmokeHex;
+        smokeColorSwatch.style.border = '1px solid rgba(255, 255, 255, 0.75)';
+        smokeColorSwatch.style.boxShadow = '0 0 3px rgba(0, 0, 0, 0.45)';
+        smokeColorSwatch.style.flexShrink = '0';
+        smokeColorSwatch.style.overflow = 'hidden';
+        smokeColorSwatch.style.cursor = 'pointer';
+        smokeColorSwatch.style.transition = 'opacity 160ms ease, transform 160ms ease';
+        smokeColorSwatch.style.opacity = allActive || isMixed ? '1' : '0.75';
+
+        const smokeColorInput = document.createElement('input');
+        smokeColorInput.type = 'color';
+        smokeColorInput.className = 'burst-smoke-color-input';
+        smokeColorInput.value = currentSmokeHex;
+        smokeColorInput.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorInput.style.position = 'absolute';
+        smokeColorInput.style.inset = '0';
+        smokeColorInput.style.width = '100%';
+        smokeColorInput.style.height = '100%';
+        smokeColorInput.style.padding = '0';
+        smokeColorInput.style.margin = '0';
+        smokeColorInput.style.border = 'none';
+        smokeColorInput.style.opacity = '0';
+        smokeColorInput.style.cursor = 'pointer';
+
+        smokeColorSwatch.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorSwatch.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+
+        const applySmokeColor = (hexValue) => {
+          const normalized = String(hexValue || '#ffffff').toLowerCase();
+          smokeColorSwatch.style.backgroundColor = normalized;
+          const isDefaultWhite = normalized === '#ffffff' || normalized === '#f2f5f9';
+          const currentTargets = this.getBatchTargets();
+          currentTargets.forEach((evt) => {
+            if (isDefaultWhite) {
+              evt.customSmokeColor = false;
+              delete evt.smokeColor;
+            } else {
+              evt.customSmokeColor = true;
+              evt.smokeColor = normalized;
+              evt.burstSmoke = true;
+              evt['burst-smoke'] = true;
+              if (!Array.isArray(evt.effects)) {
+                evt.effects = [];
+              }
+              if (!evt.effects.some((item) => (typeof item === 'object' && item !== null ? (item.type || item.key) : item) === 'burst-smoke')) {
+                evt.effects.push('burst-smoke');
+              }
+            }
+          });
+        };
+
+        smokeColorInput.addEventListener('input', (e) => {
+          e.stopPropagation();
+          this.triggerUpdate('beforeChange');
+          applySmokeColor(e.target.value);
+          this.triggerUpdate();
+        });
+
+        smokeColorInput.addEventListener('change', (e) => {
+          e.stopPropagation();
+          applySmokeColor(e.target.value);
+          this.render();
+          this.emitFieldChanged('smokeColor');
+        });
+
+        smokeColorSwatch.appendChild(smokeColorInput);
+        chip.appendChild(smokeColorSwatch);
+      } else {
+        chip.textContent = label;
+      }
 
       EffectPreviewTooltip.getInstance().bindElement(
         chip,
@@ -3163,11 +3291,19 @@ export class PropertyInspector {
 
     TOGGLE_MODIFIER_TAGS.forEach((mod) => {
       const isActive = checkKeyActive(subTarget, mod.key);
+      const isBurstSmokeChip = mod.key === 'burst-smoke';
       const chip = document.createElement('span');
       chip.className = 'effect-chip';
       chip.dataset.key = mod.key;
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.justifyContent = 'center';
+      chip.style.gap = isBurstSmokeChip ? '5px' : '0';
+      chip.style.height = '20px';
+      chip.style.boxSizing = 'border-box';
+      chip.style.lineHeight = '1';
       chip.style.fontSize = '10px';
-      chip.style.padding = '3px 7px';
+      chip.style.padding = '0 7px';
       chip.style.borderRadius = '4px';
       chip.style.cursor = 'pointer';
       chip.style.userSelect = 'none';
@@ -3188,7 +3324,105 @@ export class PropertyInspector {
       const label = t(`editor.inspector.fields.${mod.labelKey}`)
         || en?.editor?.inspector?.fields?.[mod.labelKey]
         || mod.key;
-      chip.textContent = label;
+
+      if (isBurstSmokeChip) {
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = label;
+        chip.appendChild(labelSpan);
+
+        const currentSmokeHex = (subTarget?.customSmokeColor && subTarget?.smokeColor)
+          ? subTarget.smokeColor
+          : '#ffffff';
+
+        const smokeColorSwatch = document.createElement('span');
+        smokeColorSwatch.className = 'burst-smoke-color-swatch';
+        smokeColorSwatch.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorSwatch.style.position = 'relative';
+        smokeColorSwatch.style.display = 'inline-block';
+        smokeColorSwatch.style.width = '11px';
+        smokeColorSwatch.style.height = '11px';
+        smokeColorSwatch.style.boxSizing = 'border-box';
+        smokeColorSwatch.style.borderRadius = '50%';
+        smokeColorSwatch.style.backgroundColor = currentSmokeHex;
+        smokeColorSwatch.style.border = '1px solid rgba(255, 255, 255, 0.75)';
+        smokeColorSwatch.style.boxShadow = '0 0 3px rgba(0, 0, 0, 0.45)';
+        smokeColorSwatch.style.flexShrink = '0';
+        smokeColorSwatch.style.overflow = 'hidden';
+        smokeColorSwatch.style.cursor = 'pointer';
+        smokeColorSwatch.style.transition = 'opacity 160ms ease, transform 160ms ease';
+        smokeColorSwatch.style.opacity = isActive ? '1' : '0.75';
+
+        const smokeColorInput = document.createElement('input');
+        smokeColorInput.type = 'color';
+        smokeColorInput.className = 'burst-smoke-color-input';
+        smokeColorInput.value = currentSmokeHex;
+        smokeColorInput.title = t('editor.inspector.fields.customSmokeColor') || 'Custom Smoke Color';
+        smokeColorInput.style.position = 'absolute';
+        smokeColorInput.style.inset = '0';
+        smokeColorInput.style.width = '100%';
+        smokeColorInput.style.height = '100%';
+        smokeColorInput.style.padding = '0';
+        smokeColorInput.style.margin = '0';
+        smokeColorInput.style.border = 'none';
+        smokeColorInput.style.opacity = '0';
+        smokeColorInput.style.cursor = 'pointer';
+
+        smokeColorSwatch.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorSwatch.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        smokeColorInput.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+
+        const applySubSmokeColor = (hexValue) => {
+          const normalized = String(hexValue || '#ffffff').toLowerCase();
+          smokeColorSwatch.style.backgroundColor = normalized;
+          const isDefaultWhite = normalized === '#ffffff' || normalized === '#f2f5f9';
+          const mutateObj = (targetObj) => {
+            if (isDefaultWhite) {
+              targetObj.customSmokeColor = false;
+              delete targetObj.smokeColor;
+            } else {
+              targetObj.customSmokeColor = true;
+              targetObj.smokeColor = normalized;
+              targetObj.burstSmoke = true;
+              targetObj['burst-smoke'] = true;
+              if (!Array.isArray(targetObj.effects)) {
+                targetObj.effects = [];
+              }
+              if (!targetObj.effects.some((item) => (typeof item === 'object' && item !== null ? (item.type || item.key) : item) === 'burst-smoke')) {
+                targetObj.effects.push('burst-smoke');
+              }
+            }
+          };
+          mutateObj(subTarget);
+        };
+
+        smokeColorInput.addEventListener('input', (e) => {
+          e.stopPropagation();
+          this.triggerUpdate('beforeChange');
+          applySubSmokeColor(e.target.value);
+          this.triggerUpdate();
+        });
+
+        smokeColorInput.addEventListener('change', (e) => {
+          e.stopPropagation();
+          applySubSmokeColor(e.target.value);
+          this.render();
+          this.emitFieldChanged('smokeColor');
+        });
+
+        smokeColorSwatch.appendChild(smokeColorInput);
+        chip.appendChild(smokeColorSwatch);
+      } else {
+        chip.textContent = label;
+      }
 
       EffectPreviewTooltip.getInstance().bindElement(
         chip,
@@ -3965,9 +4199,70 @@ export class PropertyInspector {
     parent.appendChild(btnContainer);
   }
 
-  renderNestedStages(parent) {
+  openNestedStageModal() {
+    if (!this.selectedEvent) return;
+    if (!this.nestedStageModal) {
+      this.nestedStageModal = new NestedStageEditorModal({
+        getStages: () => (Array.isArray(this.selectedEvent?.stages) ? this.selectedEvent.stages : []),
+        getActiveStageIndex: () => (
+          typeof this.activeStageIndex === 'number' ? this.activeStageIndex : 0
+        ),
+        renderLeftContent: (targetEl, opts) => {
+          this.renderNestedStages(targetEl, opts);
+        },
+        onSelectStage: (stageIdx) => {
+          this.activeStageIndex = stageIdx;
+        },
+        onTransformChange: (stageIdx, patch, isFinal) => {
+          const event = this.selectedEvent;
+          if (!event || !Array.isArray(event.stages) || !event.stages[stageIdx] || !patch) {
+            return;
+          }
+          if (isFinal) {
+            this.triggerUpdate('beforeChange');
+          }
+          const targets = this.getBatchTargets().filter(
+            (item) => item && item.type !== 'audio' && item.type !== 'group'
+          );
+          for (const target of targets) {
+            if (!Array.isArray(target.stages) || !target.stages[stageIdx]) {
+              continue;
+            }
+            Object.assign(target.stages[stageIdx], patch);
+          }
+          this.triggerUpdate();
+        },
+        onClose: () => {
+          this.render();
+        }
+      });
+    }
+    this.nestedStageModal.show();
+  }
+
+  renderNestedStages(parent, options = {}) {
     const event = this.selectedEvent;
     if (!event) return;
+
+    const {
+      showExpandButton = true,
+      onStageMutated = null,
+      onRefreshUi = null
+    } = options;
+
+    const refreshNestedUi = () => {
+      if (typeof onRefreshUi === 'function') {
+        onRefreshUi();
+      } else {
+        this.render();
+      }
+    };
+
+    const notifyStageMutated = () => {
+      if (typeof onStageMutated === 'function') {
+        onStageMutated();
+      }
+    };
 
     if (!Array.isArray(event.stages) || event.stages.length === 0) {
       const defaultColor = event.color || '#ff4400';
@@ -4051,11 +4346,58 @@ export class PropertyInspector {
     templateWrapper.style.flexDirection = 'column';
     templateWrapper.style.gap = '4px';
 
+    const templateHeaderRow = document.createElement('div');
+    templateHeaderRow.style.display = 'flex';
+    templateHeaderRow.style.alignItems = 'center';
+    templateHeaderRow.style.justifyContent = 'space-between';
+    templateHeaderRow.style.gap = '6px';
+
     const templateLabel = document.createElement('label');
     templateLabel.className = 'inspector-label';
     templateLabel.textContent =
       t('editor.inspector.fields.templates') ||
       'Quick Templates';
+    templateHeaderRow.appendChild(templateLabel);
+
+    if (showExpandButton) {
+      const expandBtn = document.createElement('button');
+      expandBtn.type = 'button';
+      expandBtn.className = 'nested-stage-expand-btn';
+      const expandLabel =
+        t('editor.inspector.nestedPreview.expandTooltip') ||
+        'Open Detailed Shape Editor';
+      expandBtn.title = expandLabel;
+      if (typeof expandBtn.setAttribute === 'function') {
+        expandBtn.setAttribute('aria-label', expandLabel);
+      }
+      expandBtn.style.width = '26px';
+      expandBtn.style.height = '26px';
+      expandBtn.style.padding = '0';
+      expandBtn.style.border = 'none';
+      expandBtn.style.borderRadius = '3px';
+      expandBtn.style.background = 'transparent';
+      expandBtn.style.color = '#94a3b8';
+      expandBtn.style.cursor = 'pointer';
+      expandBtn.style.display = 'inline-flex';
+      expandBtn.style.alignItems = 'center';
+      expandBtn.style.justifyContent = 'center';
+      expandBtn.style.flexShrink = '0';
+      expandBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+      expandBtn.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
+      expandBtn.addEventListener('mouseenter', () => {
+        expandBtn.style.background = 'rgba(255, 255, 255, 0.08)';
+        expandBtn.style.color = '#00e5ff';
+      });
+      expandBtn.addEventListener('mouseleave', () => {
+        expandBtn.style.background = 'transparent';
+        expandBtn.style.color = '#94a3b8';
+      });
+      expandBtn.addEventListener('click', () => {
+        this.openNestedStageModal();
+      });
+      templateHeaderRow.appendChild(expandBtn);
+    }
 
     const templateSelect = document.createElement('select');
     templateSelect.className = 'inspector-input';
@@ -4307,12 +4649,12 @@ export class PropertyInspector {
           this.activeStageIndex = 0;
           this.triggerUpdate();
           this.onUpdate();
-          this.render();
+          refreshNestedUi();
         }
       }
     );
 
-    templateWrapper.appendChild(templateLabel);
+    templateWrapper.appendChild(templateHeaderRow);
     templateWrapper.appendChild(templateSelect);
     container.appendChild(templateWrapper);
 
@@ -4376,7 +4718,7 @@ export class PropertyInspector {
               target.nestingMode = m.key;
             });
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         }
       );
@@ -4386,6 +4728,83 @@ export class PropertyInspector {
     modeWrapper.appendChild(modeLabel);
     modeWrapper.appendChild(modeButtonGroup);
     container.appendChild(modeWrapper);
+
+    // 2.5 Stage Color Gradient Blend (smoothly interpolate from Stage 1 to Last Stage)
+    const canBlendGradient = stages.length >= 3;
+    const firstStageColor = stages[0]?.color || '#ff4444';
+    const lastStageColor = stages[stages.length - 1]?.color || '#ffd700';
+
+    const gradientWrap = document.createElement('div');
+    gradientWrap.style.display = 'flex';
+    gradientWrap.style.alignItems = 'center';
+    gradientWrap.style.justifyContent = 'space-between';
+    gradientWrap.style.gap = '6px';
+
+    const blendBtn = document.createElement('button');
+    blendBtn.type = 'button';
+    blendBtn.className = 'nested-stage-blend-gradient-btn';
+    blendBtn.disabled = !canBlendGradient;
+    const blendLabelText =
+      t('editor.inspector.nestedPreview.blendStageColors') ||
+      'Blend Stage Colors';
+    blendBtn.title = blendLabelText;
+    if (typeof blendBtn.setAttribute === 'function') {
+      blendBtn.setAttribute('aria-label', blendLabelText);
+    }
+    blendBtn.style.display = 'inline-flex';
+    blendBtn.style.alignItems = 'center';
+    blendBtn.style.gap = '6px';
+    blendBtn.style.padding = '3px 7px';
+    blendBtn.style.border = 'none';
+    blendBtn.style.borderRadius = '3px';
+    blendBtn.style.background = 'transparent';
+    blendBtn.style.color = canBlendGradient ? '#cbd5e1' : '#64748b';
+    blendBtn.style.fontSize = '11px';
+    blendBtn.style.cursor = canBlendGradient ? 'pointer' : 'not-allowed';
+    blendBtn.style.opacity = canBlendGradient ? '1' : '0.45';
+    blendBtn.style.transition = 'background-color 160ms ease, color 160ms ease, opacity 160ms ease';
+
+    if (canBlendGradient) {
+      blendBtn.addEventListener('mouseenter', () => {
+        blendBtn.style.background = 'rgba(255, 255, 255, 0.09)';
+        blendBtn.style.color = '#ffffff';
+      });
+      blendBtn.addEventListener('mouseleave', () => {
+        blendBtn.style.background = 'transparent';
+        blendBtn.style.color = '#cbd5e1';
+      });
+    }
+
+    const gradBar = document.createElement('span');
+    gradBar.style.display = 'inline-block';
+    gradBar.style.width = '34px';
+    gradBar.style.height = '8px';
+    gradBar.style.borderRadius = '2px';
+    gradBar.style.background = `linear-gradient(90deg, ${firstStageColor}, ${lastStageColor})`;
+    gradBar.style.flexShrink = '0';
+    blendBtn.appendChild(gradBar);
+
+    const blendTxt = document.createElement('span');
+    blendTxt.textContent = `${blendLabelText} S1 -> S${stages.length}`;
+    blendBtn.appendChild(blendTxt);
+
+    blendBtn.addEventListener('click', () => {
+      if (!canBlendGradient) {
+        return;
+      }
+      this.triggerUpdate('beforeChange');
+      mutateNestedTargets((target) => {
+        if (!Array.isArray(target.stages) || target.stages.length === 0) {
+          target.stages = JSON.parse(JSON.stringify(stages));
+        }
+        applyStageColorGradient(target.stages);
+      });
+      this.triggerUpdate();
+      refreshNestedUi();
+    });
+
+    gradientWrap.appendChild(blendBtn);
+    container.appendChild(gradientWrap);
 
     // 3. Stage Tabs Bar
     const tabsWrapper = document.createElement('div');
@@ -4436,13 +4855,13 @@ export class PropertyInspector {
         'click',
         () => {
           this.activeStageIndex = idx;
-          this.render();
+          refreshNestedUi();
         }
       );
       tabsWrapper.appendChild(tabBtn);
     });
 
-    if (stages.length < 5) {
+    if (stages.length < MAX_NESTED_STAGES) {
       const addTabBtn = document.createElement('button');
       addTabBtn.type = 'button';
       addTabBtn.style.padding = '5px 8px';
@@ -4465,14 +4884,17 @@ export class PropertyInspector {
             '#00e5ff',
             '#ffd700',
             '#ffffff',
-            '#ff00ff'
+            '#ff00ff',
+            '#34c759',
+            '#38bdf8',
+            '#ff6b6b'
           ];
           const newStageTemplate = {
             shapeType: 'sphere',
             dynamicsType: 'standard',
             color: fallbackColors[nextIdx % fallbackColors.length],
-            delay: nextIdx * 0.45,
-            scale: Math.max(0.35, 1.0 - nextIdx * 0.15),
+            delay: parseFloat((nextIdx * 0.45).toFixed(2)),
+            scale: Math.max(0.3, parseFloat((1.0 - nextIdx * 0.1).toFixed(2))),
             particleCountMultiplier: 1.0,
             starLifeMultiplier: 1.0,
             effects: []
@@ -4481,13 +4903,13 @@ export class PropertyInspector {
             if (!Array.isArray(target.stages) || target.stages.length === 0) {
               target.stages = JSON.parse(JSON.stringify(stages));
             }
-            if (target.stages.length < 5) {
+            if (target.stages.length < MAX_NESTED_STAGES) {
               target.stages.push(JSON.parse(JSON.stringify(newStageTemplate)));
             }
           });
           this.activeStageIndex = stages.length - 1;
           this.triggerUpdate();
-          this.render();
+          refreshNestedUi();
         }
       );
       tabsWrapper.appendChild(addTabBtn);
@@ -4544,7 +4966,7 @@ export class PropertyInspector {
         'click',
         () => {
           this.activeStageIndex = idx;
-          this.render();
+          refreshNestedUi();
         }
       );
       timelineStrip.appendChild(pip);
@@ -4599,7 +5021,7 @@ export class PropertyInspector {
       actionGroup.style.gap = '4px';
 
       // Duplicate Stage
-      if (stages.length < 5) {
+      if (stages.length < MAX_NESTED_STAGES) {
         const dupBtn = document.createElement('button');
         dupBtn.type = 'button';
         dupBtn.style.background = 'rgba(255, 255, 255, 0.06)';
@@ -4622,7 +5044,7 @@ export class PropertyInspector {
               if (!Array.isArray(target.stages) || target.stages.length === 0) {
                 target.stages = JSON.parse(JSON.stringify(stages));
               }
-              if (target.stages.length < 5) {
+              if (target.stages.length < MAX_NESTED_STAGES) {
                 target.stages.splice(
                   currentIdx + 1,
                   0,
@@ -4632,7 +5054,7 @@ export class PropertyInspector {
             });
             this.activeStageIndex = currentIdx + 1;
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         );
         actionGroup.appendChild(dupBtn);
@@ -4663,7 +5085,7 @@ export class PropertyInspector {
             });
             this.activeStageIndex = Math.max(0, currentIdx - 1);
             this.triggerUpdate();
-            this.render();
+            refreshNestedUi();
           }
         );
         actionGroup.appendChild(delBtn);
@@ -4699,8 +5121,9 @@ export class PropertyInspector {
             mutatorFn
           );
           this.triggerUpdate();
+          notifyStageMutated();
         },
-        onRender: () => this.render(),
+        onRender: () => refreshNestedUi(),
         getEnglishOptionLabel,
         fieldMeta: {
           scaleKey: 'scale',
@@ -4787,6 +5210,7 @@ export class PropertyInspector {
                 delayNum.value = val;
                 delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
+                notifyStageMutated();
               }
             );
 
@@ -4804,7 +5228,7 @@ export class PropertyInspector {
                 delaySlider.value = val;
                 delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
-                this.render();
+                refreshNestedUi();
               }
             );
 
@@ -4812,6 +5236,171 @@ export class PropertyInspector {
             delayInputRow.appendChild(delayNum);
             delayWrapper.appendChild(delayInputRow);
             targetCard.appendChild(delayWrapper);
+
+            // Stage Geometry Transform Controls (Offset, Rotation, Axis Scale)
+            const geomBox = document.createElement('div');
+            geomBox.style.display = 'flex';
+            geomBox.style.flexDirection = 'column';
+            geomBox.style.gap = '6px';
+            geomBox.style.paddingTop = '6px';
+            geomBox.style.borderTop = '1px solid rgba(255, 255, 255, 0.08)';
+
+            const geomHeader = document.createElement('div');
+            geomHeader.style.display = 'flex';
+            geomHeader.style.alignItems = 'center';
+            geomHeader.style.justifyContent = 'space-between';
+
+            const geomTitle = document.createElement('label');
+            geomTitle.className = 'inspector-label';
+            geomTitle.style.fontSize = '10px';
+            geomTitle.textContent =
+              t('editor.inspector.nestedPreview.stageGeometry') ||
+              'Stage Geometry Transform';
+            geomHeader.appendChild(geomTitle);
+
+            const resetGeomBtn = document.createElement('button');
+            resetGeomBtn.type = 'button';
+            resetGeomBtn.style.background = 'transparent';
+            resetGeomBtn.style.border = 'none';
+            resetGeomBtn.style.borderRadius = '3px';
+            resetGeomBtn.style.color = '#94a3b8';
+            resetGeomBtn.style.fontSize = '10px';
+            resetGeomBtn.style.cursor = 'pointer';
+            resetGeomBtn.style.padding = '2px 5px';
+            resetGeomBtn.textContent =
+              t('editor.inspector.nestedPreview.reset') || 'Reset';
+            resetGeomBtn.title =
+              t('editor.inspector.nestedPreview.resetShapeTooltip') ||
+              'Reset active stage offset, rotation, and axis scale';
+            resetGeomBtn.addEventListener('click', () => {
+              this.triggerUpdate('beforeChange');
+              mutateActiveStageTargets(
+                currentIdx,
+                (targetStage) => {
+                  targetStage.offsetX = 0;
+                  targetStage.offsetY = 0;
+                  targetStage.offsetZ = 0;
+                  targetStage.rotX = 0;
+                  targetStage.rotY = 0;
+                  targetStage.rotZ = 0;
+                  targetStage.scaleX = 1;
+                  targetStage.scaleY = 1;
+                  targetStage.scaleZ = 1;
+                }
+              );
+              this.triggerUpdate();
+              refreshNestedUi();
+            });
+            geomHeader.appendChild(resetGeomBtn);
+            geomBox.appendChild(geomHeader);
+
+            const addTripleRow = (rowLabel, specs) => {
+              const rowWrap = document.createElement('div');
+              rowWrap.style.display = 'flex';
+              rowWrap.style.flexDirection = 'column';
+              rowWrap.style.gap = '2px';
+
+              const lbl = document.createElement('span');
+              lbl.style.fontSize = '10px';
+              lbl.style.color = '#94a3b8';
+              lbl.textContent = rowLabel;
+              rowWrap.appendChild(lbl);
+
+              const grid = document.createElement('div');
+              grid.style.display = 'grid';
+              grid.style.gridTemplateColumns = '1fr 1fr 1fr';
+              grid.style.gap = '4px';
+
+              for (const spec of specs) {
+                const cell = document.createElement('div');
+                cell.style.display = 'flex';
+                cell.style.alignItems = 'center';
+                cell.style.gap = '3px';
+
+                const axisTag = document.createElement('span');
+                axisTag.style.fontSize = '10px';
+                axisTag.style.color = '#64748b';
+                axisTag.style.width = '10px';
+                axisTag.textContent = spec.axis;
+
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.className = 'inspector-input';
+                inp.style.width = '100%';
+                inp.style.minWidth = '0';
+                inp.style.fontSize = '10px';
+                inp.style.padding = '3px 4px';
+                inp.step = String(spec.step);
+                inp.min = String(spec.min);
+                inp.max = String(spec.max);
+                const curVal = stage[spec.key] !== undefined && Number.isFinite(Number(stage[spec.key]))
+                  ? Number(stage[spec.key])
+                  : spec.defaultVal;
+                inp.value = String(curVal);
+
+                inp.addEventListener('input', (e) => {
+                  const raw = parseFloat(e.target.value);
+                  if (!Number.isFinite(raw)) return;
+                  const clamped = Math.max(spec.min, Math.min(spec.max, raw));
+                  mutateActiveStageTargets(
+                    currentIdx,
+                    (targetStage) => {
+                      targetStage[spec.key] = clamped;
+                    }
+                  );
+                  this.triggerUpdate();
+                  notifyStageMutated();
+                });
+                inp.addEventListener('change', (e) => {
+                  const raw = parseFloat(e.target.value);
+                  const clamped = Number.isFinite(raw)
+                    ? Math.max(spec.min, Math.min(spec.max, raw))
+                    : spec.defaultVal;
+                  this.triggerUpdate('beforeChange');
+                  mutateActiveStageTargets(
+                    currentIdx,
+                    (targetStage) => {
+                      targetStage[spec.key] = clamped;
+                    }
+                  );
+                  inp.value = String(clamped);
+                  this.triggerUpdate();
+                  notifyStageMutated();
+                });
+
+                cell.appendChild(axisTag);
+                cell.appendChild(inp);
+                grid.appendChild(cell);
+              }
+              rowWrap.appendChild(grid);
+              geomBox.appendChild(rowWrap);
+            };
+
+            addTripleRow(
+              t('editor.inspector.nestedPreview.offset') || 'Center Offset',
+              [
+                { axis: 'X', key: 'offsetX', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                { axis: 'Y', key: 'offsetY', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                { axis: 'Z', key: 'offsetZ', min: -2, max: 2, step: 0.05, defaultVal: 0 }
+              ]
+            );
+            addTripleRow(
+              t('editor.inspector.nestedPreview.rotation') || 'Rotation Degrees',
+              [
+                { axis: 'X', key: 'rotX', min: -180, max: 180, step: 5, defaultVal: 0 },
+                { axis: 'Y', key: 'rotY', min: -180, max: 180, step: 5, defaultVal: 0 },
+                { axis: 'Z', key: 'rotZ', min: -180, max: 180, step: 5, defaultVal: 0 }
+              ]
+            );
+            addTripleRow(
+              t('editor.inspector.nestedPreview.axisScale') || 'Axis Scale',
+              [
+                { axis: 'X', key: 'scaleX', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 },
+                { axis: 'Y', key: 'scaleY', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 },
+                { axis: 'Z', key: 'scaleZ', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1 }
+              ]
+            );
+            targetCard.appendChild(geomBox);
           },
           renderActiveEffects: (targetCard) => {
             this.renderSubTargetEffects(
@@ -4935,47 +5524,33 @@ export class PropertyInspector {
     summaryRow.style.display = 'flex';
     summaryRow.style.justifyContent = 'space-between';
     summaryRow.style.alignItems = 'center';
-    summaryRow.style.padding = '4px 6px';
-    summaryRow.style.background = 'rgba(255, 255, 255, 0.04)';
-    summaryRow.style.borderRadius = '4px';
+    summaryRow.style.padding = '0 2px';
 
-    const summaryLabel = document.createElement('span');
-    summaryLabel.style.fontSize = '11px';
-    summaryLabel.style.fontWeight = 'bold';
-    summaryLabel.style.color = '#ffffff';
-    const localizedBurstTitle = t('editor.inspector.fields.secondBurst');
-    const baseTitle = localizedBurstTitle && localizedBurstTitle !== 'editor.inspector.fields.secondBurst'
-      ? localizedBurstTitle
-      : (t('editor.inspector.groups.secondBurst') || 'Second Burst');
     const targets = this.getBatchTargets();
     const syncCount = targets.filter((tgt) => tgt && tgt.secondBurst).length;
+
+    const summaryLabel = document.createElement('span');
+    summaryLabel.style.fontSize = '10px';
+    summaryLabel.style.color = '#64748b';
     summaryLabel.textContent = this.isBatchMode() && syncCount > 1
-      ? `${baseTitle} (${t('editor.inspector.batchSyncing') || 'Syncing'} ${syncCount})`
-      : baseTitle;
+      ? `${t('editor.inspector.batchSyncing') || 'Syncing'} ${syncCount}`
+      : (t('editor.inspector.fields.secondBurstRatio') || 'Ratio');
+
+    const hintTooltip = t('editor.inspector.fields.secondBurstHint') ||
+      'Keep ratio between 20% and 35% for optimal density and 60 FPS performance';
 
     const summaryPercent = document.createElement('span');
-    summaryPercent.style.fontSize = '11px';
-    summaryPercent.style.color = totalAllocated > 0.6 ? '#f39c12' : '#3498db';
+    summaryPercent.style.fontSize = '10.5px';
+    summaryPercent.style.fontWeight = '600';
+    summaryPercent.style.color = totalAllocated > 0.6 ? '#f39c12' : '#38bdf8';
     summaryPercent.style.whiteSpace = 'nowrap';
-    summaryPercent.style.marginLeft = '8px';
-    summaryPercent.textContent = `${Math.round(totalAllocated * 100)}% Total Active`;
+    summaryPercent.style.cursor = 'help';
+    summaryPercent.title = hintTooltip;
+    summaryPercent.textContent = `${Math.round(totalAllocated * 100)}%`;
 
     summaryRow.appendChild(summaryLabel);
     summaryRow.appendChild(summaryPercent);
     container.appendChild(summaryRow);
-
-    // Performance guidance note
-    const hintText = document.createElement('div');
-    hintText.style.fontSize = '10px';
-    hintText.style.lineHeight = '1.3';
-    hintText.style.color = totalAllocated > 0.6 ? '#f39c12' : '#7f8c8d';
-    hintText.style.padding = '3px 6px';
-    hintText.style.background = 'rgba(255, 255, 255, 0.02)';
-    hintText.style.borderRadius = '3px';
-    hintText.style.border = '1px dashed rgba(255, 255, 255, 0.08)';
-    hintText.textContent = t('editor.inspector.fields.secondBurstHint') ||
-      'Keep ratio between 20% and 35% for optimal density and 60 FPS performance';
-    container.appendChild(hintText);
 
     // 1. Child Shells Tabs Bar
     const tabsWrapper = document.createElement('div');
