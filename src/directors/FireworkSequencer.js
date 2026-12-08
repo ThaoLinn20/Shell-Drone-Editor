@@ -648,6 +648,13 @@ export class FireworkSequencer {
             overrides.thickTrail = false;
             overrides.thinTrail = true;
             overrides.detachedTrail = false;
+          } else if (config.cometTrail === 'wiggle') {
+            overrides.launchTrail = true;
+            overrides.thickTrail = false;
+            overrides.thinTrail = false;
+            overrides.detachedTrail = false;
+            overrides.wiggleTrail = true;
+            overrides.cometTrail = 'wiggle';
           } else if (config.cometTrail === 'detached' || config.cometTrail === 'detached-trail') {
             overrides.launchTrail = true;
             overrides.thickTrail = false;
@@ -1307,6 +1314,13 @@ export class FireworkSequencer {
             overrides.thinTrail = true;
             overrides.detachedTrail = false;
             overrides.cometTrail = 'thin';
+          } else if (config.cometTrail === 'wiggle') {
+            overrides.launchTrail = true;
+            overrides.thickTrail = false;
+            overrides.thinTrail = false;
+            overrides.detachedTrail = false;
+            overrides.wiggleTrail = true;
+            overrides.cometTrail = 'wiggle';
           } else if (config.cometTrail === 'detached' || config.cometTrail === 'detached-trail') {
             overrides.launchTrail = true;
             overrides.thickTrail = false;

@@ -1452,6 +1452,7 @@ export default {
           normal: "Normal",
           thick: "Light",
           detached: "Detached Beam",
+          wiggle: "Wiggle Worm",
           smoke: "Smoke Trail",
           "ascent-bursts": "Ascending Sub Bursts"
         },

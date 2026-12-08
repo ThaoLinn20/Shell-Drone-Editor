@@ -1452,6 +1452,7 @@ export default {
           normal: "Bình thường",
           thick: "Nhẹ",
           detached: "Tia rời siêu sáng",
+          wiggle: "Đuôi giun lắc xoắn",
           smoke: "Vệt khói",
           "ascent-bursts": "Thăng thiên nổ pháo con"
         },

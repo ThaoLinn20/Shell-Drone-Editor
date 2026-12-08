@@ -685,6 +685,7 @@ export class PropertyInspector {
                 'normal',
                 'thin',
                 'thick',
+                'wiggle',
                 'detached',
                 'smoke',
                 'none',

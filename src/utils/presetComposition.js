@@ -47,6 +47,7 @@ const BOOLEAN_EFFECT_KEYS = [
   'thickTrail',
   'thinTrail',
   'detachedTrail',
+  'wiggleTrail',
   'flightSmoke',
   'ascentBursts',
   'customSmokeColor'
