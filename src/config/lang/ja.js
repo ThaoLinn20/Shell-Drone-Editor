@@ -1349,6 +1349,7 @@ export default {
           comet_cluster_cascade: "カスケード階層彗星群",
           comet_single: "単発超高輝度彗星ビーム",
           comet_single_beam: "単発超高輝度彗星ビーム",
+          comet_launch_trail: "打ち上げ軌跡コメット",
           comet_tadpole_burst: "オタマジャクシ彗星",
           sparkling_comet: "頂点スパークル彗星",
           sparkling_comet_branches: "多方向スパークル彗星",

@@ -1348,6 +1348,7 @@ export default {
           comet_cluster_cascade: "级联阶梯彗星集群",
           comet_single: "单发极亮彗星光束",
           comet_single_beam: "单发极亮彗星光束",
+          comet_launch_trail: "发射尾迹彗星",
           comet_tadpole_burst: "蝌蚪旋光彗星",
           sparkling_comet: "顶点闪耀彗星",
           sparkling_comet_branches: "多分支闪耀彗星花火",

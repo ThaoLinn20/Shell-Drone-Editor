@@ -1361,6 +1361,7 @@ export default {
           comet_cluster_cascade: "Comet Cluster Cascade",
           comet_single: "Single Comet Beam",
           comet_single_beam: "Single Comet Beam",
+          comet_launch_trail: "Comet Launch Trail",
           comet_tadpole_burst: "Comet Tadpole Burst",
           sparkling_comet: "Sparkling Comet Apex Spark",
           sparkling_comet_branches: "Sparkling Comet Multi Branch",

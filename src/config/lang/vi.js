@@ -1361,6 +1361,7 @@ export default {
           comet_cluster_cascade: "Cụm sao chổi dải tầng",
           comet_single: "Sao chổi đơn siêu sáng",
           comet_single_beam: "Sao chổi đơn siêu sáng",
+          comet_launch_trail: "Sao chổi vệt phóng",
           comet_tadpole_burst: "Pháo Comet Nòng Nọc Tung Tỏa",
           sparkling_comet: "Sao chổi nổ đỉnh lấp lánh",
           sparkling_comet_branches: "Sao chổi đa nhánh lấp lánh",
