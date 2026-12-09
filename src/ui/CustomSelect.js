@@ -1,6 +1,3 @@
-import { EffectPreviewTooltip } from './EffectPreviewTooltip.js';
-import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
-
 export class CustomSelect {
   constructor({
     options = [],
@@ -375,20 +372,9 @@ export class CustomSelect {
         item.appendChild(check);
       }
 
-      // Live Hover Preview
-      item.addEventListener('mouseenter', (e) => {
+      item.addEventListener('mouseenter', () => {
         item.style.background = '#1e293b';
         item.style.color = '#f8fafc';
-
-        if (this.category && optVal) {
-          EffectPreviewTooltip.getInstance().show(
-            optVal,
-            this.category,
-            e.clientX,
-            e.clientY,
-            item
-          );
-        }
       });
 
       item.addEventListener('mouseleave', () => {
@@ -399,14 +385,12 @@ export class CustomSelect {
           item.style.background = '#1e293b';
           item.style.color = '#38bdf8';
         }
-        EffectPreviewTooltip.getInstance().hide();
       });
 
       item.addEventListener('click', (e) => {
         e.stopPropagation();
         this.setValue(optVal, true);
         this.close();
-        EffectPreviewTooltip.getInstance().hide();
       });
 
       this.optionsList.appendChild(item);
@@ -449,24 +433,6 @@ export class CustomSelect {
     this.trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggle();
-    });
-
-    this.trigger.addEventListener('mouseenter', (e) => {
-      if (!this.isOpen && this.category && this.currentValue) {
-        EffectPreviewTooltip.getInstance().show(
-          this.currentValue,
-          this.category,
-          e.clientX,
-          e.clientY,
-          this.trigger
-        );
-      }
-    });
-
-    this.trigger.addEventListener('mouseleave', () => {
-      if (!this.isOpen) {
-        EffectPreviewTooltip.getInstance().hide();
-      }
     });
 
     // Close on outside click or window resize/scroll
@@ -543,7 +509,6 @@ export class CustomSelect {
     this.triggerArrow.style.transform = 'rotate(0deg)';
     this.trigger.style.borderColor = '#2c3e50';
     this.trigger.style.boxShadow = 'none';
-    EffectPreviewTooltip.getInstance().hide();
   }
 
   toggle() {

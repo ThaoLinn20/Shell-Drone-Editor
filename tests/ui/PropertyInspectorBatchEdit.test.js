@@ -341,16 +341,30 @@ describe('PropertyInspector Batch Property Editing', () => {
 
     const badgesContainer = parentDiv.querySelector('.color-badge-container');
     expect(badgesContainer).toBeDefined();
-    expect(badgesContainer.children.length).toBeGreaterThan(0);
+    expect(badgesContainer.children.length).toBeGreaterThan(1);
 
-    // Click the first color badge (e.g. red)
-    const firstBadge = badgesContainer.children[0];
-    firstBadge.dispatchEvent({ type: 'click' });
+    // Click the first preset color badge (index 0 is Random, index 1 is red)
+    const presetBadge = badgesContainer.children.find(
+      (el) => el.dataset && el.dataset.color === 'red'
+    );
+    expect(presetBadge).toBeDefined();
+    presetBadge.dispatchEvent({ type: 'click' });
 
     // All events should now share the selected color
-    expect(event1.color).toBeDefined();
-    expect(event2.color).toBe(event1.color);
-    expect(event3.color).toBe(event1.color);
+    expect(event1.color).toBe('red');
+    expect(event2.color).toBe('red');
+    expect(event3.color).toBe('red');
+
+    // Clicking the Random color badge should clear color across all selected events
+    const randomBadge = badgesContainer.children.find(
+      (el) => el.dataset && el.dataset.color === 'random'
+    );
+    expect(randomBadge).toBeDefined();
+    randomBadge.dispatchEvent({ type: 'click' });
+
+    expect(event1.color).toBeUndefined();
+    expect(event2.color).toBeUndefined();
+    expect(event3.color).toBeUndefined();
   });
 
   it('should batch update toggle modifier chips across all selected events', () => {

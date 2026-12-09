@@ -1269,24 +1269,44 @@ code {
   background: rgba(0, 200, 255, 0.22) !important;
   border-color: rgba(0, 200, 255, 0.6) !important;
 }
-.angle-dial-container {
+.angle-inline-row {
   display: flex;
   align-items: center;
-  gap: 15px;
-  grid-column: span 2;
-  background: rgba(255, 255, 255, 0.02);
-  padding: 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  min-height: 28px;
+}
+.angle-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #c8d2dc;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+}
+.angle-dial-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.angle-unit {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
 }
 .angle-dial {
-  width: 42px;
-  height: 42px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  border: 2px solid #34495e;
+  border: 1.5px solid #34495e;
   background: #101418;
   position: relative;
   cursor: pointer;
+  flex-shrink: 0;
   transition: border-color 0.15s ease;
 }
 .angle-dial:hover {
@@ -1306,11 +1326,39 @@ code {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   background: #fff;
   border-radius: 50%;
   transform: translate(-50%, -50%);
+}
+.inspector-label[data-tooltip-key],
+.angle-toggle-label[data-tooltip-key] {
+  cursor: help;
+}
+.inspector-tooltip {
+  position: fixed;
+  z-index: 10050;
+  max-width: 250px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: rgba(15, 21, 32, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color: #dbe4ee;
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: normal;
+  word-wrap: break-word;
+}
+.inspector-tooltip.visible {
+  opacity: 1;
+  transform: translateX(0);
 }
 .inspector-delete-btn {
   width: 100%;

@@ -521,6 +521,7 @@ export class FireworkSequencer {
         || config.smokeTrailDuration !== undefined
         || config.customSmokeColor !== undefined
         || config.smokeColor !== undefined
+        || config.trailColor !== undefined
         || config.sound !== undefined
         || config.launchSound !== undefined
         || config.burstSound !== undefined
@@ -628,6 +629,7 @@ export class FireworkSequencer {
         if (config.smokeTrailDuration !== undefined) overrides.smokeTrailDuration = config.smokeTrailDuration;
         if (config.customSmokeColor !== undefined) overrides.customSmokeColor = Boolean(config.customSmokeColor);
         if (config.smokeColor !== undefined) overrides.smokeColor = config.smokeColor;
+        if (config.trailColor !== undefined) overrides.trailColor = config.trailColor;
         if (config.sound || config.launchSound || config.burstSound || config.crackleSound || config.soundVolume !== undefined) {
           overrides.sound = {
             launch: config.sound?.launch || config.launchSound || undefined,
@@ -1185,6 +1187,7 @@ export class FireworkSequencer {
         || config.smokeTrailDuration !== undefined
         || config.customSmokeColor !== undefined
         || config.smokeColor !== undefined
+        || config.trailColor !== undefined
         || config.sound !== undefined
         || config.launchSound !== undefined
         || config.burstSound !== undefined
@@ -1291,6 +1294,7 @@ export class FireworkSequencer {
         if (config.smokeTrailDuration !== undefined) overrides.smokeTrailDuration = config.smokeTrailDuration;
         if (config.customSmokeColor !== undefined) overrides.customSmokeColor = Boolean(config.customSmokeColor);
         if (config.smokeColor !== undefined) overrides.smokeColor = config.smokeColor;
+        if (config.trailColor !== undefined) overrides.trailColor = config.trailColor;
         if (config.sound || config.launchSound || config.burstSound || config.crackleSound || config.soundVolume !== undefined) {
           overrides.sound = {
             launch: config.sound?.launch || config.launchSound || undefined,
