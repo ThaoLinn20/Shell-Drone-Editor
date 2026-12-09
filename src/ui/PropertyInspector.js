@@ -11,6 +11,7 @@ import {
   resolveFireworkComposition
 } from '../factories/FireworkCompositionHelper.js';
 import { CustomSelect } from './CustomSelect.js';
+import { InspectorTooltip, resolveInspectorTooltip } from './inspector/InspectorTooltip.js';
 import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 import { globalEventBus } from '../core/EventBus.js';
 import { WaveCurveEditor } from './WaveCurveEditor.js';
@@ -207,6 +208,9 @@ export class PropertyInspector {
     this.container.style.display = 'none';
     this.container.style.zIndex = '1001';
 
+    this.labelTooltip = new InspectorTooltip();
+    this.labelTooltip.attach(this.container);
+
     // Prevent orbit controls interaction while mouse is over inspector
     if (typeof this.container.addEventListener === 'function') {
       this.container.addEventListener(
@@ -356,7 +360,23 @@ export class PropertyInspector {
     this.render();
   }
 
+  attachLabelTooltip(el, key) {
+    if (!el || !key || !resolveInspectorTooltip(key)) {
+      return;
+    }
+    if (!el.dataset) {
+      el.dataset = {};
+    }
+    el.dataset.tooltipKey = key;
+    if (typeof el.setAttribute === 'function') {
+      el.setAttribute('data-tooltip-key', key);
+    }
+  }
+
   hide() {
+    if (this.labelTooltip) {
+      this.labelTooltip.hide();
+    }
     if (this.debounceTimeout) {
       clearTimeout(this.debounceTimeout);
       this.debounceTimeout = null;
@@ -785,6 +805,9 @@ export class PropertyInspector {
   }
 
   render() {
+    if (this.labelTooltip) {
+      this.labelTooltip.hide();
+    }
     this.renderBody();
     if (this.selectedEvent) {
       this.appendStickyPreviewBar();
@@ -1243,6 +1266,7 @@ export class PropertyInspector {
     const label = document.createElement('label');
     label.className = 'inspector-label';
     label.textContent = t(`editor.inspector.fields.${field.labelKey}`);
+    this.attachLabelTooltip(label, field.labelKey || field.name);
     parent.appendChild(label);
 
     if (field.name === 'time' && isBatch) {
@@ -1772,6 +1796,7 @@ export class PropertyInspector {
     const span = document.createElement('span');
     span.textContent = t(`editor.inspector.fields.${field.labelKey}`);
     container.appendChild(span);
+    this.attachLabelTooltip(container, field.labelKey || field.name);
 
     parent.appendChild(container);
   }
@@ -1800,6 +1825,7 @@ export class PropertyInspector {
     const label = document.createElement('label');
     label.className = 'inspector-label';
     label.textContent = t(`editor.inspector.fields.${field.labelKey}`);
+    this.attachLabelTooltip(label, field.labelKey || field.name);
     header.appendChild(label);
 
     const valueBadge = document.createElement('input');
@@ -2176,6 +2202,7 @@ export class PropertyInspector {
       } else {
         chip.textContent = label;
       }
+      this.attachLabelTooltip(chip, mod.key);
 
       chip.addEventListener('click', () => {
         this.triggerUpdate('beforeChange');
@@ -3400,6 +3427,7 @@ export class PropertyInspector {
       } else {
         chip.textContent = label;
       }
+      this.attachLabelTooltip(chip, mod.key);
 
       chip.addEventListener(
         'click',
@@ -3674,6 +3702,7 @@ export class PropertyInspector {
     const label = document.createElement('label');
     label.className = 'inspector-label';
     label.textContent = resolveLabel('editor.inspector.fields.color', 'Shell Color');
+    this.attachLabelTooltip(label, 'color');
     parent.appendChild(label);
 
     const COLOR_MAP = editorConfig.colorMap;
@@ -3815,6 +3844,7 @@ export class PropertyInspector {
     const label = document.createElement('label');
     label.className = 'inspector-label';
     label.textContent = t('editor.inspector.fields.trailColor') || 'Trail Color';
+    this.attachLabelTooltip(label, 'trailColor');
     parent.appendChild(label);
 
     const row = document.createElement('div');
@@ -3983,6 +4013,7 @@ export class PropertyInspector {
 
     const toggleLabel = document.createElement('label');
     toggleLabel.className = 'angle-toggle-label';
+    this.attachLabelTooltip(toggleLabel, field.labelKey || 'useAngle');
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -4874,6 +4905,7 @@ export class PropertyInspector {
     modeLabel.textContent =
       t('editor.inspector.fields.nestingMode') ||
       'Nesting Pattern';
+    this.attachLabelTooltip(modeLabel, 'nestingMode');
 
     const modeButtonGroup = document.createElement('div');
     modeButtonGroup.style.display = 'grid';
@@ -5368,6 +5400,7 @@ export class PropertyInspector {
             delayLbl.textContent =
               t('editor.inspector.fields.delay') ||
               'Burst Delay';
+            this.attachLabelTooltip(delayLbl, 'delay');
 
             const delayValText = document.createElement('span');
             delayValText.style.fontSize = '11px';
@@ -5938,6 +5971,7 @@ export class PropertyInspector {
       ratioLbl.className = 'inspector-label';
       ratioLbl.style.fontSize = '10px';
       ratioLbl.textContent = t('editor.inspector.fields.secondBurstRatio') || 'Particle Ratio';
+      this.attachLabelTooltip(ratioLbl, 'secondBurstRatio');
 
       const currentRatio = typeof activeChild.ratio === 'number' ? activeChild.ratio : 0.20;
       const ratioValText = document.createElement('span');
@@ -5989,6 +6023,7 @@ export class PropertyInspector {
       timingLbl.className = 'inspector-label';
       timingLbl.style.fontSize = '10px';
       timingLbl.textContent = t('editor.inspector.fields.secondBurstTiming') || 'Trigger Timing';
+      this.attachLabelTooltip(timingLbl, 'secondBurstTiming');
 
       const currentTiming = typeof activeChild.triggerTiming === 'number' ? activeChild.triggerTiming : 0.50;
       const timingValText = document.createElement('span');
@@ -6036,6 +6071,7 @@ export class PropertyInspector {
       modeLabel.className = 'inspector-label';
       modeLabel.style.fontSize = '10px';
       modeLabel.textContent = t('editor.inspector.fields.secondBurstMode') || 'Distribution Mode';
+      this.attachLabelTooltip(modeLabel, 'secondBurstMode');
 
       const modeButtonGroup = document.createElement('div');
       modeButtonGroup.style.display = 'grid';

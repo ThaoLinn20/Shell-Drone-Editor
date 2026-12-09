@@ -1332,6 +1332,34 @@ code {
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
+.inspector-label[data-tooltip-key],
+.angle-toggle-label[data-tooltip-key] {
+  cursor: help;
+}
+.inspector-tooltip {
+  position: fixed;
+  z-index: 10050;
+  max-width: 250px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: rgba(15, 21, 32, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color: #dbe4ee;
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: normal;
+  word-wrap: break-word;
+}
+.inspector-tooltip.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
 .inspector-delete-btn {
   width: 100%;
   background: #e74c3c;

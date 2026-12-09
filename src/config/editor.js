@@ -13,6 +13,10 @@ export const editorConfig = {
     doubleClickMs: 350,
     minAudioDuration: 0.2
   },
+  inspector: {
+    tooltipHoverDelayMs: 280,
+    tooltipOffsetPx: 10
+  },
   colorMap: {
     'red': '#ff3333',
     'gold': '#ffd700',
