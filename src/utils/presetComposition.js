@@ -74,6 +74,7 @@ const OPTIONAL_SCALAR_KEYS = [
   'smokeTrailStartTime',
   'smokeTrailDuration',
   'smokeColor',
+  'trailColor',
   'textWord',
   'textScale',
   'letterSpacing',

@@ -1148,6 +1148,9 @@ export default {
         color: "烟花颜色",
         customColor: "自定义颜色",
         customSmokeColor: "自定义烟雾颜色",
+        trailColor: "拖尾颜色",
+        trailColorGold: "金色",
+        trailColorShell: "跟随礼花颜色",
         shellSize: "烟花大小",
         starLifeMultiplier: "燃烧时长",
         pistil: "花芯 Pistil",
@@ -1479,6 +1482,7 @@ export default {
         }
       },
       colors: {
+        random: "随机",
         red: "红色",
         gold: "金色",
         white: "白色",

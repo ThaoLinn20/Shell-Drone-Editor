@@ -1127,6 +1127,9 @@ export default {
         color: "花火カラー",
         customColor: "カスタム色",
         customSmokeColor: "カスタム煙の色",
+        trailColor: "トレイル色",
+        trailColorGold: "ゴールド",
+        trailColorShell: "打ち上げ色に合わせる",
         shellSize: "花火サイズ",
         starLifeMultiplier: "燃焼時間",
         pistil: "芯付 Pistil",
@@ -1480,6 +1483,7 @@ export default {
         }
       },
       colors: {
+        random: "ランダム",
         red: "赤色",
         gold: "金色",
         white: "白色",

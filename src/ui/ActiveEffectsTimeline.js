@@ -1,7 +1,5 @@
 import { t } from '../config/lang/i18n.js';
 import en from '../config/lang/en.js';
-import { EffectPreviewTooltip } from './EffectPreviewTooltip.js';
-import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 import { createSvgIcon, createIconButton } from './IconHelper.js';
 
 export { createSvgIcon, createIconButton };
@@ -360,8 +358,6 @@ export class ActiveEffectsTimeline {
     block.style.cursor = 'grab';
     block.style.zIndex = '5';
     block.title = `${label}: ${startPct}% (~${eff.start.toFixed(1)}s) - ${endPct}% (~${eff.end.toFixed(1)}s)`;
-
-    EffectPreviewTooltip.getInstance().bindElement(block, type, PREVIEW_CATEGORIES.OPTICAL_EFFECT);
 
     // Left Resize Handle
     const leftHandle = document.createElement('div');

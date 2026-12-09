@@ -10,7 +10,6 @@ import {
   getTemplateForPreset,
   resolveFireworkComposition
 } from '../factories/FireworkCompositionHelper.js';
-import { EffectPreviewTooltip } from './EffectPreviewTooltip.js';
 import { CustomSelect } from './CustomSelect.js';
 import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 import { globalEventBus } from '../core/EventBus.js';
@@ -617,31 +616,18 @@ export class PropertyInspector {
           customRender: true
         },
         {
-          groupKey: (this.selectedEvent && this.isCometEvent(this.selectedEvent))
-            ? 'cometConfig'
-            : 'angleConfig',
-          visibleIf: (event) => this.hasAngleConfig(event),
-          fields: [
-            {
-              name: 'useAngle',
-              labelKey: 'useAngle',
-              type: 'checkbox'
-            },
-            {
-              name: 'angle',
-              labelKey: 'angle',
-              type: 'angle',
-              visibleIf: (event) => !!event?.useAngle
-            }
-          ]
-        },
-        {
           groupKey: 'visualEffects',
           fields: [
             {
               name: 'color',
               labelKey: 'color',
               type: 'color-badges',
+              span: 2
+            },
+            {
+              name: 'trailColor',
+              labelKey: 'trailColor',
+              type: 'trail-color',
               span: 2
             },
             {
@@ -784,7 +770,14 @@ export class PropertyInspector {
             { name: 'x1', labelKey: 'x1', type: 'number', step: '0.1' },
             { name: 'x2', labelKey: 'x2', type: 'number', step: '0.1' },
             { name: 'y1', labelKey: 'y1', type: 'number', step: '0.1' },
-            { name: 'y2', labelKey: 'y2', type: 'number', step: '0.1' }
+            { name: 'y2', labelKey: 'y2', type: 'number', step: '0.1' },
+            {
+              name: 'angle',
+              labelKey: 'useAngle',
+              type: 'angle',
+              span: 2,
+              visibleIf: (event) => this.hasAngleConfig(event)
+            }
           ]
         }
       ]
@@ -1181,6 +1174,8 @@ export class PropertyInspector {
 
             if (field.type === 'color-badges') {
               this.renderColorBadges(fieldWrapper);
+            } else if (field.type === 'trail-color') {
+              this.renderTrailColorControl(fieldWrapper);
             } else if (field.type === 'angle') {
               this.renderAngleDial(fieldWrapper, field);
             } else if (field.type === 'checkbox') {
@@ -1635,14 +1630,6 @@ export class PropertyInspector {
         label.appendChild(autoCaptureBtn);
         label.appendChild(hubBtn);
       }
-
-      if (previewCategory) {
-        EffectPreviewTooltip.getInstance().bindElement(
-          label,
-          () => customSelect.value,
-          previewCategory
-        );
-      }
     } else {
       input = document.createElement('input');
       input.className = 'inspector-input';
@@ -1785,10 +1772,6 @@ export class PropertyInspector {
     const span = document.createElement('span');
     span.textContent = t(`editor.inspector.fields.${field.labelKey}`);
     container.appendChild(span);
-
-    if (field.name === 'pistil') {
-      EffectPreviewTooltip.getInstance().bindElement(container, 'pistil', PREVIEW_CATEGORIES.OPTICAL_EFFECT);
-    }
 
     parent.appendChild(container);
   }
@@ -2193,12 +2176,6 @@ export class PropertyInspector {
       } else {
         chip.textContent = label;
       }
-
-      EffectPreviewTooltip.getInstance().bindElement(
-        chip,
-        mod.key,
-        PREVIEW_CATEGORIES.OPTICAL_EFFECT
-      );
 
       chip.addEventListener('click', () => {
         this.triggerUpdate('beforeChange');
@@ -3424,12 +3401,6 @@ export class PropertyInspector {
         chip.textContent = label;
       }
 
-      EffectPreviewTooltip.getInstance().bindElement(
-        chip,
-        mod.key,
-        PREVIEW_CATEGORIES.OPTICAL_EFFECT
-      );
-
       chip.addEventListener(
         'click',
         () => {
@@ -3695,9 +3666,14 @@ export class PropertyInspector {
     const targetEvent = this.selectedEvent;
     if (!targetEvent) return;
 
+    const resolveLabel = (key, fallback) => {
+      const val = t(key);
+      return val && val !== key ? val : fallback;
+    };
+
     const label = document.createElement('label');
     label.className = 'inspector-label';
-    label.textContent = t('editor.inspector.fields.color');
+    label.textContent = resolveLabel('editor.inspector.fields.color', 'Shell Color');
     parent.appendChild(label);
 
     const COLOR_MAP = editorConfig.colorMap;
@@ -3708,16 +3684,48 @@ export class PropertyInspector {
     let activeKey = null;
     const currentColor = isMixed ? undefined : targetEvent.color;
     if (currentColor) {
-      const cLower = currentColor.toLowerCase();
-      activeKey = Object.keys(COLOR_MAP).find(k => k === cLower || COLOR_MAP[k] === cLower);
+      const cLower = String(currentColor).toLowerCase();
+      activeKey = Object.keys(COLOR_MAP).find(
+        (k) => k === cLower || COLOR_MAP[k] === cLower
+      );
     }
 
-    // Render default preset circles
-    Object.keys(COLOR_MAP).forEach(key => {
+    const isRandomActive = !isMixed && !currentColor;
+    const isCustomActive = !isMixed && Boolean(currentColor) && !activeKey;
+
+    // 1. Random color circle (multi-color mix, active by default when color is unset)
+    const randomBadge = document.createElement('div');
+    randomBadge.className = `color-badge color-badge-random ${isRandomActive ? 'active' : ''}`.trim();
+    randomBadge.dataset.color = 'random';
+    randomBadge.style.background =
+      'conic-gradient(from 0deg, #ff3b30, #ffd700, #34c759, #00e5ff, #af52de, #ff2d55, #ff3b30)';
+    randomBadge.title = resolveLabel('editor.inspector.colors.random', 'Random');
+    if (typeof randomBadge.setAttribute === 'function') {
+      randomBadge.setAttribute(
+        'aria-label',
+        resolveLabel('editor.inspector.colors.random', 'Random')
+      );
+    }
+
+    randomBadge.addEventListener('click', () => {
+      this.onUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        delete target.color;
+      });
+      this.onUpdate();
+      this.render();
+      this.emitFieldChanged('color');
+    });
+    container.appendChild(randomBadge);
+
+    // 2. Preset color circles
+    Object.keys(COLOR_MAP).forEach((key) => {
       const badge = document.createElement('div');
-      badge.className = `color-badge ${activeKey === key ? 'active' : ''}`;
+      badge.className = `color-badge ${activeKey === key ? 'active' : ''}`.trim();
+      badge.dataset.color = key;
       badge.style.backgroundColor = COLOR_MAP[key];
-      badge.title = t(`editor.inspector.colors.${key}`) || key;
+      badge.title = resolveLabel(`editor.inspector.colors.${key}`, key);
 
       badge.addEventListener('click', () => {
         this.onUpdate('beforeChange');
@@ -3726,210 +3734,407 @@ export class PropertyInspector {
           target.color = key;
         });
         this.onUpdate();
-        this.render(); // Redraw selection outline
+        this.render();
         this.emitFieldChanged('color');
       });
 
       container.appendChild(badge);
     });
 
-    // Custom hex color input picker
-    const customWrapper = document.createElement('div');
-    customWrapper.className = 'color-custom-wrapper';
+    // 3. Inline circular custom color picker
+    let initialHex = '#ffffff';
+    if (currentColor) {
+      const cLower = String(currentColor).toLowerCase();
+      if (COLOR_MAP[cLower]) {
+        initialHex = COLOR_MAP[cLower];
+      } else if (String(currentColor).startsWith('#')) {
+        initialHex = currentColor;
+      }
+    }
 
-    const customCb = document.createElement('input');
-    customCb.type = 'checkbox';
-    customCb.className = 'inspector-checkbox';
-    customCb.id = 'inspector-custom-color-cb';
-    customCb.checked = currentColor !== undefined;
-    if (isMixed) {
-      customCb.indeterminate = true;
+    const customSwatch = document.createElement('span');
+    customSwatch.className = `color-badge color-badge-custom ${isCustomActive ? 'active' : ''}`.trim();
+    customSwatch.dataset.color = 'custom';
+    customSwatch.title = resolveLabel('editor.inspector.fields.customColor', 'Custom Color');
+    customSwatch.style.position = 'relative';
+    customSwatch.style.display = 'inline-flex';
+    customSwatch.style.alignItems = 'center';
+    customSwatch.style.justifyContent = 'center';
+    customSwatch.style.overflow = 'hidden';
+    if (isCustomActive) {
+      customSwatch.style.backgroundColor = initialHex;
+    } else {
+      customSwatch.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+      customSwatch.style.border = '1.5px dashed rgba(255, 255, 255, 0.45)';
+      customSwatch.innerHTML =
+        '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" stroke-linecap="round" style="pointer-events:none;"><line x1="5" y1="1.5" x2="5" y2="8.5"/><line x1="1.5" y1="5" x2="8.5" y2="5"/></svg>';
     }
 
     const customInput = document.createElement('input');
     customInput.type = 'color';
-    customInput.className = 'color-custom-input';
-    customInput.disabled = !customCb.checked;
-
-    let initialHex = '#ffffff';
-    if (currentColor) {
-      const cLower = currentColor.toLowerCase();
-      if (COLOR_MAP[cLower]) {
-        initialHex = COLOR_MAP[cLower];
-      } else if (currentColor.startsWith('#')) {
-        initialHex = currentColor;
-      }
-    }
+    customInput.className = 'color-custom-swatch-input';
     customInput.value = initialHex;
-
-    customCb.addEventListener('change', (e) => {
-      this.onUpdate('beforeChange');
-      const targets = this.getBatchTargets();
-      if (e.target.checked) {
-        customInput.disabled = false;
-        targets.forEach((target) => {
-          target.color = customInput.value;
-        });
-      } else {
-        customInput.disabled = true;
-        targets.forEach((target) => {
-          delete target.color;
-        });
-      }
-      this.onUpdate();
-      this.render();
-      this.emitFieldChanged(field.name);
-    });
+    customInput.title = resolveLabel('editor.inspector.fields.customColor', 'Custom Color');
+    customInput.style.position = 'absolute';
+    customInput.style.inset = '0';
+    customInput.style.width = '100%';
+    customInput.style.height = '100%';
+    customInput.style.padding = '0';
+    customInput.style.margin = '0';
+    customInput.style.border = 'none';
+    customInput.style.opacity = '0';
+    customInput.style.cursor = 'pointer';
 
     customInput.addEventListener('input', (e) => {
-      if (customCb.checked) {
-        this.triggerUpdate('beforeChange');
-        const targets = this.getBatchTargets();
-        targets.forEach((target) => {
-          target.color = e.target.value;
-        });
-        this.triggerUpdate();
-      }
+      const hex = String(e.target.value || '#ffffff').toLowerCase();
+      customSwatch.style.backgroundColor = hex;
+      customSwatch.style.border = '2px solid #ffffff';
+      this.triggerUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        target.color = hex;
+      });
+      this.triggerUpdate();
     });
 
     customInput.addEventListener('change', () => {
       this.render();
-      if (customCb.checked) {
-        this.emitFieldChanged('color');
-      }
+      this.emitFieldChanged('color');
     });
 
-    const customLabel = document.createElement('label');
-    customLabel.htmlFor = 'inspector-custom-color-cb';
-    customLabel.textContent = t('editor.inspector.fields.customColor');
-    customLabel.style.fontSize = '10px';
-    customLabel.style.color = '#aaa';
-    customLabel.style.cursor = 'pointer';
-
-    customWrapper.appendChild(customCb);
-    customWrapper.appendChild(customLabel);
-    customWrapper.appendChild(customInput);
-    container.appendChild(customWrapper);
+    customSwatch.appendChild(customInput);
+    container.appendChild(customSwatch);
 
     parent.appendChild(container);
+  }
+
+  renderTrailColorControl(parent) {
+    const targetEvent = this.selectedEvent;
+    if (!targetEvent) return;
+
+    const label = document.createElement('label');
+    label.className = 'inspector-label';
+    label.textContent = t('editor.inspector.fields.trailColor') || 'Trail Color';
+    parent.appendChild(label);
+
+    const row = document.createElement('div');
+    row.className = 'trail-color-control-row';
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+    row.style.flexWrap = 'wrap';
+
+    const isMixed = this.isMixedValue('trailColor');
+    const currentTrailColor = isMixed ? undefined : targetEvent.trailColor;
+    const isShellActive = !isMixed && (!currentTrailColor || currentTrailColor === 'shell');
+    const isGoldActive = !isMixed && currentTrailColor === 'gold';
+    const isCustomActive = !isMixed
+      && typeof currentTrailColor === 'string'
+      && currentTrailColor.startsWith('#');
+
+    const resolveLabel = (key, fallback) => {
+      const val = t(key);
+      return val && val !== key ? val : fallback;
+    };
+
+    const applyModeBtnStyle = (btn, active) => {
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.gap = '5px';
+      btn.style.height = '22px';
+      btn.style.padding = '0 7px';
+      btn.style.border = 'none';
+      btn.style.borderRadius = '3px';
+      btn.style.fontSize = '10.5px';
+      btn.style.fontFamily = 'inherit';
+      btn.style.cursor = 'pointer';
+      btn.style.transition = 'background-color 160ms ease, color 160ms ease';
+      btn.style.background = active
+        ? 'rgba(56, 189, 248, 0.22)'
+        : 'rgba(255, 255, 255, 0.05)';
+      btn.style.color = active ? '#ffffff' : '#94a3b8';
+      btn.style.fontWeight = active ? '600' : 'normal';
+    };
+
+    const shellBtn = document.createElement('button');
+    shellBtn.type = 'button';
+    shellBtn.className = 'trail-color-mode-btn';
+    shellBtn.dataset.mode = 'shell';
+    applyModeBtnStyle(shellBtn, isShellActive);
+    shellBtn.textContent = resolveLabel('editor.inspector.fields.trailColorShell', 'Match Shell');
+
+    shellBtn.addEventListener('click', () => {
+      this.onUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        delete target.trailColor;
+      });
+      this.onUpdate();
+      this.render();
+      this.emitFieldChanged('trailColor');
+    });
+    row.appendChild(shellBtn);
+
+    const goldBtn = document.createElement('button');
+    goldBtn.type = 'button';
+    goldBtn.className = 'trail-color-mode-btn';
+    goldBtn.dataset.mode = 'gold';
+    applyModeBtnStyle(goldBtn, isGoldActive);
+
+    const goldDot = document.createElement('span');
+    goldDot.style.width = '9px';
+    goldDot.style.height = '9px';
+    goldDot.style.borderRadius = '50%';
+    goldDot.style.backgroundColor = '#ffcf5c';
+    goldDot.style.flexShrink = '0';
+    goldBtn.appendChild(goldDot);
+
+    const goldText = document.createElement('span');
+    goldText.textContent = resolveLabel('editor.inspector.fields.trailColorGold', 'Gold');
+    goldBtn.appendChild(goldText);
+
+    goldBtn.addEventListener('click', () => {
+      this.onUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        target.trailColor = 'gold';
+      });
+      this.onUpdate();
+      this.render();
+      this.emitFieldChanged('trailColor');
+    });
+    row.appendChild(goldBtn);
+
+    const customHex = isCustomActive ? currentTrailColor : '#ffcf5c';
+    const customSwatch = document.createElement('span');
+    customSwatch.className = 'trail-color-custom-swatch';
+    customSwatch.title = t('editor.inspector.fields.customColor') || 'Custom Color';
+    customSwatch.style.position = 'relative';
+    customSwatch.style.display = 'inline-block';
+    customSwatch.style.width = '16px';
+    customSwatch.style.height = '16px';
+    customSwatch.style.boxSizing = 'border-box';
+    customSwatch.style.borderRadius = '50%';
+    customSwatch.style.backgroundColor = customHex;
+    customSwatch.style.border = isCustomActive
+      ? '2px solid #ffffff'
+      : '1px solid rgba(255, 255, 255, 0.45)';
+    customSwatch.style.overflow = 'hidden';
+    customSwatch.style.cursor = 'pointer';
+    customSwatch.style.flexShrink = '0';
+    customSwatch.style.transition = 'border-color 160ms ease, transform 160ms ease';
+
+    const customInput = document.createElement('input');
+    customInput.type = 'color';
+    customInput.className = 'trail-color-custom-input';
+    customInput.value = customHex;
+    customInput.title = t('editor.inspector.fields.customColor') || 'Custom Color';
+    customInput.style.position = 'absolute';
+    customInput.style.inset = '0';
+    customInput.style.width = '100%';
+    customInput.style.height = '100%';
+    customInput.style.padding = '0';
+    customInput.style.margin = '0';
+    customInput.style.border = 'none';
+    customInput.style.opacity = '0';
+    customInput.style.cursor = 'pointer';
+
+    customInput.addEventListener('input', (e) => {
+      const hex = String(e.target.value || '#ffcf5c').toLowerCase();
+      customSwatch.style.backgroundColor = hex;
+      this.triggerUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        target.trailColor = hex;
+      });
+      this.triggerUpdate();
+    });
+
+    customInput.addEventListener('change', (e) => {
+      const hex = String(e.target.value || '#ffcf5c').toLowerCase();
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        target.trailColor = hex;
+      });
+      this.render();
+      this.emitFieldChanged('trailColor');
+    });
+
+    customSwatch.appendChild(customInput);
+    row.appendChild(customSwatch);
+    parent.appendChild(row);
   }
 
   renderAngleDial(parent, field) {
     const targetEvent = this.selectedEvent;
     if (!targetEvent) return;
 
-    const label = document.createElement('label');
-    label.className = 'inspector-label';
-    label.textContent = t(`editor.inspector.fields.${field.labelKey}`);
-    parent.appendChild(label);
+    const resolveLabel = (key, fallback) => {
+      const val = t(key);
+      return val && val !== key ? val : fallback;
+    };
 
-    const container = document.createElement('div');
-    container.className = 'angle-dial-container';
+    const row = document.createElement('div');
+    row.className = 'angle-inline-row';
 
-    // The angle dial circle
-    const dial = document.createElement('div');
-    dial.className = 'angle-dial';
+    // Compact toggle checkbox + label on the left
+    const isUseAngleMixed = this.isMixedValue('useAngle');
+    const isUseAngleEnabled = !isUseAngleMixed && Boolean(targetEvent.useAngle);
 
-    const dialLine = document.createElement('div');
-    dialLine.className = 'angle-dial-line';
-    dial.appendChild(dialLine);
+    const toggleLabel = document.createElement('label');
+    toggleLabel.className = 'angle-toggle-label';
 
-    const dialCenter = document.createElement('div');
-    dialCenter.className = 'angle-dial-center';
-    dial.appendChild(dialCenter);
-
-    // Numeric input next to dial
-    const angleInput = document.createElement('input');
-    angleInput.className = 'inspector-input';
-    angleInput.type = 'number';
-    angleInput.style.width = '70px';
-    angleInput.min = '10';
-    angleInput.max = '170';
-
-    const isMixed = this.isMixedValue('angle');
-    const rad = isMixed ? undefined : targetEvent.angle;
-    // Map radian to degree input: 90 - (rad * 180 / PI)
-    const currentDegVal = (rad !== undefined && rad !== null) ? (90 - Math.round(rad * 180 / Math.PI)) : 90;
-    angleInput.value = isMixed ? '' : currentDegVal;
-    if (isMixed) {
-      angleInput.placeholder = t('editor.inspector.mixed') || 'Mixed';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'inspector-checkbox';
+    checkbox.checked = isUseAngleEnabled;
+    if (isUseAngleMixed) {
+      checkbox.indeterminate = true;
     }
 
-    // Position dial pointer initially
-    const currentRad = (rad !== undefined && rad !== null) ? rad : 0;
-    dialLine.style.transform = `translate(-50%, -50%) rotate(${currentRad - Math.PI / 2}rad)`;
+    checkbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      this.onUpdate('beforeChange');
+      const targets = this.getBatchTargets();
+      targets.forEach((target) => {
+        target.useAngle = checked;
+        if (checked) {
+          if (target.angle === undefined) {
+            target.angle = 0;
+          }
+        } else {
+          delete target.angle;
+        }
+      });
+      this.onUpdate();
+      this.render();
+      this.emitFieldChanged('useAngle');
+    });
 
-    // Dial mouse/pointer interaction
-    dial.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      const rect = dial.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
+    const labelText = document.createElement('span');
+    labelText.textContent = resolveLabel(
+      `editor.inspector.fields.${field.labelKey || 'useAngle'}`,
+      'Custom Angle'
+    );
 
-      const updateAngle = (pe) => {
-        const dx = pe.clientX - centerX;
-        const dy = pe.clientY - centerY;
+    toggleLabel.appendChild(checkbox);
+    toggleLabel.appendChild(labelText);
+    row.appendChild(toggleLabel);
 
-        // Deflection angle from vertical (straight up is 0 rad)
-        let deflectionRad = Math.atan2(dx, -dy);
-        const maxLimitRad = 80 * Math.PI / 180;
-        deflectionRad = Math.min(maxLimitRad, Math.max(-maxLimitRad, deflectionRad));
+    // Compact inline dial + degree input on the right when enabled
+    if (isUseAngleEnabled) {
+      const container = document.createElement('div');
+      container.className = 'angle-dial-container';
+
+      const dial = document.createElement('div');
+      dial.className = 'angle-dial';
+      dial.title = resolveLabel('editor.inspector.fields.angle', 'Launch Angle');
+
+      const dialLine = document.createElement('div');
+      dialLine.className = 'angle-dial-line';
+      dial.appendChild(dialLine);
+
+      const dialCenter = document.createElement('div');
+      dialCenter.className = 'angle-dial-center';
+      dial.appendChild(dialCenter);
+
+      const angleInput = document.createElement('input');
+      angleInput.className = 'inspector-input';
+      angleInput.type = 'number';
+      angleInput.style.width = '54px';
+      angleInput.style.padding = '3px 6px';
+      angleInput.style.textAlign = 'right';
+      angleInput.min = '10';
+      angleInput.max = '170';
+
+      const isMixed = this.isMixedValue('angle');
+      const rad = isMixed ? undefined : targetEvent.angle;
+      const currentDegVal = (rad !== undefined && rad !== null)
+        ? (90 - Math.round(rad * 180 / Math.PI))
+        : 90;
+      angleInput.value = isMixed ? '' : currentDegVal;
+      if (isMixed) {
+        angleInput.placeholder = resolveLabel('editor.inspector.mixed', 'Mixed');
+      }
+
+      const currentRad = (rad !== undefined && rad !== null) ? rad : 0;
+      dialLine.style.transform = `translate(-50%, -50%) rotate(${currentRad - Math.PI / 2}rad)`;
+
+      dial.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const rect = dial.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        const updateAngle = (pe) => {
+          const dx = pe.clientX - centerX;
+          const dy = pe.clientY - centerY;
+
+          let deflectionRad = Math.atan2(dx, -dy);
+          const maxLimitRad = 80 * Math.PI / 180;
+          deflectionRad = Math.min(maxLimitRad, Math.max(-maxLimitRad, deflectionRad));
+
+          this.triggerUpdate('beforeChange');
+          const targets = this.getBatchTargets();
+          targets.forEach((target) => {
+            target.angle = deflectionRad;
+          });
+          this.triggerUpdate();
+
+          dialLine.style.transform = `translate(-50%, -50%) rotate(${deflectionRad - Math.PI / 2}rad)`;
+          angleInput.value = Math.round(90 - (deflectionRad * 180 / Math.PI));
+        };
+
+        const onPointerMove = (pe) => {
+          updateAngle(pe);
+        };
+
+        const onPointerUp = () => {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          this.isEditing = false;
+          this.onUpdate();
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        this.isEditing = true;
+        updateAngle(e);
+      });
+
+      angleInput.addEventListener('input', (e) => {
+        const raw = e.target.value;
+        if (raw === '') return;
+        const val = parseFloat(raw);
 
         this.triggerUpdate('beforeChange');
+        const offsetDeg = Math.min(80, Math.max(-80, 90 - val));
+        const deflectionRad = (offsetDeg * Math.PI) / 180;
+
         const targets = this.getBatchTargets();
         targets.forEach((target) => {
           target.angle = deflectionRad;
         });
-        this.triggerUpdate();
-
         dialLine.style.transform = `translate(-50%, -50%) rotate(${deflectionRad - Math.PI / 2}rad)`;
-        angleInput.value = Math.round(90 - (deflectionRad * 180 / Math.PI));
-      };
-
-      const onPointerMove = (pe) => {
-        updateAngle(pe);
-      };
-
-      const onPointerUp = () => {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        this.isEditing = false;
-        this.onUpdate(); // Final sync on release
-      };
-
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
-      this.isEditing = true;
-      updateAngle(e);
-    });
-
-    // Handle input change manually
-    angleInput.addEventListener('input', (e) => {
-      let val = e.target.value;
-      if (val === '') return;
-      val = parseFloat(val);
-
-      this.triggerUpdate('beforeChange');
-      // Convert degrees to deflection radians: (90 - val) * PI / 180
-      const offsetDeg = Math.min(80, Math.max(-80, 90 - val));
-      const deflectionRad = (offsetDeg * Math.PI) / 180;
-
-      const targets = this.getBatchTargets();
-      targets.forEach((target) => {
-        target.angle = deflectionRad;
+        this.triggerUpdate();
       });
-      dialLine.style.transform = `translate(-50%, -50%) rotate(${deflectionRad - Math.PI / 2}rad)`;
-      this.triggerUpdate();
-    });
 
-    angleInput.addEventListener('blur', () => {
-      this.isEditing = false;
-      this.onUpdate();
-    });
+      angleInput.addEventListener('blur', () => {
+        this.isEditing = false;
+        this.onUpdate();
+      });
 
-    container.appendChild(dial);
-    container.appendChild(angleInput);
-    parent.appendChild(container);
+      const unit = document.createElement('span');
+      unit.className = 'angle-unit';
+      unit.textContent = '°';
+
+      container.appendChild(dial);
+      container.appendChild(angleInput);
+      container.appendChild(unit);
+      row.appendChild(container);
+    }
+
+    parent.appendChild(row);
   }
 
   updateValues() {

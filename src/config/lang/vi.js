@@ -1160,6 +1160,9 @@ export default {
         color: "Màu sắc pháo",
         customColor: "Màu tùy chỉnh",
         customSmokeColor: "Màu khói tùy chỉnh",
+        trailColor: "Màu vệt đuôi",
+        trailColorGold: "Vàng kim",
+        trailColorShell: "Theo màu pháo",
         shellSize: "Kích thước shell",
         starLifeMultiplier: "Thời Gian Cháy",
         pistil: "Nhị pháo Pistil",
@@ -1492,6 +1495,7 @@ export default {
         }
       },
       colors: {
+        random: "Ngẫu nhiên",
         red: "Đỏ",
         gold: "Vàng kim",
         white: "Trắng",

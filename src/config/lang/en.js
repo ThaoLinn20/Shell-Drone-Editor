@@ -1160,6 +1160,9 @@ export default {
         color: "Shell Color",
         customColor: "Custom Color",
         customSmokeColor: "Custom Smoke Color",
+        trailColor: "Trail Color",
+        trailColorGold: "Gold",
+        trailColorShell: "Match Shell",
         shellSize: "Shell Size",
         starLifeMultiplier: "Star Lifetime",
         pistil: "Pistil",
@@ -1492,6 +1495,7 @@ export default {
         }
       },
       colors: {
+        random: "Random",
         red: "Red",
         gold: "Gold",
         white: "White",
