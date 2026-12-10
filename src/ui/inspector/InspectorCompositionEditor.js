@@ -207,12 +207,6 @@ export class InspectorCompositionEditor {
       ? Number(target.ringCount)
       : 5;
 
-    const wrapper = document.createElement('div');
-    wrapper.className = 'inspector-ring-count-wrapper';
-    wrapper.style.display = 'flex';
-    wrapper.style.flexDirection = 'column';
-    wrapper.style.gap = '2px';
-
     let isSliding = false;
     const ringCtrl = createInspectorSlider({
       label: t('editor.inspector.fields.cascadeRings') || 'Ring Count',
@@ -245,6 +239,7 @@ export class InspectorCompositionEditor {
         isSliding = false;
       }
     });
+    ringCtrl.wrapper.className = 'inspector-ring-count-wrapper';
 
     card.appendChild(ringCtrl.wrapper);
   }
