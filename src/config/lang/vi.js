@@ -1094,6 +1094,15 @@ export default {
         resetView: "Đặt lại góc nhìn",
         resetShape: "Đặt lại khối",
         resetShapeTooltip: "Đặt lại vị trí tâm, góc xoay và tỷ lệ trục của tầng đang chọn",
+        stageArrangement: "Sắp xếp hình khối tầng",
+        arrangements: {
+          coaxial: "Đồng trục cùng mặt phẳng",
+          orthogonal: "Vuông góc trực giao",
+          radialFan: "Quạt tỏa 3D đều góc",
+          opposing: "Đối xứng ghép cặp vòng",
+          axisStack: "Xếp tầng dọc trục",
+          concentric: "Đồng tâm thu nhỏ dần"
+        },
         stageGeometry: "Biến đổi hình khối tầng",
         offset: "Độ lệch tâm",
         rotation: "Góc xoay độ",

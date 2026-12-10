@@ -236,23 +236,24 @@ describe('Multi Nested Shell Stage Particle Multiplier', () => {
 
     inspector.show(testEvent);
 
-    // Find the particle density slider and number input
-    const inputs = container.querySelectorAll('input');
-    const rangeSliders = inputs.filter((inp) => inp.type === 'range');
-    const numberInputs = inputs.filter((inp) => inp.type === 'number');
+    // Find the particle density slider and editable badge inside Multi-Nested stage card
+    const subcard = container.querySelector('.inspector-subcard');
+    expect(subcard).toBeDefined();
+    const subcardInputs = subcard.querySelectorAll('input');
+    const rangeSliders = subcardInputs.filter((inp) => inp.type === 'range');
+    const badgeInputs = subcardInputs.filter((inp) => inp.className?.includes('inspector-slider-value'));
 
-    // The stage particle slider has min = 0.25, max = 3.0, step = 0.25
+    // The stage particle slider has min = 0.25, max = 3.0, step = 0.25 and unified inspector-slider class
     const stageParticleSlider = rangeSliders.find(
-      (inp) => inp.min === '0.25' && inp.max === '3.0' && inp.step === '0.25' && !inp.className?.includes('inspector-slider')
+      (inp) => inp.min === '0.25' && inp.max === '3.0' && inp.step === '0.25' && inp.className?.includes('inspector-slider')
     );
     expect(stageParticleSlider).toBeDefined();
     expect(Number(stageParticleSlider.value)).toBe(1.0);
 
-    const particleNum = numberInputs.find(
-      (inp) => inp.min === '0.25' && inp.max === '3.0' && inp.step === '0.25'
-    );
-    expect(particleNum).toBeDefined();
-    expect(Number(particleNum.value)).toBe(1.0);
+    const sliderIndex = rangeSliders.indexOf(stageParticleSlider);
+    const particleBadge = badgeInputs[sliderIndex];
+    expect(particleBadge).toBeDefined();
+    expect(particleBadge.value).toBe('1.00x');
 
     // Test slider input event: changing value to 2.25
     stageParticleSlider.dispatchEvent({
@@ -260,15 +261,13 @@ describe('Multi Nested Shell Stage Particle Multiplier', () => {
       target: { value: '2.25' }
     });
     expect(testEvent.stages[0].particleCountMultiplier).toBe(2.25);
-    expect(particleNum.value).toBe(2.25);
+    expect(particleBadge.value).toBe('2.25x');
 
-    // Test number input change event: changing value to 0.75
-    particleNum.dispatchEvent({
-      type: 'change',
-      target: { value: '0.75' }
-    });
+    // Test editable badge blur commit: changing value to 0.75
+    particleBadge.value = '0.75';
+    particleBadge.dispatchEvent({ type: 'blur' });
     expect(testEvent.stages[0].particleCountMultiplier).toBe(0.75);
-    expect(stageParticleSlider.value).toBe(0.75);
+    expect(Number(stageParticleSlider.value)).toBe(0.75);
 
     global.document = origDoc;
     global.window = origWin;

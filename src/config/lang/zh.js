@@ -1083,6 +1083,15 @@ export default {
         resetView: "重置视角",
         resetShape: "重置形状",
         resetShapeTooltip: "重置当前阶段的中心偏移、旋转和轴缩放",
+        stageArrangement: "阶段几何排列",
+        arrangements: {
+          coaxial: "同轴对齐",
+          orthogonal: "正交垂直",
+          radialFan: "3D径向扇形",
+          opposing: "对称镜像拼接",
+          axisStack: "轴向垂直堆叠",
+          concentric: "同心递减缩放"
+        },
         stageGeometry: "阶段几何变换",
         offset: "中心偏移",
         rotation: "旋转角度",
