@@ -84,6 +84,7 @@ export class PresetRegistry {
             category: override?.category || 'preset',
             tags: override?.tags || meta.tags || [],
             summary: override?.summary || meta.summary || '',
+            composition: override?.composition || null,
             bannerUrl,
             videoUrl,
             hasBanner: Boolean(override?.hasBanner || bannerUrl),

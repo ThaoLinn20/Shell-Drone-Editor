@@ -1083,6 +1083,15 @@ export default {
         resetView: "視点をリセット",
         resetShape: "形状リセット",
         resetShapeTooltip: "選択中ステージの位置、回転、軸スケールをリセット",
+        stageArrangement: "ステージ配置プリセット",
+        arrangements: {
+          coaxial: "同軸整列",
+          orthogonal: "直交クロス",
+          radialFan: "3D放射ファン",
+          opposing: "対称ミラー結合",
+          axisStack: "縦軸スタック",
+          concentric: "同心縮小ステップ"
+        },
         stageGeometry: "ステージ形状変換",
         offset: "中心オフセット",
         rotation: "回転角度",

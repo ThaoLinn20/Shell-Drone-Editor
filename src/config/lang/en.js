@@ -1094,6 +1094,15 @@ export default {
         resetView: "Reset View Angle",
         resetShape: "Reset Shape",
         resetShapeTooltip: "Reset active stage offset, rotation, and axis scale",
+        stageArrangement: "Stage Arrangement",
+        arrangements: {
+          coaxial: "Coaxial Align",
+          orthogonal: "Orthogonal Cross",
+          radialFan: "Radial Fan 3D",
+          opposing: "Opposing Mirror",
+          axisStack: "Axis Stack",
+          concentric: "Concentric Ladder"
+        },
         stageGeometry: "Stage Geometry Transform",
         offset: "Center Offset",
         rotation: "Rotation Degrees",

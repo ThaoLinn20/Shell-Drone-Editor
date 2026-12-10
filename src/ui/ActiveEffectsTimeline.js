@@ -194,33 +194,37 @@ export class ActiveEffectsTimeline {
     const actions = document.createElement('div');
     actions.style.display = 'flex';
     actions.style.alignItems = 'center';
-    actions.style.gap = '4px';
+    actions.style.gap = '2px';
 
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'inspector-icon-btn';
-    addBtn.title = t('editor.inspector.addActiveEffect') || 'Add Active Effect';
-    addBtn.style.background = 'rgba(255, 255, 255, 0.08)';
-    addBtn.style.border = '1px solid rgba(255, 255, 255, 0.15)';
-    addBtn.style.borderRadius = '4px';
-    addBtn.style.color = '#fff';
+    const addLabel = t('editor.inspector.addActiveEffect') || 'Add Active Effect';
+    addBtn.title = addLabel;
+    if (typeof addBtn.setAttribute === 'function') {
+      addBtn.setAttribute('aria-label', addLabel);
+    }
+    addBtn.style.width = '26px';
+    addBtn.style.height = '26px';
+    addBtn.style.padding = '0';
+    addBtn.style.background = 'transparent';
+    addBtn.style.border = 'none';
+    addBtn.style.borderRadius = '3px';
+    addBtn.style.color = '#94a3b8';
     addBtn.style.cursor = 'pointer';
-    addBtn.style.padding = '4px 6px';
-    addBtn.style.display = 'flex';
+    addBtn.style.display = 'inline-flex';
     addBtn.style.alignItems = 'center';
     addBtn.style.justifyContent = 'center';
-    addBtn.style.transition = 'all 0.15s ease';
-    addBtn.appendChild(createSvgIcon('plus', 13));
+    addBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+    addBtn.appendChild(createSvgIcon('plus', 14));
 
     addBtn.addEventListener('mouseenter', () => {
-      addBtn.style.background = 'rgba(0, 229, 255, 0.2)';
-      addBtn.style.borderColor = '#00e5ff';
+      addBtn.style.background = 'rgba(255, 255, 255, 0.08)';
       addBtn.style.color = '#00e5ff';
     });
     addBtn.addEventListener('mouseleave', () => {
-      addBtn.style.background = 'rgba(255, 255, 255, 0.08)';
-      addBtn.style.borderColor = 'rgba(255, 255, 255, 0.15)';
-      addBtn.style.color = '#fff';
+      addBtn.style.background = 'transparent';
+      addBtn.style.color = '#94a3b8';
     });
     addBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -230,28 +234,32 @@ export class ActiveEffectsTimeline {
     const expandBtn = document.createElement('button');
     expandBtn.type = 'button';
     expandBtn.className = 'inspector-icon-btn';
-    expandBtn.title = t('editor.inspector.expandActiveEffectsTimeline') || 'Expand Timeline';
-    expandBtn.style.background = 'rgba(255, 255, 255, 0.08)';
-    expandBtn.style.border = '1px solid rgba(255, 255, 255, 0.15)';
-    expandBtn.style.borderRadius = '4px';
-    expandBtn.style.color = '#fff';
+    const expandLabel = t('editor.inspector.expandActiveEffectsTimeline') || 'Expand Timeline';
+    expandBtn.title = expandLabel;
+    if (typeof expandBtn.setAttribute === 'function') {
+      expandBtn.setAttribute('aria-label', expandLabel);
+    }
+    expandBtn.style.width = '26px';
+    expandBtn.style.height = '26px';
+    expandBtn.style.padding = '0';
+    expandBtn.style.background = 'transparent';
+    expandBtn.style.border = 'none';
+    expandBtn.style.borderRadius = '3px';
+    expandBtn.style.color = '#94a3b8';
     expandBtn.style.cursor = 'pointer';
-    expandBtn.style.padding = '4px 6px';
-    expandBtn.style.display = 'flex';
+    expandBtn.style.display = 'inline-flex';
     expandBtn.style.alignItems = 'center';
     expandBtn.style.justifyContent = 'center';
-    expandBtn.style.transition = 'all 0.15s ease';
-    expandBtn.appendChild(createSvgIcon('expand', 13));
+    expandBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+    expandBtn.appendChild(createSvgIcon('expand', 14));
 
     expandBtn.addEventListener('mouseenter', () => {
-      expandBtn.style.background = 'rgba(0, 229, 255, 0.2)';
-      expandBtn.style.borderColor = '#00e5ff';
+      expandBtn.style.background = 'rgba(255, 255, 255, 0.08)';
       expandBtn.style.color = '#00e5ff';
     });
     expandBtn.addEventListener('mouseleave', () => {
-      expandBtn.style.background = 'rgba(255, 255, 255, 0.08)';
-      expandBtn.style.borderColor = 'rgba(255, 255, 255, 0.15)';
-      expandBtn.style.color = '#fff';
+      expandBtn.style.background = 'transparent';
+      expandBtn.style.color = '#94a3b8';
     });
     expandBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -350,8 +358,9 @@ export class ActiveEffectsTimeline {
     block.style.boxSizing = 'border-box';
     block.style.display = 'flex';
     block.style.alignItems = 'center';
-    block.style.justifyContent = 'space-between';
-    block.style.padding = '0 4px';
+    block.style.justifyContent = 'flex-start';
+    block.style.gap = '3px';
+    block.style.padding = '0 8px 0 6px';
     block.style.color = color.text;
     block.style.fontSize = '10px';
     block.style.userSelect = 'none';
@@ -385,10 +394,11 @@ export class ActiveEffectsTimeline {
     textSpan.style.overflow = 'hidden';
     textSpan.style.textOverflow = 'ellipsis';
     textSpan.style.pointerEvents = 'none';
-    textSpan.style.marginRight = '4px';
+    textSpan.style.flex = '1';
+    textSpan.style.minWidth = '0';
     textSpan.textContent = `${label} (${startPct}% - ${endPct}%)`;
 
-    // Remove button
+    // Remove button (placed on the left to avoid accidental clicks when dragging right duration handle)
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.textContent = '×';
@@ -400,6 +410,7 @@ export class ActiveEffectsTimeline {
     removeBtn.style.lineHeight = '1';
     removeBtn.style.cursor = 'pointer';
     removeBtn.style.padding = '0 2px';
+    removeBtn.style.flexShrink = '0';
     removeBtn.style.zIndex = '11';
 
     removeBtn.addEventListener('mouseenter', () => {
@@ -432,8 +443,8 @@ export class ActiveEffectsTimeline {
     });
 
     block.appendChild(leftHandle);
-    block.appendChild(textSpan);
     block.appendChild(removeBtn);
+    block.appendChild(textSpan);
     block.appendChild(rightHandle);
     return block;
   }

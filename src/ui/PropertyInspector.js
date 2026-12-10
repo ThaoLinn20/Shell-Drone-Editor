@@ -26,6 +26,7 @@ import {
   buildInspectorTabsBar
 } from './inspector/InspectorHeaderBuilder.js';
 import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
+import { createInspectorSlider } from './inspector/InspectorSliderHelper.js';
 import { NestedStageEditorModal } from './modals/nestedStage/NestedStageEditorModal.js';
 import {
   MAX_NESTED_STAGES,
@@ -2351,64 +2352,35 @@ export class PropertyInspector {
     row.style.borderRadius = '6px';
 
     // 1. Duration Slider
-    const durationRow = document.createElement('div');
-    durationRow.style.display = 'flex';
-    durationRow.style.flexDirection = 'column';
-    durationRow.style.gap = '3px';
-    durationRow.style.minWidth = '0';
-
-    const durationHeader = document.createElement('div');
-    durationHeader.style.display = 'flex';
-    durationHeader.style.alignItems = 'center';
-    durationHeader.style.justifyContent = 'space-between';
-    durationHeader.style.gap = '8px';
-
-    const durationLabel = document.createElement('label');
-    durationLabel.style.fontSize = '11px';
-    durationLabel.style.color = '#94a3b8';
-    durationLabel.style.whiteSpace = 'nowrap';
-    durationLabel.textContent = t('editor.inspector.fields.cascadeDuration')
-      || en?.editor?.inspector?.fields?.cascadeDuration
-      || 'Cascade Duration';
-
     const currentDur = (target.cascadeDuration !== undefined && !isNaN(Number(target.cascadeDuration)))
       ? Number(target.cascadeDuration)
       : (FIREWORK_CONFIG?.CASCADE_WAVE?.defaultDuration ?? 0.60);
 
-    const durationVal = document.createElement('span');
-    durationVal.style.fontSize = '11px';
-    durationVal.style.color = '#5eead4';
-    durationVal.style.fontFamily = 'monospace';
-    durationVal.style.textAlign = 'right';
-    durationVal.textContent = `${currentDur.toFixed(2)}s`;
-
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = (FIREWORK_CONFIG?.CASCADE_WAVE?.minDuration ?? 0.10).toString();
-    slider.max = (FIREWORK_CONFIG?.CASCADE_WAVE?.maxDuration ?? 6.00).toString();
-    slider.step = '0.05';
-    slider.value = currentDur.toString();
-    slider.style.width = '100%';
-    slider.style.minWidth = '0';
-    slider.style.margin = '0';
-    slider.style.cursor = 'pointer';
-
-    slider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 0.60;
-      durationVal.textContent = `${val.toFixed(2)}s`;
+    const applyCascadeDur = (val) => {
       if (typeof onBatchUpdate === 'function') {
         onBatchUpdate('cascadeDuration', val);
       } else {
         target.cascadeDuration = val;
       }
       this.triggerUpdate();
-    });
+    };
 
-    durationHeader.appendChild(durationLabel);
-    durationHeader.appendChild(durationVal);
-    durationRow.appendChild(durationHeader);
-    durationRow.appendChild(slider);
-    row.appendChild(durationRow);
+    const durationCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.cascadeDuration')
+        || en?.editor?.inspector?.fields?.cascadeDuration
+        || 'Cascade Duration',
+      value: currentDur,
+      min: FIREWORK_CONFIG?.CASCADE_WAVE?.minDuration ?? 0.10,
+      max: FIREWORK_CONFIG?.CASCADE_WAVE?.maxDuration ?? 6.00,
+      step: 0.05,
+      hardMin: FIREWORK_CONFIG?.CASCADE_WAVE?.minDuration ?? 0.10,
+      defaultValue: FIREWORK_CONFIG?.CASCADE_WAVE?.defaultDuration ?? 0.60,
+      formatValue: (v) => `${Number(v).toFixed(2)}s`,
+      onPointerDown: () => this.triggerUpdate('beforeChange'),
+      onInput: applyCascadeDur,
+      onChange: applyCascadeDur
+    });
+    row.appendChild(durationCtrl.wrapper);
 
     // 2. Mode / Direction Dropdown
     const modeRow = document.createElement('div');
@@ -2508,64 +2480,37 @@ export class PropertyInspector {
       || activeMode === 'random-shuffle';
 
     if (isRingsMode) {
-      const ringsRow = document.createElement('div');
-      ringsRow.style.display = 'flex';
-      ringsRow.style.flexDirection = 'column';
-      ringsRow.style.gap = '3px';
-      ringsRow.style.minWidth = '0';
-
-      const ringsHeader = document.createElement('div');
-      ringsHeader.style.display = 'flex';
-      ringsHeader.style.alignItems = 'center';
-      ringsHeader.style.justifyContent = 'space-between';
-      ringsHeader.style.gap = '8px';
-
-      const ringsLabel = document.createElement('label');
-      ringsLabel.style.fontSize = '11px';
-      ringsLabel.style.color = '#94a3b8';
-      ringsLabel.style.whiteSpace = 'nowrap';
-      ringsLabel.textContent = t('editor.inspector.fields.cascadeRings')
-        || en?.editor?.inspector?.fields?.cascadeRings
-        || 'Ring Count';
-
       const currentRings = (target.cascadeRings !== undefined && !isNaN(Number(target.cascadeRings)))
         ? Number(target.cascadeRings)
         : (FIREWORK_CONFIG?.CASCADE_WAVE?.defaultRings ?? 8);
 
-      const ringsVal = document.createElement('span');
-      ringsVal.style.fontSize = '11px';
-      ringsVal.style.color = '#5eead4';
-      ringsVal.style.fontFamily = 'monospace';
-      ringsVal.style.textAlign = 'right';
-      ringsVal.textContent = `${currentRings}`;
-
-      const ringsSlider = document.createElement('input');
-      ringsSlider.type = 'range';
-      ringsSlider.min = '3';
-      ringsSlider.max = '16';
-      ringsSlider.step = '1';
-      ringsSlider.value = currentRings.toString();
-      ringsSlider.style.width = '100%';
-      ringsSlider.style.minWidth = '0';
-      ringsSlider.style.margin = '0';
-      ringsSlider.style.cursor = 'pointer';
-
-      ringsSlider.addEventListener('input', (e) => {
-        const val = parseInt(e.target.value, 10) || 8;
-        ringsVal.textContent = `${val}`;
+      const applyCascadeRings = (val) => {
+        const rounded = Math.round(val) || 8;
         if (typeof onBatchUpdate === 'function') {
-          onBatchUpdate('cascadeRings', val);
+          onBatchUpdate('cascadeRings', rounded);
         } else {
-          target.cascadeRings = val;
+          target.cascadeRings = rounded;
         }
         this.triggerUpdate();
-      });
+      };
 
-      ringsHeader.appendChild(ringsLabel);
-      ringsHeader.appendChild(ringsVal);
-      ringsRow.appendChild(ringsHeader);
-      ringsRow.appendChild(ringsSlider);
-      row.appendChild(ringsRow);
+      const ringsCtrl = createInspectorSlider({
+        label: t('editor.inspector.fields.cascadeRings')
+          || en?.editor?.inspector?.fields?.cascadeRings
+          || 'Ring Count',
+        value: currentRings,
+        min: 3,
+        max: 16,
+        step: 1,
+        hardMin: 3,
+        hardMax: 32,
+        defaultValue: FIREWORK_CONFIG?.CASCADE_WAVE?.defaultRings ?? 8,
+        formatValue: (v) => `${Math.round(v)}`,
+        onPointerDown: () => this.triggerUpdate('beforeChange'),
+        onInput: applyCascadeRings,
+        onChange: applyCascadeRings
+      });
+      row.appendChild(ringsCtrl.wrapper);
     }
 
     container.appendChild(row);
@@ -2598,184 +2543,99 @@ export class PropertyInspector {
     row.style.borderRadius = '6px';
 
     // 1. Trigger Point Slider
-    const triggerRow = document.createElement('div');
-    triggerRow.style.display = 'flex';
-    triggerRow.style.flexDirection = 'column';
-    triggerRow.style.gap = '3px';
-    triggerRow.style.minWidth = '0';
-
-    const triggerHeader = document.createElement('div');
-    triggerHeader.style.display = 'flex';
-    triggerHeader.style.alignItems = 'center';
-    triggerHeader.style.justifyContent = 'space-between';
-    triggerHeader.style.gap = '8px';
-
-    const triggerLabel = document.createElement('label');
-    triggerLabel.style.fontSize = '11px';
-    triggerLabel.style.color = '#94a3b8';
-    triggerLabel.style.whiteSpace = 'nowrap';
-    triggerLabel.textContent = t('editor.inspector.fields.terminalFlareTriggerRatio')
-      || en?.editor?.inspector?.fields?.terminalFlareTriggerRatio
-      || 'Flare Trigger Point';
-
     const currentTrigger = (target.terminalFlareTriggerRatio !== undefined && !isNaN(Number(target.terminalFlareTriggerRatio)))
       ? Number(target.terminalFlareTriggerRatio)
       : (FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultTriggerRatio ?? 0.85);
 
-    const triggerVal = document.createElement('span');
-    triggerVal.style.fontSize = '11px';
-    triggerVal.style.color = '#fbbf24';
-    triggerVal.style.fontFamily = 'monospace';
-    triggerVal.style.textAlign = 'right';
-    triggerVal.textContent = `${Math.round(currentTrigger * 100)}%`;
-
-    const triggerSlider = document.createElement('input');
-    triggerSlider.type = 'range';
-    triggerSlider.min = '0.70';
-    triggerSlider.max = '0.95';
-    triggerSlider.step = '0.01';
-    triggerSlider.value = currentTrigger.toString();
-    triggerSlider.style.width = '100%';
-    triggerSlider.style.minWidth = '0';
-    triggerSlider.style.margin = '0';
-    triggerSlider.style.cursor = 'pointer';
-
-    triggerSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 0.85;
-      triggerVal.textContent = `${Math.round(val * 100)}%`;
+    const applyFlareTrigger = (val) => {
       if (typeof onBatchUpdate === 'function') {
         onBatchUpdate('terminalFlareTriggerRatio', val);
       } else {
         target.terminalFlareTriggerRatio = val;
       }
       this.triggerUpdate();
-    });
+    };
 
-    triggerHeader.appendChild(triggerLabel);
-    triggerHeader.appendChild(triggerVal);
-    triggerRow.appendChild(triggerHeader);
-    triggerRow.appendChild(triggerSlider);
-    row.appendChild(triggerRow);
+    const triggerCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.terminalFlareTriggerRatio')
+        || en?.editor?.inspector?.fields?.terminalFlareTriggerRatio
+        || 'Flare Trigger Point',
+      value: currentTrigger,
+      min: 0.70,
+      max: 0.95,
+      step: 0.01,
+      hardMin: 0.1,
+      hardMax: 0.99,
+      defaultValue: FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultTriggerRatio ?? 0.85,
+      isPercent: true,
+      formatValue: (v) => `${Math.round(v * 100)}%`,
+      onPointerDown: () => this.triggerUpdate('beforeChange'),
+      onInput: applyFlareTrigger,
+      onChange: applyFlareTrigger
+    });
+    row.appendChild(triggerCtrl.wrapper);
 
     // 2. Intensity Slider
-    const intensityRow = document.createElement('div');
-    intensityRow.style.display = 'flex';
-    intensityRow.style.flexDirection = 'column';
-    intensityRow.style.gap = '3px';
-    intensityRow.style.minWidth = '0';
-
-    const intensityHeader = document.createElement('div');
-    intensityHeader.style.display = 'flex';
-    intensityHeader.style.alignItems = 'center';
-    intensityHeader.style.justifyContent = 'space-between';
-    intensityHeader.style.gap = '8px';
-
-    const intensityLabel = document.createElement('label');
-    intensityLabel.style.fontSize = '11px';
-    intensityLabel.style.color = '#94a3b8';
-    intensityLabel.style.whiteSpace = 'nowrap';
-    intensityLabel.textContent = t('editor.inspector.fields.terminalFlareIntensity')
-      || en?.editor?.inspector?.fields?.terminalFlareIntensity
-      || 'Flare Intensity';
-
     const currentIntensity = (target.terminalFlareIntensity !== undefined && !isNaN(Number(target.terminalFlareIntensity)))
       ? Number(target.terminalFlareIntensity)
       : (FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultIntensity ?? 2.5);
 
-    const intensityVal = document.createElement('span');
-    intensityVal.style.fontSize = '11px';
-    intensityVal.style.color = '#fbbf24';
-    intensityVal.style.fontFamily = 'monospace';
-    intensityVal.style.textAlign = 'right';
-    intensityVal.textContent = `${currentIntensity.toFixed(1)}x`;
-
-    const intensitySlider = document.createElement('input');
-    intensitySlider.type = 'range';
-    intensitySlider.min = '1.0';
-    intensitySlider.max = '4.5';
-    intensitySlider.step = '0.1';
-    intensitySlider.value = currentIntensity.toString();
-    intensitySlider.style.width = '100%';
-    intensitySlider.style.minWidth = '0';
-    intensitySlider.style.margin = '0';
-    intensitySlider.style.cursor = 'pointer';
-
-    intensitySlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 2.5;
-      intensityVal.textContent = `${val.toFixed(1)}x`;
+    const applyFlareIntensity = (val) => {
       if (typeof onBatchUpdate === 'function') {
         onBatchUpdate('terminalFlareIntensity', val);
       } else {
         target.terminalFlareIntensity = val;
       }
       this.triggerUpdate();
-    });
+    };
 
-    intensityHeader.appendChild(intensityLabel);
-    intensityHeader.appendChild(intensityVal);
-    intensityRow.appendChild(intensityHeader);
-    intensityRow.appendChild(intensitySlider);
-    row.appendChild(intensityRow);
+    const intensityCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.terminalFlareIntensity')
+        || en?.editor?.inspector?.fields?.terminalFlareIntensity
+        || 'Flare Intensity',
+      value: currentIntensity,
+      min: 1.0,
+      max: 4.5,
+      step: 0.1,
+      hardMin: 0.5,
+      defaultValue: FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultIntensity ?? 2.5,
+      formatValue: (v) => `${Number(v).toFixed(1)}x`,
+      onPointerDown: () => this.triggerUpdate('beforeChange'),
+      onInput: applyFlareIntensity,
+      onChange: applyFlareIntensity
+    });
+    row.appendChild(intensityCtrl.wrapper);
 
     // 3. Size Multiplier (Growth) Slider
-    const sizeRow = document.createElement('div');
-    sizeRow.style.display = 'flex';
-    sizeRow.style.flexDirection = 'column';
-    sizeRow.style.gap = '3px';
-    sizeRow.style.minWidth = '0';
-
-    const sizeHeader = document.createElement('div');
-    sizeHeader.style.display = 'flex';
-    sizeHeader.style.alignItems = 'center';
-    sizeHeader.style.justifyContent = 'space-between';
-    sizeHeader.style.gap = '8px';
-
-    const sizeLabel = document.createElement('label');
-    sizeLabel.style.fontSize = '11px';
-    sizeLabel.style.color = '#94a3b8';
-    sizeLabel.style.whiteSpace = 'nowrap';
-    sizeLabel.textContent = t('editor.inspector.fields.terminalFlareSizeMultiplier')
-      || en?.editor?.inspector?.fields?.terminalFlareSizeMultiplier
-      || 'Flare Growth';
-
     const currentSize = (target.terminalFlareSizeMultiplier !== undefined && !isNaN(Number(target.terminalFlareSizeMultiplier)))
       ? Number(target.terminalFlareSizeMultiplier)
       : (FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultSizeMultiplier ?? 1.35);
 
-    const sizeVal = document.createElement('span');
-    sizeVal.style.fontSize = '11px';
-    sizeVal.style.color = '#fbbf24';
-    sizeVal.style.fontFamily = 'monospace';
-    sizeVal.style.textAlign = 'right';
-    sizeVal.textContent = `${currentSize.toFixed(2)}x`;
-
-    const sizeSlider = document.createElement('input');
-    sizeSlider.type = 'range';
-    sizeSlider.min = '1.00';
-    sizeSlider.max = '2.20';
-    sizeSlider.step = '0.05';
-    sizeSlider.value = currentSize.toString();
-    sizeSlider.style.width = '100%';
-    sizeSlider.style.minWidth = '0';
-    sizeSlider.style.margin = '0';
-    sizeSlider.style.cursor = 'pointer';
-
-    sizeSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 1.35;
-      sizeVal.textContent = `${val.toFixed(2)}x`;
+    const applyFlareSize = (val) => {
       if (typeof onBatchUpdate === 'function') {
         onBatchUpdate('terminalFlareSizeMultiplier', val);
       } else {
         target.terminalFlareSizeMultiplier = val;
       }
       this.triggerUpdate();
-    });
+    };
 
-    sizeHeader.appendChild(sizeLabel);
-    sizeHeader.appendChild(sizeVal);
-    sizeRow.appendChild(sizeHeader);
-    sizeRow.appendChild(sizeSlider);
-    row.appendChild(sizeRow);
+    const sizeCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.terminalFlareSizeMultiplier')
+        || en?.editor?.inspector?.fields?.terminalFlareSizeMultiplier
+        || 'Flare Growth',
+      value: currentSize,
+      min: 1.00,
+      max: 2.20,
+      step: 0.05,
+      hardMin: 0.5,
+      defaultValue: FIREWORK_CONFIG?.TERMINAL_FLARE?.defaultSizeMultiplier ?? 1.35,
+      formatValue: (v) => `${Number(v).toFixed(2)}x`,
+      onPointerDown: () => this.triggerUpdate('beforeChange'),
+      onInput: applyFlareSize,
+      onChange: applyFlareSize
+    });
+    row.appendChild(sizeCtrl.wrapper);
 
     // 4. Flare Color Row (Random Button + Preset Swatches + Custom Color Input)
     const colorRow = document.createElement('div');
@@ -4283,46 +4143,29 @@ export class PropertyInspector {
     threshWrapper.style.alignItems = 'stretch';
     threshWrapper.style.marginBottom = '12px';
 
-    const threshLabel = document.createElement('label');
-    threshLabel.className = 'inspector-label';
-    threshLabel.style.marginBottom = '6px';
-    threshLabel.textContent =
-      t('editor.inspector.fields.beatThreshold') ||
-      'Do nhay phan tich (1.0 - 2.0)';
+    const initialThresh = event._beatThreshold !== undefined
+      ? Number(event._beatThreshold)
+      : 1.3;
 
-    const sliderContainer = document.createElement('div');
-    sliderContainer.style.display = 'flex';
-    sliderContainer.style.alignItems = 'center';
-    sliderContainer.style.gap = '10px';
-
-    const threshSlider = document.createElement('input');
-    threshSlider.type = 'range';
-    threshSlider.min = '1.0';
-    threshSlider.max = '2.0';
-    threshSlider.step = '0.05';
-    threshSlider.value =
-      event._beatThreshold !== undefined
-        ? event._beatThreshold
-        : '1.3';
-    threshSlider.style.flex = '1';
-
-    const threshValSpan = document.createElement('span');
-    threshValSpan.textContent = threshSlider.value;
-    threshValSpan.style.fontFamily = 'monospace';
-    threshValSpan.style.width = '30px';
-
-    threshSlider.addEventListener(
-      'input',
-      () => {
-        threshValSpan.textContent = threshSlider.value;
-        event._beatThreshold = parseFloat(threshSlider.value);
+    const threshCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.beatThreshold') || 'Beat Threshold',
+      value: initialThresh,
+      min: 1.0,
+      max: 2.0,
+      step: 0.05,
+      hardMin: 0.5,
+      hardMax: 5.0,
+      defaultValue: 1.3,
+      formatValue: (v) => Number(v).toFixed(2),
+      onInput: (val) => {
+        event._beatThreshold = val;
+      },
+      onChange: (val) => {
+        event._beatThreshold = val;
       }
-    );
-
-    sliderContainer.appendChild(threshSlider);
-    sliderContainer.appendChild(threshValSpan);
-    threshWrapper.appendChild(threshLabel);
-    threshWrapper.appendChild(sliderContainer);
+    });
+    const threshSlider = threshCtrl.slider;
+    threshWrapper.appendChild(threshCtrl.wrapper);
     parent.appendChild(threshWrapper);
 
     const btnContainer = document.createElement('div');
@@ -4468,6 +4311,32 @@ export class PropertyInspector {
           }
           this.triggerUpdate();
         },
+        onBatchTransformChange: (patches, isFinal) => {
+          const event = this.selectedEvent;
+          if (!event || !Array.isArray(event.stages) || !Array.isArray(patches) || patches.length === 0) {
+            return;
+          }
+          if (isFinal) {
+            this.triggerUpdate('beforeChange');
+          }
+          const targets = this.getBatchTargets().filter(
+            (item) => item && item.type !== 'audio' && item.type !== 'group'
+          );
+          for (const target of targets) {
+            if (!Array.isArray(target.stages)) {
+              continue;
+            }
+            for (const item of patches) {
+              if (!item || !item.patch) continue;
+              const idx = item.stageIdx;
+              if (idx < 0 || idx >= target.stages.length || !target.stages[idx]) {
+                continue;
+              }
+              Object.assign(target.stages[idx], item.patch);
+            }
+          }
+          this.triggerUpdate();
+        },
         onClose: () => {
           this.render();
         }
@@ -4482,6 +4351,8 @@ export class PropertyInspector {
 
     const {
       showExpandButton = true,
+      showCenterOffset = false,
+      onApplyArrangement = null,
       onStageMutated = null,
       onRefreshUi = null
     } = options;
@@ -4725,45 +4596,6 @@ export class PropertyInspector {
         ]
       },
       {
-        key: 'satellite',
-        label: t('editor.inspector.options.templates.satellite') || 'Satellite Star Cluster',
-        mode: 'satellite',
-        stages: [
-          {
-            shapeType: 'sphere',
-            dynamicsType: 'standard',
-            color: '#ff2255',
-            delay: 0.0,
-            scale: 1.0,
-            effects: ['strobe']
-          },
-          {
-            shapeType: 'star',
-            dynamicsType: 'standard',
-            color: '#00e5ff',
-            delay: 0.35,
-            scale: 0.85,
-            effects: ['glitter-strobe']
-          },
-          {
-            shapeType: 'star',
-            dynamicsType: 'flow',
-            color: '#ffd700',
-            delay: 0.70,
-            scale: 0.70,
-            effects: ['crackle']
-          },
-          {
-            shapeType: 'sphere',
-            dynamicsType: 'crossette',
-            color: '#cc44ff',
-            delay: 1.05,
-            scale: 0.55,
-            effects: ['crossette']
-          }
-        ]
-      },
-      {
         key: 'ghost',
         label: t('editor.inspector.options.templates.ghost') || 'Ghost Strobe Symphony',
         mode: 'concentric',
@@ -4894,79 +4726,7 @@ export class PropertyInspector {
     templateWrapper.appendChild(templateSelect);
     container.appendChild(templateWrapper);
 
-    // 2. Nesting Mode Segmented Buttons
-    const modeWrapper = document.createElement('div');
-    modeWrapper.style.display = 'flex';
-    modeWrapper.style.flexDirection = 'column';
-    modeWrapper.style.gap = '4px';
-
-    const modeLabel = document.createElement('label');
-    modeLabel.className = 'inspector-label';
-    modeLabel.textContent =
-      t('editor.inspector.fields.nestingMode') ||
-      'Nesting Pattern';
-    this.attachLabelTooltip(modeLabel, 'nestingMode');
-
-    const modeButtonGroup = document.createElement('div');
-    modeButtonGroup.style.display = 'grid';
-    modeButtonGroup.style.gridTemplateColumns = '1fr 1fr';
-    modeButtonGroup.style.gap = '6px';
-
-    const currentMode = event.nestingMode || 'concentric';
-    const modes = [
-      {
-        key: 'concentric',
-        label: t('editor.inspector.options.nestingMode.concentric') || 'Concentric Time Cascade'
-      },
-      {
-        key: 'satellite',
-        label: t('editor.inspector.options.nestingMode.satellite') || 'Satellite Dispersion'
-      }
-    ];
-
-    modes.forEach(m => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isActive = currentMode === m.key;
-      btn.style.padding = '6px 4px';
-      btn.style.fontSize = '11px';
-      btn.style.borderRadius = '4px';
-      btn.style.cursor = 'pointer';
-      btn.style.border = isActive
-        ? '1px solid #3498db'
-        : '1px solid rgba(255, 255, 255, 0.12)';
-      btn.style.background = isActive
-        ? 'rgba(52, 152, 219, 0.25)'
-        : 'rgba(255, 255, 255, 0.04)';
-      btn.style.color = isActive
-        ? '#ffffff'
-        : '#8a9ba8';
-      btn.style.fontWeight = isActive
-        ? 'bold'
-        : 'normal';
-      btn.textContent = m.label;
-
-      btn.addEventListener(
-        'click',
-        () => {
-          if (event.nestingMode !== m.key) {
-            this.triggerUpdate('beforeChange');
-            mutateNestedTargets((target) => {
-              target.nestingMode = m.key;
-            });
-            this.triggerUpdate();
-            refreshNestedUi();
-          }
-        }
-      );
-      modeButtonGroup.appendChild(btn);
-    });
-
-    modeWrapper.appendChild(modeLabel);
-    modeWrapper.appendChild(modeButtonGroup);
-    container.appendChild(modeWrapper);
-
-    // 2.5 Stage Color Gradient Blend (smoothly interpolate from Stage 1 to Last Stage)
+    // 2. Stage Color Gradient Blend (smoothly interpolate from Stage 1 to Last Stage)
     const canBlendGradient = stages.length >= 3;
     const firstStageColor = stages[0]?.color || '#ff4444';
     const lastStageColor = stages[stages.length - 1]?.color || '#ffd700';
@@ -5042,6 +4802,125 @@ export class PropertyInspector {
 
     gradientWrap.appendChild(blendBtn);
     container.appendChild(gradientWrap);
+
+    // 2.5 Stage Arrangement Presets (global across all stages, visible inside expanded detail modal)
+    if (typeof onApplyArrangement === 'function') {
+      const arrangeBox = document.createElement('div');
+      arrangeBox.className = 'nested-stage-arrangement-row';
+      arrangeBox.style.display = 'flex';
+      arrangeBox.style.flexDirection = 'column';
+      arrangeBox.style.gap = '4px';
+
+      const arrangeLbl = document.createElement('label');
+      arrangeLbl.className = 'inspector-label';
+      arrangeLbl.style.fontSize = '10px';
+      arrangeLbl.textContent =
+        t('editor.inspector.nestedPreview.stageArrangement') ||
+        'Stage Arrangement';
+      arrangeBox.appendChild(arrangeLbl);
+
+      const arrangeBtnsRow = document.createElement('div');
+      arrangeBtnsRow.style.display = 'flex';
+      arrangeBtnsRow.style.alignItems = 'center';
+      arrangeBtnsRow.style.gap = '4px';
+
+      const ARRANGEMENT_ITEMS = [
+        {
+          key: 'coaxial',
+          requireMultiple: false,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.coaxial') ||
+            'Coaxial Align',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="22" stroke-dasharray="2 2"/></svg>'
+        },
+        {
+          key: 'orthogonal',
+          requireMultiple: true,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.orthogonal') ||
+            'Orthogonal Cross',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="9"/></svg>'
+        },
+        {
+          key: 'radialFan',
+          requireMultiple: true,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.radialFan') ||
+            'Radial Fan 3D',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="5" ry="9"/><line x1="12" y1="3" x2="12" y2="21"/></svg>'
+        },
+        {
+          key: 'opposing',
+          requireMultiple: true,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.opposing') ||
+            'Opposing Mirror',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 10 A7 7 0 0 1 19 10"/><path d="M19 14 A7 7 0 0 1 5 14"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"/></svg>'
+        },
+        {
+          key: 'axisStack',
+          requireMultiple: true,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.axisStack') ||
+            'Axis Stack',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><ellipse cx="12" cy="12" rx="7" ry="2.5"/><ellipse cx="12" cy="18" rx="7" ry="2.5"/></svg>'
+        },
+        {
+          key: 'concentric',
+          requireMultiple: true,
+          title:
+            t('editor.inspector.nestedPreview.arrangements.concentric') ||
+            'Concentric Ladder',
+          svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="3"/></svg>'
+        }
+      ];
+
+      for (const item of ARRANGEMENT_ITEMS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nested-stage-arrange-btn';
+        btn.dataset.arrangeMode = item.key;
+        btn.title = item.title;
+        if (typeof btn.setAttribute === 'function') {
+          btn.setAttribute('aria-label', item.title);
+        }
+        const isDisabled = item.requireMultiple && stages.length < 2;
+        btn.disabled = isDisabled;
+        btn.style.width = '28px';
+        btn.style.height = '26px';
+        btn.style.padding = '0';
+        btn.style.border = 'none';
+        btn.style.borderRadius = '3px';
+        btn.style.background = 'transparent';
+        btn.style.color = '#94a3b8';
+        btn.style.display = 'inline-flex';
+        btn.style.alignItems = 'center';
+        btn.style.justifyContent = 'center';
+        btn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
+        btn.style.opacity = isDisabled ? '0.35' : '1';
+        btn.style.transition = 'background-color 160ms ease, color 160ms ease';
+        btn.innerHTML = item.svg;
+
+        if (!isDisabled) {
+          btn.addEventListener('mouseenter', () => {
+            btn.style.background = 'rgba(255, 255, 255, 0.08)';
+            btn.style.color = '#00e5ff';
+          });
+          btn.addEventListener('mouseleave', () => {
+            btn.style.background = 'transparent';
+            btn.style.color = '#94a3b8';
+          });
+          btn.addEventListener('click', () => {
+            onApplyArrangement(item.key);
+          });
+        }
+
+        arrangeBtnsRow.appendChild(btn);
+      }
+
+      arrangeBox.appendChild(arrangeBtnsRow);
+      container.appendChild(arrangeBox);
+    }
 
     // 3. Stage Tabs Bar
     const tabsWrapper = document.createElement('div');
@@ -5154,64 +5033,7 @@ export class PropertyInspector {
 
     container.appendChild(tabsWrapper);
 
-    // 4. Visual Cascade Timeline Strip
-    const stageDelays = stages.map(s => (typeof s.delay === 'number' ? s.delay : 0));
-    const maxDelayVal = Math.max(2.0, Math.max(...stageDelays) + 0.3);
-
-    const timelineStrip = document.createElement('div');
-    timelineStrip.style.position = 'relative';
-    timelineStrip.style.height = '24px';
-    timelineStrip.style.background = 'rgba(0, 0, 0, 0.4)';
-    timelineStrip.style.border = '1px solid rgba(255, 255, 255, 0.08)';
-    timelineStrip.style.borderRadius = '4px';
-    timelineStrip.style.display = 'flex';
-    timelineStrip.style.alignItems = 'center';
-    timelineStrip.style.padding = '0 6px';
-
-    // Grid ticks on strip
-    for (let s = 0.5; s <= maxDelayVal; s += 0.5) {
-      const tick = document.createElement('div');
-      tick.style.position = 'absolute';
-      tick.style.left = `${(s / maxDelayVal) * 94 + 3}%`;
-      tick.style.top = '0';
-      tick.style.bottom = '0';
-      tick.style.width = '1px';
-      tick.style.background = 'rgba(255, 255, 255, 0.05)';
-      timelineStrip.appendChild(tick);
-    }
-
-    stages.forEach((stage, idx) => {
-      const pip = document.createElement('div');
-      const isSelected = idx === this.activeStageIndex;
-      const sDelay = typeof stage.delay === 'number' ? stage.delay : 0;
-      const leftPercent = Math.min(94, Math.max(3, (sDelay / maxDelayVal) * 94 + 3));
-
-      pip.style.position = 'absolute';
-      pip.style.left = `${leftPercent}%`;
-      pip.style.transform = 'translateX(-50%)';
-      pip.style.width = isSelected ? '14px' : '10px';
-      pip.style.height = isSelected ? '14px' : '10px';
-      pip.style.borderRadius = '50%';
-      pip.style.background = stage.color || '#ff4400';
-      pip.style.border = isSelected ? '2px solid #ffffff' : '1px solid rgba(0, 0, 0, 0.6)';
-      pip.style.boxShadow = isSelected ? `0 0 8px ${stage.color || '#3498db'}` : 'none';
-      pip.style.cursor = 'pointer';
-      pip.style.zIndex = isSelected ? '2' : '1';
-      pip.title = `Stage ${idx + 1} (${sDelay.toFixed(2)}s)`;
-
-      pip.addEventListener(
-        'click',
-        () => {
-          this.activeStageIndex = idx;
-          refreshNestedUi();
-        }
-      );
-      timelineStrip.appendChild(pip);
-    });
-
-    container.appendChild(timelineStrip);
-
-    // 5. Active Stage Editor Card
+    // 4. Active Stage Editor Card
     const currentIdx = this.activeStageIndex;
     const stage = stages[currentIdx];
 
@@ -5247,6 +5069,7 @@ export class PropertyInspector {
       title.style.fontWeight = 'bold';
       title.style.fontSize = '12px';
       title.style.color = '#ffffff';
+      title.style.whiteSpace = 'nowrap';
       title.textContent = `${t('editor.inspector.fields.stage') || 'Stage'} ${currentIdx + 1} / ${stages.length}`;
 
       titleGroup.appendChild(colorSwatch);
@@ -5255,21 +5078,41 @@ export class PropertyInspector {
 
       const actionGroup = document.createElement('div');
       actionGroup.style.display = 'flex';
-      actionGroup.style.gap = '4px';
+      actionGroup.style.alignItems = 'center';
+      actionGroup.style.gap = '2px';
 
-      // Duplicate Stage
+      // Duplicate Stage (flat icon button)
       if (stages.length < MAX_NESTED_STAGES) {
         const dupBtn = document.createElement('button');
         dupBtn.type = 'button';
-        dupBtn.style.background = 'rgba(255, 255, 255, 0.06)';
-        dupBtn.style.border = '1px solid rgba(255, 255, 255, 0.12)';
-        dupBtn.style.color = '#c2cbd2';
+        const dupLabel =
+          t('editor.inspector.fields.duplicateStage') || 'Duplicate Stage';
+        dupBtn.title = dupLabel;
+        if (typeof dupBtn.setAttribute === 'function') {
+          dupBtn.setAttribute('aria-label', dupLabel);
+        }
+        dupBtn.style.width = '26px';
+        dupBtn.style.height = '26px';
+        dupBtn.style.padding = '0';
+        dupBtn.style.border = 'none';
         dupBtn.style.borderRadius = '3px';
-        dupBtn.style.padding = '2px 6px';
-        dupBtn.style.fontSize = '10px';
+        dupBtn.style.background = 'transparent';
+        dupBtn.style.color = '#94a3b8';
+        dupBtn.style.display = 'inline-flex';
+        dupBtn.style.alignItems = 'center';
+        dupBtn.style.justifyContent = 'center';
         dupBtn.style.cursor = 'pointer';
-        dupBtn.textContent = t('editor.inspector.fields.duplicateStage') || 'Duplicate';
-        dupBtn.title = t('editor.inspector.fields.duplicateStage') || 'Duplicate Stage';
+        dupBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+        dupBtn.innerHTML =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        dupBtn.addEventListener('mouseenter', () => {
+          dupBtn.style.background = 'rgba(255, 255, 255, 0.08)';
+          dupBtn.style.color = '#00e5ff';
+        });
+        dupBtn.addEventListener('mouseleave', () => {
+          dupBtn.style.background = 'transparent';
+          dupBtn.style.color = '#94a3b8';
+        });
 
         dupBtn.addEventListener(
           'click',
@@ -5297,19 +5140,38 @@ export class PropertyInspector {
         actionGroup.appendChild(dupBtn);
       }
 
-      // Delete Stage
+      // Delete Stage (flat icon button)
       if (stages.length > 2) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.style.background = 'rgba(231, 76, 60, 0.15)';
-        delBtn.style.border = '1px solid rgba(231, 76, 60, 0.3)';
-        delBtn.style.color = '#ff6b6b';
+        const delLabel =
+          t('editor.inspector.fields.removeStage') || 'Delete Stage';
+        delBtn.title = delLabel;
+        if (typeof delBtn.setAttribute === 'function') {
+          delBtn.setAttribute('aria-label', delLabel);
+        }
+        delBtn.style.width = '26px';
+        delBtn.style.height = '26px';
+        delBtn.style.padding = '0';
+        delBtn.style.border = 'none';
         delBtn.style.borderRadius = '3px';
-        delBtn.style.padding = '2px 6px';
-        delBtn.style.fontSize = '10px';
+        delBtn.style.background = 'transparent';
+        delBtn.style.color = '#94a3b8';
+        delBtn.style.display = 'inline-flex';
+        delBtn.style.alignItems = 'center';
+        delBtn.style.justifyContent = 'center';
         delBtn.style.cursor = 'pointer';
-        delBtn.textContent = t('editor.inspector.fields.removeStage') || 'Delete';
-        delBtn.title = t('editor.inspector.fields.removeStage') || 'Delete Stage';
+        delBtn.style.transition = 'background-color 160ms ease, color 160ms ease';
+        delBtn.innerHTML =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+        delBtn.addEventListener('mouseenter', () => {
+          delBtn.style.background = 'rgba(231, 76, 60, 0.16)';
+          delBtn.style.color = '#ff6b6b';
+        });
+        delBtn.addEventListener('mouseleave', () => {
+          delBtn.style.background = 'transparent';
+          delBtn.style.color = '#94a3b8';
+        });
 
         delBtn.addEventListener(
           'click',
@@ -5384,96 +5246,41 @@ export class PropertyInspector {
         card,
         {
           renderContextControls: (targetCard) => {
-            // Burst Delay Slider & Number
-            const delayWrapper = document.createElement('div');
-            delayWrapper.style.display = 'flex';
-            delayWrapper.style.flexDirection = 'column';
-            delayWrapper.style.gap = '2px';
-
-            const delayHeader = document.createElement('div');
-            delayHeader.style.display = 'flex';
-            delayHeader.style.justifyContent = 'space-between';
-
-            const delayLbl = document.createElement('label');
-            delayLbl.className = 'inspector-label';
-            delayLbl.style.fontSize = '10px';
-            delayLbl.textContent =
-              t('editor.inspector.fields.delay') ||
-              'Burst Delay';
-            this.attachLabelTooltip(delayLbl, 'delay');
-
-            const delayValText = document.createElement('span');
-            delayValText.style.fontSize = '11px';
-            delayValText.style.color = '#3498db';
-            delayValText.textContent = `${(stage.delay || 0).toFixed(2)}s`;
-
-            delayHeader.appendChild(delayLbl);
-            delayHeader.appendChild(delayValText);
-            delayWrapper.appendChild(delayHeader);
-
-            const delayInputRow = document.createElement('div');
-            delayInputRow.style.display = 'flex';
-            delayInputRow.style.alignItems = 'center';
-            delayInputRow.style.gap = '8px';
-
-            const delaySlider = document.createElement('input');
-            delaySlider.type = 'range';
-            delaySlider.min = '0';
-            delaySlider.max = '3';
-            delaySlider.step = '0.05';
-            delaySlider.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
-            delaySlider.style.flex = '1';
-            delaySlider.style.minWidth = '0';
-
-            const delayNum = document.createElement('input');
-            delayNum.type = 'number';
-            delayNum.className = 'inspector-input';
-            delayNum.style.width = '60px';
-            delayNum.style.fontSize = '11px';
-            delayNum.step = '0.05';
-            delayNum.min = '0';
-            delayNum.max = '3';
-            delayNum.value = stage.delay !== undefined ? stage.delay : (currentIdx * 0.45);
-
-            delaySlider.addEventListener(
-              'input',
-              (e) => {
-                const val = parseFloat(e.target.value) || 0;
+            // Burst Delay Slider
+            const initialDelay = stage.delay !== undefined ? Number(stage.delay) : (currentIdx * 0.45);
+            const delayCtrl = createInspectorSlider({
+              label: t('editor.inspector.fields.delay') || 'Burst Delay',
+              value: initialDelay,
+              min: 0,
+              max: 3,
+              step: 0.05,
+              hardMin: 0,
+              defaultValue: currentIdx * 0.45,
+              formatValue: (v) => `${Number(v).toFixed(2)}s`,
+              onPointerDown: () => this.triggerUpdate('beforeChange'),
+              onInput: (val) => {
                 mutateActiveStageTargets(
                   currentIdx,
                   (targetStage) => {
                     targetStage.delay = val;
                   }
                 );
-                delayNum.value = val;
-                delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
                 notifyStageMutated();
-              }
-            );
-
-            delayNum.addEventListener(
-              'change',
-              (e) => {
-                const val = parseFloat(e.target.value) || 0;
-                this.triggerUpdate('beforeChange');
+              },
+              onChange: (val) => {
                 mutateActiveStageTargets(
                   currentIdx,
                   (targetStage) => {
                     targetStage.delay = val;
                   }
                 );
-                delaySlider.value = val;
-                delayValText.textContent = `${val.toFixed(2)}s`;
                 this.triggerUpdate();
                 refreshNestedUi();
               }
-            );
-
-            delayInputRow.appendChild(delaySlider);
-            delayInputRow.appendChild(delayNum);
-            delayWrapper.appendChild(delayInputRow);
-            targetCard.appendChild(delayWrapper);
+            });
+            this.attachLabelTooltip(delayCtrl.labelEl, 'delay');
+            targetCard.appendChild(delayCtrl.wrapper);
 
             // Stage Geometry Transform Controls (Offset, Rotation, Axis Scale)
             const geomBox = document.createElement('div');
@@ -5515,9 +5322,11 @@ export class PropertyInspector {
               mutateActiveStageTargets(
                 currentIdx,
                 (targetStage) => {
-                  targetStage.offsetX = 0;
-                  targetStage.offsetY = 0;
-                  targetStage.offsetZ = 0;
+                  if (showCenterOffset) {
+                    targetStage.offsetX = 0;
+                    targetStage.offsetY = 0;
+                    targetStage.offsetZ = 0;
+                  }
                   targetStage.rotX = 0;
                   targetStage.rotY = 0;
                   targetStage.rotZ = 0;
@@ -5614,14 +5423,16 @@ export class PropertyInspector {
               geomBox.appendChild(rowWrap);
             };
 
-            addTripleRow(
-              t('editor.inspector.nestedPreview.offset') || 'Center Offset',
-              [
-                { axis: 'X', key: 'offsetX', min: -2, max: 2, step: 0.05, defaultVal: 0 },
-                { axis: 'Y', key: 'offsetY', min: -2, max: 2, step: 0.05, defaultVal: 0 },
-                { axis: 'Z', key: 'offsetZ', min: -2, max: 2, step: 0.05, defaultVal: 0 }
-              ]
-            );
+            if (showCenterOffset) {
+              addTripleRow(
+                t('editor.inspector.nestedPreview.offset') || 'Center Offset',
+                [
+                  { axis: 'X', key: 'offsetX', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                  { axis: 'Y', key: 'offsetY', min: -2, max: 2, step: 0.05, defaultVal: 0 },
+                  { axis: 'Z', key: 'offsetZ', min: -2, max: 2, step: 0.05, defaultVal: 0 }
+                ]
+              );
+            }
             addTripleRow(
               t('editor.inspector.nestedPreview.rotation') || 'Rotation Degrees',
               [
@@ -5958,108 +5769,66 @@ export class PropertyInspector {
 
       // Section A: Activation Parameters (Ratio, Timing, Mode)
       // 1. Particle Ratio Slider for this child
-      const ratioWrapper = document.createElement('div');
-      ratioWrapper.style.display = 'flex';
-      ratioWrapper.style.flexDirection = 'column';
-      ratioWrapper.style.gap = '2px';
-
-      const ratioHeader = document.createElement('div');
-      ratioHeader.style.display = 'flex';
-      ratioHeader.style.justifyContent = 'space-between';
-
-      const ratioLbl = document.createElement('label');
-      ratioLbl.className = 'inspector-label';
-      ratioLbl.style.fontSize = '10px';
-      ratioLbl.textContent = t('editor.inspector.fields.secondBurstRatio') || 'Particle Ratio';
-      this.attachLabelTooltip(ratioLbl, 'secondBurstRatio');
-
       const currentRatio = typeof activeChild.ratio === 'number' ? activeChild.ratio : 0.20;
-      const ratioValText = document.createElement('span');
-      ratioValText.style.fontSize = '11px';
-      ratioValText.style.color = '#3498db';
-      ratioValText.textContent = `${Math.round(currentRatio * 100)}%`;
-
-      ratioHeader.appendChild(ratioLbl);
-      ratioHeader.appendChild(ratioValText);
-      ratioWrapper.appendChild(ratioHeader);
-
-      const ratioSlider = document.createElement('input');
-      ratioSlider.type = 'range';
-      ratioSlider.min = '0.05';
-      ratioSlider.max = '0.80';
-      ratioSlider.step = '0.05';
-      ratioSlider.value = currentRatio;
-      ratioSlider.style.width = '100%';
-
       let isSlidingRatio = false;
-      ratioSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value) || 0.20;
-        this.mutateBatchSecondBurstChild((child) => {
-          child.ratio = val;
-        }, { skipBeforeChange: isSlidingRatio });
-        isSlidingRatio = true;
-        ratioValText.textContent = `${Math.round(val * 100)}%`;
+      const ratioCtrl = createInspectorSlider({
+        label: t('editor.inspector.fields.secondBurstRatio') || 'Particle Ratio',
+        value: currentRatio,
+        min: 0.05,
+        max: 0.80,
+        step: 0.05,
+        hardMin: 0.01,
+        hardMax: 1.0,
+        defaultValue: 0.20,
+        isPercent: true,
+        formatValue: (v) => `${Math.round(v * 100)}%`,
+        onInput: (val) => {
+          this.mutateBatchSecondBurstChild((child) => {
+            child.ratio = val;
+          }, { skipBeforeChange: isSlidingRatio });
+          isSlidingRatio = true;
+        },
+        onChange: (val) => {
+          this.mutateBatchSecondBurstChild((child) => {
+            child.ratio = val;
+          }, { skipBeforeChange: isSlidingRatio });
+          isSlidingRatio = false;
+          this.render();
+        }
       });
-
-      ratioSlider.addEventListener('change', () => {
-        isSlidingRatio = false;
-        this.render();
-      });
-
-      ratioWrapper.appendChild(ratioSlider);
-      card.appendChild(ratioWrapper);
+      this.attachLabelTooltip(ratioCtrl.labelEl, 'secondBurstRatio');
+      card.appendChild(ratioCtrl.wrapper);
 
       // 2. Trigger Timing Slider for this child
-      const timingWrapper = document.createElement('div');
-      timingWrapper.style.display = 'flex';
-      timingWrapper.style.flexDirection = 'column';
-      timingWrapper.style.gap = '2px';
-
-      const timingHeader = document.createElement('div');
-      timingHeader.style.display = 'flex';
-      timingHeader.style.justifyContent = 'space-between';
-
-      const timingLbl = document.createElement('label');
-      timingLbl.className = 'inspector-label';
-      timingLbl.style.fontSize = '10px';
-      timingLbl.textContent = t('editor.inspector.fields.secondBurstTiming') || 'Trigger Timing';
-      this.attachLabelTooltip(timingLbl, 'secondBurstTiming');
-
       const currentTiming = typeof activeChild.triggerTiming === 'number' ? activeChild.triggerTiming : 0.50;
-      const timingValText = document.createElement('span');
-      timingValText.style.fontSize = '11px';
-      timingValText.style.color = '#3498db';
-      timingValText.textContent = `${Math.round(currentTiming * 100)}%`;
-
-      timingHeader.appendChild(timingLbl);
-      timingHeader.appendChild(timingValText);
-      timingWrapper.appendChild(timingHeader);
-
-      const timingSlider = document.createElement('input');
-      timingSlider.type = 'range';
-      timingSlider.min = '0.15';
-      timingSlider.max = '0.85';
-      timingSlider.step = '0.05';
-      timingSlider.value = currentTiming;
-      timingSlider.style.width = '100%';
-
       let isSlidingTiming = false;
-      timingSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value) || 0.50;
-        this.mutateBatchSecondBurstChild((child) => {
-          child.triggerTiming = val;
-        }, { skipBeforeChange: isSlidingTiming });
-        isSlidingTiming = true;
-        timingValText.textContent = `${Math.round(val * 100)}%`;
+      const timingCtrl = createInspectorSlider({
+        label: t('editor.inspector.fields.secondBurstTiming') || 'Trigger Timing',
+        value: currentTiming,
+        min: 0.15,
+        max: 0.85,
+        step: 0.05,
+        hardMin: 0.05,
+        hardMax: 0.99,
+        defaultValue: 0.50,
+        isPercent: true,
+        formatValue: (v) => `${Math.round(v * 100)}%`,
+        onInput: (val) => {
+          this.mutateBatchSecondBurstChild((child) => {
+            child.triggerTiming = val;
+          }, { skipBeforeChange: isSlidingTiming });
+          isSlidingTiming = true;
+        },
+        onChange: (val) => {
+          this.mutateBatchSecondBurstChild((child) => {
+            child.triggerTiming = val;
+          }, { skipBeforeChange: isSlidingTiming });
+          isSlidingTiming = false;
+          this.render();
+        }
       });
-
-      timingSlider.addEventListener('change', () => {
-        isSlidingTiming = false;
-        this.render();
-      });
-
-      timingWrapper.appendChild(timingSlider);
-      card.appendChild(timingWrapper);
+      this.attachLabelTooltip(timingCtrl.labelEl, 'secondBurstTiming');
+      card.appendChild(timingCtrl.wrapper);
 
       // 3. Distribution Mode Segmented Buttons for this child
       const modeWrapper = document.createElement('div');

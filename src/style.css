@@ -1155,8 +1155,8 @@ code {
 .inspector-slider-value {
   font-size: 11px;
   font-weight: 600;
-  color: #3498db;
-  background: rgba(52, 152, 219, 0.12);
+  color: #5dade2;
+  background: rgba(52, 152, 219, 0.18);
   padding: 1px 6px;
   border-radius: 4px;
   font-family: monospace;
@@ -1170,8 +1170,8 @@ code {
   transition: all 0.15s ease;
 }
 .inspector-slider-value:hover {
-  background: rgba(52, 152, 219, 0.22);
-  border-color: rgba(52, 152, 219, 0.4);
+  background: rgba(52, 152, 219, 0.28);
+  border-color: rgba(52, 152, 219, 0.45);
 }
 .inspector-slider-value:focus {
   background: rgba(18, 28, 40, 0.95);
@@ -1184,7 +1184,7 @@ code {
   height: 6px;
   -webkit-appearance: none;
   appearance: none;
-  background: #1e2630;
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 3px;
   outline: none;
   margin: 6px 0 2px 0;
@@ -1192,7 +1192,7 @@ code {
   transition: background 0.15s ease;
 }
 .inspector-slider:hover {
-  background: #2a3644;
+  background: rgba(255, 255, 255, 0.26);
 }
 .inspector-slider::-webkit-slider-thumb {
   -webkit-appearance: none;

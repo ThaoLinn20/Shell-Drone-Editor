@@ -6,6 +6,7 @@ import {
 import { CustomSelect } from '../CustomSelect.js';
 import { EffectPreviewTooltip } from '../EffectPreviewTooltip.js';
 import { PREVIEW_CATEGORIES } from '../../config/effectPreviews.js';
+import { createInspectorSlider } from './InspectorSliderHelper.js';
 
 export const COMPOSITION_COLOR_PALETTE = [
   { key: 'red', hex: '#ff3333' },
@@ -212,54 +213,40 @@ export class InspectorCompositionEditor {
     wrapper.style.flexDirection = 'column';
     wrapper.style.gap = '2px';
 
-    const header = document.createElement('div');
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-
-    const lbl = document.createElement('label');
-    lbl.className = 'inspector-label';
-    lbl.style.fontSize = '10px';
-    lbl.textContent = t('editor.inspector.fields.cascadeRings') || 'Ring Count';
-
-    const valText = document.createElement('span');
-    valText.style.fontSize = '11px';
-    valText.style.color = '#3498db';
-    valText.textContent = `${Math.round(currentRings)}`;
-
-    header.appendChild(lbl);
-    header.appendChild(valText);
-    wrapper.appendChild(header);
-
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = '3';
-    slider.max = '16';
-    slider.step = '1';
-    slider.value = Math.max(
-      3,
-      Math.min(16, Math.round(currentRings))
-    );
-    slider.style.width = '100%';
-    slider.style.minWidth = '0';
-
     let isSliding = false;
-    slider.addEventListener('input', (e) => {
-      const val = parseInt(e.target.value, 10) || 5;
-      this.adapter.mutate(
-        (item) => {
-          item.ringCount = val;
-        },
-        { skipBeforeChange: isSliding }
-      );
-      isSliding = true;
-      valText.textContent = `${val}`;
-    });
-    slider.addEventListener('change', () => {
-      isSliding = false;
+    const ringCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.cascadeRings') || 'Ring Count',
+      value: Math.round(currentRings),
+      min: 3,
+      max: 16,
+      step: 1,
+      hardMin: 3,
+      hardMax: 32,
+      defaultValue: 5,
+      formatValue: (v) => `${Math.round(v)}`,
+      onInput: (val) => {
+        const rounded = Math.round(val) || 5;
+        this.adapter.mutate(
+          (item) => {
+            item.ringCount = rounded;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = true;
+      },
+      onChange: (val) => {
+        const rounded = Math.round(val) || 5;
+        this.adapter.mutate(
+          (item) => {
+            item.ringCount = rounded;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = false;
+      }
     });
 
-    wrapper.appendChild(slider);
-    card.appendChild(wrapper);
+    card.appendChild(ringCtrl.wrapper);
   }
 
   /**
@@ -301,60 +288,41 @@ export class InspectorCompositionEditor {
     wordWrap.appendChild(wordInput);
     textRow.appendChild(wordWrap);
 
-    const scaleWrap = document.createElement('div');
-    scaleWrap.style.display = 'flex';
-    scaleWrap.style.flexDirection = 'column';
-    scaleWrap.style.gap = '2px';
-
-    const scaleHeader = document.createElement('div');
-    scaleHeader.style.display = 'flex';
-    scaleHeader.style.justifyContent = 'space-between';
-
-    const scaleLbl = document.createElement('label');
-    scaleLbl.className = 'inspector-label';
-    scaleLbl.style.fontSize = '10px';
-    scaleLbl.textContent = t('editor.inspector.fields.textScale') || 'Text Scale';
-
     const currentTextScale = target.textScale !== undefined
       ? Number(target.textScale)
       : 1.0;
 
-    const scaleValText = document.createElement('span');
-    scaleValText.style.fontSize = '11px';
-    scaleValText.style.color = '#3498db';
-    scaleValText.textContent = `${currentTextScale.toFixed(1)}x`;
-
-    scaleHeader.appendChild(scaleLbl);
-    scaleHeader.appendChild(scaleValText);
-    scaleWrap.appendChild(scaleHeader);
-
-    const scaleSlider = document.createElement('input');
-    scaleSlider.type = 'range';
-    scaleSlider.min = '0.3';
-    scaleSlider.max = '3.0';
-    scaleSlider.step = '0.1';
-    scaleSlider.value = String(currentTextScale);
-    scaleSlider.style.width = '100%';
-    scaleSlider.style.minWidth = '0';
-
     let isSliding = false;
-    scaleSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 1.0;
-      this.adapter.mutate(
-        (item) => {
-          item.textScale = val;
-        },
-        { skipBeforeChange: isSliding }
-      );
-      isSliding = true;
-      scaleValText.textContent = `${val.toFixed(1)}x`;
-    });
-    scaleSlider.addEventListener('change', () => {
-      isSliding = false;
+    const textScaleCtrl = createInspectorSlider({
+      label: t('editor.inspector.fields.textScale') || 'Text Scale',
+      value: currentTextScale,
+      min: 0.3,
+      max: 3.0,
+      step: 0.1,
+      hardMin: 0.1,
+      defaultValue: 1.0,
+      formatValue: (v) => `${Number(v).toFixed(1)}x`,
+      onInput: (val) => {
+        this.adapter.mutate(
+          (item) => {
+            item.textScale = val;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = true;
+      },
+      onChange: (val) => {
+        this.adapter.mutate(
+          (item) => {
+            item.textScale = val;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = false;
+      }
     });
 
-    scaleWrap.appendChild(scaleSlider);
-    textRow.appendChild(scaleWrap);
+    textRow.appendChild(textScaleCtrl.wrapper);
     card.appendChild(textRow);
   }
 
@@ -613,104 +581,40 @@ export class InspectorCompositionEditor {
     wrapper.style.flexDirection = 'column';
     wrapper.style.gap = '2px';
 
-    const header = document.createElement('div');
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-
-    const lbl = document.createElement('label');
-    lbl.className = 'inspector-label';
-    lbl.style.fontSize = '10px';
-    lbl.textContent = cfg.label;
-
-    const valText = document.createElement('span');
-    if (cfg.textClass) {
-      valText.className = cfg.textClass;
-    }
-    valText.style.fontSize = '11px';
-    valText.style.color = '#3498db';
-    valText.textContent = `${cfg.value.toFixed(2)}x`;
-
-    header.appendChild(lbl);
-    header.appendChild(valText);
-    wrapper.appendChild(header);
-
-    const inputRow = document.createElement('div');
-    inputRow.style.display = 'flex';
-    inputRow.style.alignItems = 'center';
-    inputRow.style.gap = '8px';
-
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    if (cfg.sliderClass) {
-      slider.className = cfg.sliderClass;
-    }
-    slider.min = cfg.minStr || String(cfg.min);
-    slider.max = cfg.maxStr || String(cfg.max);
-    slider.step = String(cfg.step);
-    slider.value = Math.max(cfg.min, Math.min(cfg.max, cfg.value));
-    slider.style.flex = '1';
-    slider.style.minWidth = '0';
-
-    let numInput = null;
-    if (cfg.withNumberInput) {
-      numInput = document.createElement('input');
-      numInput.type = 'number';
-      numInput.className = cfg.inputClass || 'inspector-input';
-      numInput.style.width = '60px';
-      numInput.style.fontSize = '11px';
-      numInput.step = String(cfg.step);
-      numInput.min = cfg.hardMinStr || String(cfg.hardMin);
-      numInput.max = cfg.hardMaxStr || String(cfg.hardMax);
-      numInput.value = cfg.value;
-    }
-
     let isSliding = false;
-    slider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || cfg.defaultValue;
-      this.adapter.mutate(
-        (item) => {
-          item[cfg.propKey] = val;
-        },
-        { skipBeforeChange: isSliding }
-      );
-      isSliding = true;
-      if (numInput) {
-        numInput.value = val;
+    const ctrl = createInspectorSlider({
+      label: cfg.label,
+      value: cfg.value,
+      min: cfg.minStr || String(cfg.min),
+      max: cfg.maxStr || String(cfg.max),
+      step: String(cfg.step),
+      hardMin: cfg.hardMin,
+      hardMax: cfg.hardMax !== undefined ? cfg.hardMax : Infinity,
+      defaultValue: cfg.defaultValue,
+      formatValue: (v) => `${Number(v).toFixed(2)}x`,
+      sliderClass: cfg.sliderClass || '',
+      badgeClass: [cfg.textClass, cfg.inputClass].filter(Boolean).join(' '),
+      onInput: (val) => {
+        this.adapter.mutate(
+          (item) => {
+            item[cfg.propKey] = val;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = true;
+      },
+      onChange: (val) => {
+        this.adapter.mutate(
+          (item) => {
+            item[cfg.propKey] = val;
+          },
+          { skipBeforeChange: isSliding }
+        );
+        isSliding = false;
       }
-      valText.textContent = `${val.toFixed(2)}x`;
     });
 
-    slider.addEventListener('change', () => {
-      isSliding = false;
-    });
-
-    inputRow.appendChild(slider);
-
-    if (numInput) {
-      numInput.addEventListener('change', (e) => {
-        let val = parseFloat(e.target.value);
-        if (isNaN(val)) {
-          val = cfg.defaultValue;
-        }
-        val = Math.max(
-          cfg.hardMin,
-          val
-        );
-        this.adapter.mutate((item) => {
-          item[cfg.propKey] = val;
-        });
-        slider.value = Math.max(
-          cfg.min,
-          Math.min(cfg.max, val)
-        );
-        numInput.value = val;
-        valText.textContent = `${val.toFixed(2)}x`;
-      });
-      inputRow.appendChild(numInput);
-    }
-
-    wrapper.appendChild(inputRow);
-    card.appendChild(wrapper);
+    card.appendChild(ctrl.wrapper);
   }
 
   /**

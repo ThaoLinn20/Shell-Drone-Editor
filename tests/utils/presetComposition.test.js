@@ -109,4 +109,97 @@ describe('presetComposition round-trip and backward compatibility', () => {
     expect(target.ascentSubShellType).toBe('strobe');
     expect(target.ascentBurstCount).toBe(5);
   });
+
+  it('applies built-in presets from library with full shape, dynamics, modifiers, effects, and clears stale fields', () => {
+    const dirtyEvent = {
+      time: 12,
+      duration: 2.5,
+      type: 'sequence',
+      preset: 'multi_nested',
+      multiNested: true,
+      stages: [{ shapeType: 'star' }],
+      secondBurstEnabled: true,
+      secondBurst: { enabled: true, childShells: [{ preset: 'ring' }] },
+      shapeType: 'star',
+      dynamicsType: 'standard',
+      color: '#ff0000',
+      scaleX: 1.8,
+      rotY: 45,
+      terminalFlare: true,
+      cascadeWave: true,
+      effects: ['strobe', 'crackle']
+    };
+
+    // Apply built-in preset (no composition property, just like PresetRegistry built-in items)
+    applyPresetComposition(dirtyEvent, {
+      id: 'heart',
+      slug: 'heart',
+      isBuiltin: true,
+      composition: null
+    });
+
+    expect(dirtyEvent.preset).toBe('heart');
+    expect(dirtyEvent.type).toBe('sequence');
+    expect(dirtyEvent.shapeType).toBe('heart');
+    expect(dirtyEvent.dynamicsType).toBeDefined();
+    expect(Array.isArray(dirtyEvent.effects)).toBe(true);
+    expect(dirtyEvent.multiNested).toBeUndefined();
+    expect(dirtyEvent.stages).toBeUndefined();
+    expect(dirtyEvent.secondBurst).toBeUndefined();
+    expect(dirtyEvent.secondBurstEnabled).toBeUndefined();
+    expect(dirtyEvent.color).toBeUndefined();
+    expect(dirtyEvent.scaleX).toBeUndefined();
+    expect(dirtyEvent.rotY).toBeUndefined();
+    expect(dirtyEvent.terminalFlare).toBeUndefined();
+    expect(dirtyEvent.cascadeWave).toBeUndefined();
+
+    // Switching to a built-in comet preset switches type to cometsequence
+    applyPresetComposition(dirtyEvent, {
+      id: 'comet_cluster',
+      slug: 'comet_cluster',
+      isBuiltin: true
+    });
+    expect(dirtyEvent.type).toBe('cometsequence');
+    expect(dirtyEvent.shapeType).toBeDefined();
+    expect(dirtyEvent.dynamicsType).toBeDefined();
+
+    // Switching to built-in multi_nested enables multiNested
+    applyPresetComposition(dirtyEvent, {
+      id: 'multi_nested',
+      slug: 'multi_nested',
+      isBuiltin: true
+    });
+    expect(dirtyEvent.type).toBe('sequence');
+    expect(dirtyEvent.multiNested).toBe(true);
+  });
+
+  it('preserves random color (undefined) and 3D shape transforms in extract and apply', () => {
+    const sourceEvent = {
+      type: 'sequence',
+      shapeType: 'ring',
+      dynamicsType: 'willow',
+      scaleX: 1.5,
+      scaleY: 0.8,
+      rotZ: 30
+    };
+
+    const comp = extractPresetComposition(sourceEvent);
+    expect(comp.color).toBeUndefined();
+    expect(comp.scaleX).toBe(1.5);
+    expect(comp.scaleY).toBe(0.8);
+    expect(comp.rotZ).toBe(30);
+
+    const target = {
+      type: 'sequence',
+      color: 'blue',
+      shapeType: 'sphere'
+    };
+    applyPresetComposition(target, { id: 'custom_random_ring', composition: comp });
+    expect(target.color).toBeUndefined();
+    expect(target.shapeType).toBe('ring');
+    expect(target.dynamicsType).toBe('willow');
+    expect(target.scaleX).toBe(1.5);
+    expect(target.scaleY).toBe(0.8);
+    expect(target.rotZ).toBe(30);
+  });
 });

@@ -1,3 +1,5 @@
+import { getTemplateForPreset } from '../factories/FireworkCompositionHelper.js';
+
 const BOOLEAN_EFFECT_KEYS = [
   'pistil',
   'instantBurst',
@@ -82,12 +84,24 @@ const OPTIONAL_SCALAR_KEYS = [
   'nestingMode',
   'cometTrail',
   'ascentSubShellType',
-  'ascentBurstCount'
+  'ascentBurstCount',
+  'scaleX',
+  'scaleY',
+  'scaleZ',
+  'rotX',
+  'rotY',
+  'rotZ'
 ];
 
 const RESETTABLE_KEYS = [
   ...BOOLEAN_EFFECT_KEYS,
   ...OPTIONAL_SCALAR_KEYS,
+  'shapeType',
+  'shape',
+  'dynamicsType',
+  'dynamics',
+  'color',
+  'shellType',
   'scale',
   'shellSize',
   'particleCountMultiplier',
@@ -178,7 +192,9 @@ export function extractPresetComposition(event) {
       : {}),
     shapeType: event.shapeType || event.shape || 'sphere',
     dynamicsType: event.dynamicsType || event.dynamics || 'standard',
-    color: event.color || '#ffaa00',
+    ...(event.color !== undefined && event.color !== null && event.color !== ''
+      ? { color: event.color }
+      : {}),
     shellSize: Number.isFinite(resolvedShellSize) ? resolvedShellSize : 1.0,
     particleCountMultiplier: event.particleCountMultiplier !== undefined
       ? Number(event.particleCountMultiplier)
@@ -212,14 +228,43 @@ export function applyPresetComposition(event, preset) {
   if (!event || typeof event !== 'object' || !preset) return;
   if (event.type !== 'sequence' && event.type !== 'cometsequence') return;
 
-  event.preset = preset.id || preset.slug;
-  if (!preset.composition || typeof preset.composition !== 'object') return;
-
-  const comp = preset.composition;
+  const presetId = preset.id || preset.slug;
+  event.preset = presetId;
 
   for (const key of RESETTABLE_KEYS) {
     delete event[key];
   }
+  delete event._selectedTemplateKey;
+
+  if (!preset.composition || typeof preset.composition !== 'object') {
+    if (presetId === 'multiNested' || presetId === 'multi_nested') {
+      event.multiNested = true;
+    }
+
+    const k = String(presetId || '').toLowerCase();
+    const isCometKey = k === 'comet' || k.startsWith('comet_') || k.includes('comet');
+    if (presetId && isCometKey) {
+      event.type = 'cometsequence';
+    } else if (presetId && presetId !== 'random') {
+      event.type = 'sequence';
+    }
+
+    const template = presetId ? getTemplateForPreset(presetId) : null;
+    if (template) {
+      event.shapeType = template.shape;
+      event.dynamicsType = template.dynamics;
+      event.pistil = Boolean(template.modifiers?.pistil);
+      event.instantBurst = Boolean(template.modifiers?.instantBurst);
+      event.effects = Array.isArray(template.effects)
+        ? deepCloneJson(template.effects)
+        : [];
+    } else {
+      event.effects = [];
+    }
+    return;
+  }
+
+  const comp = preset.composition;
 
   if (comp.eventType === 'sequence' || comp.eventType === 'cometsequence') {
     event.type = comp.eventType;

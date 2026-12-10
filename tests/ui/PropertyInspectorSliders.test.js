@@ -732,6 +732,75 @@ describe('PropertyInspector Sliders and Star Lifetime Multiplier', () => {
       expect(timelineStage2).toBeDefined();
     });
 
+    it('should only render Center Offset when showCenterOffset is enabled for nested detail modal', () => {
+      const mockContainer = createMockElement('div');
+      const onUpdate = vi.fn();
+      const inspector = new PropertyInspector(mockContainer, onUpdate);
+
+      inspector.selectedEvent = {
+        id: 'event-multi-offset',
+        type: 'sequence',
+        preset: 'multi_nested',
+        multiNested: true,
+        stages: [
+          {
+            shapeType: 'sphere',
+            dynamicsType: 'standard',
+            delay: 0.0,
+            scale: 1.0,
+            offsetX: 0.25,
+            offsetY: -0.1,
+            offsetZ: 0.15,
+            effects: []
+          }
+        ]
+      };
+      inspector.activeStageIndex = 0;
+
+      const collectSpanTexts = (root) => {
+        const texts = [];
+        const walk = (node) => {
+          if (!node) return;
+          if (node.tagName === 'SPAN' && typeof node.textContent === 'string') {
+            texts.push(node.textContent);
+          }
+          if (Array.isArray(node.children)) {
+            for (const child of node.children) {
+              walk(child);
+            }
+          }
+        };
+        walk(root);
+        return texts;
+      };
+
+      const inspectorParent = createMockElement('div');
+      inspector.renderNestedStages(inspectorParent);
+      const inspectorTexts = collectSpanTexts(inspectorParent);
+      expect(inspectorTexts).not.toContain('Center Offset');
+      expect(inspectorTexts).toContain('Rotation Degrees');
+      expect(inspectorTexts).toContain('Axis Scale');
+
+      const modalParent = createMockElement('div');
+      const onApplyArrangement = vi.fn();
+      inspector.renderNestedStages(
+        modalParent,
+        {
+          showExpandButton: false,
+          showCenterOffset: true,
+          onApplyArrangement
+        }
+      );
+      const modalTexts = collectSpanTexts(modalParent);
+      expect(modalTexts).toContain('Center Offset');
+      expect(modalTexts).toContain('Rotation Degrees');
+      expect(modalTexts).toContain('Axis Scale');
+
+      expect(inspectorParent.querySelector('.nested-stage-arrangement-row')).toBeNull();
+      const arrangeRow = modalParent.querySelector('.nested-stage-arrangement-row');
+      expect(arrangeRow).toBeTruthy();
+    });
+
     it('should mount renderSubTargetEffects for active child in renderSecondBurst', () => {
       const mockContainer = createMockElement('div');
       const onUpdate = vi.fn();
@@ -871,14 +940,13 @@ describe('PropertyInspector Sliders and Star Lifetime Multiplier', () => {
       inspector.renderNestedStages(parentContainer);
 
       const slider = parentContainer.querySelector('.stage-star-life-slider');
-      const numInput = parentContainer.querySelector('.stage-star-life-input');
-      const valText = parentContainer.querySelector('.stage-star-life-text');
+      const valBadge = parentContainer.querySelector('.stage-star-life-text');
 
       expect(slider).toBeDefined();
-      expect(numInput).toBeDefined();
-      expect(slider.value).toBe(1.5);
-      expect(numInput.value).toBe(1.5);
-      expect(valText.textContent).toBe('1.50x');
+      expect(valBadge).toBeDefined();
+      expect(Number(slider.value)).toBe(1.5);
+      expect(valBadge.value).toBe('1.50x');
+      expect(valBadge.textContent).toBe('1.50x');
 
       slider.dispatchEvent({
         type: 'input',
@@ -887,18 +955,14 @@ describe('PropertyInspector Sliders and Star Lifetime Multiplier', () => {
         }
       });
       expect(event.stages[0].starLifeMultiplier).toBe(2.25);
-      expect(numInput.value).toBe(2.25);
-      expect(valText.textContent).toBe('2.25x');
+      expect(valBadge.value).toBe('2.25x');
+      expect(valBadge.textContent).toBe('2.25x');
 
-      numInput.dispatchEvent({
-        type: 'change',
-        target: {
-          value: '0.80'
-        }
-      });
+      valBadge.value = '0.80';
+      valBadge.dispatchEvent({ type: 'blur' });
       expect(event.stages[0].starLifeMultiplier).toBe(0.80);
-      expect(slider.value).toBe(0.80);
-      expect(valText.textContent).toBe('0.80x');
+      expect(Number(slider.value)).toBe(0.80);
+      expect(valBadge.textContent).toBe('0.80x');
     });
   });
 });

@@ -1,6 +1,10 @@
 import { t } from '../../../config/lang/i18n.js';
 import { createModalShell } from '../../ModalShell.js';
 import { NestedStageCanvas2D } from './NestedStageCanvas2D.js';
+import {
+  STAGE_ARRANGEMENT_MODES,
+  computeStageArrangementPatches
+} from './NestedStageArrangement.js';
 
 /**
  * Split-view detail editor modal for Multi Nested Stages.
@@ -14,6 +18,7 @@ export class NestedStageEditorModal {
     this.renderLeftContent = options.renderLeftContent || null;
     this.onSelectStage = options.onSelectStage || null;
     this.onTransformChange = options.onTransformChange || null;
+    this.onBatchTransformChange = options.onBatchTransformChange || null;
     this.onCloseCallback = options.onClose || null;
 
     this.isVisible = false;
@@ -109,6 +114,10 @@ export class NestedStageEditorModal {
         this.leftPane,
         {
           showExpandButton: false,
+          showCenterOffset: true,
+          onApplyArrangement: (mode) => {
+            this.applyArrangement(mode);
+          },
           onStageMutated: () => {
             if (this.canvas2d) {
               this.canvas2d.refreshData();
@@ -121,6 +130,34 @@ export class NestedStageEditorModal {
       );
     }
     this.leftPane.scrollTop = prevScrollTop;
+  }
+
+  applyArrangement(mode) {
+    const stages = this.getStages();
+    const patches = computeStageArrangementPatches(stages, mode);
+    if (!patches.length) {
+      return;
+    }
+
+    if (typeof this.onBatchTransformChange === 'function') {
+      this.onBatchTransformChange(patches, true);
+    } else if (typeof this.onTransformChange === 'function') {
+      for (const item of patches) {
+        this.onTransformChange(item.stageIdx, item.patch, true);
+      }
+    }
+
+    const modeDef = STAGE_ARRANGEMENT_MODES.find((m) => m.key === mode);
+    if (modeDef?.switchToIso && this.canvas2d) {
+      this.canvas2d.showAllStages = true;
+      if (this.canvas2d.activeViewPreset !== 'iso') {
+        this.canvas2d.setViewPreset('iso');
+      } else if (typeof this.canvas2d._syncToolbarState === 'function') {
+        this.canvas2d._syncToolbarState();
+      }
+    }
+
+    this.refresh();
   }
 
   refreshCanvas() {
