@@ -57,7 +57,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 1.2,
     step: 0.02,
-    default: 0.18,
+    default: 0.22,
     apply(
       value,
       context
@@ -81,7 +81,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 2.0,
     step: 0.05,
-    default: 0.2,
+    default: 0.65,
     apply(
       value,
       context
@@ -103,9 +103,9 @@ export const SETTINGS_DEFINITION = [
     category: 'system',
     subgroup: 'camera_post',
     min: 0.0,
-    max: 1.0,
+    max: 2.0,
     step: 0.02,
-    default: 0.78,
+    default: 1.05,
     apply(
       value,
       context

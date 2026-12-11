@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
@@ -12,14 +13,25 @@ export class PostProcessingPipeline {
     this.camera = camera;
     this.config = config;
 
-    this.composer = new EffectComposer(this.renderer);
+    const isWebGL2 = Boolean(this.renderer?.capabilities?.isWebGL2);
+    const width = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1;
+    const height = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1;
+    const renderTarget = new THREE.WebGLRenderTarget(
+      width,
+      height,
+      {
+        type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType
+      }
+    );
+
+    this.composer = new EffectComposer(this.renderer, renderTarget);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
 
     this.bloomPass = null;
     if (this.config.post.bloom.enabled) {
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        new THREE.Vector2(width, height),
         this.config.post.bloom.strength,
         this.config.post.bloom.radius,
         this.config.post.bloom.threshold
@@ -27,13 +39,17 @@ export class PostProcessingPipeline {
       this.composer.addPass(this.bloomPass);
     }
 
+    // Apply ACESFilmicToneMapping and linear-to-sRGB output conversion once AFTER HDR bloom
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.outputPass);
+
     this.aaPass = null;
     if (this.config.post.aa.enabled && this.config.post.aa.mode === 'fxaa') {
       this.aaPass = new ShaderPass(FXAAShader);
       this.composer.addPass(this.aaPass);
     }
 
-    this.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+    this.setSize(width, height, this.renderer.getPixelRatio());
     this.setGraphicsQuality(localStorage.getItem('graphics_quality') || 'medium');
   }
 
