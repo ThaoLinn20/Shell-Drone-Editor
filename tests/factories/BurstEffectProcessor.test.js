@@ -134,7 +134,7 @@ describe('BurstEffectProcessor', () => {
     expect(ccLate.r).toBe(0);
     expect(ccLate.b).toBe(1);
 
-    // 3. Thermal cooling standard shell: flash towards white
+    // 3. Thermal cooling standard shell: chromatic ignition flash (boosts own color without bleaching to white)
     const standardParticle = {
       baseColor: new THREE.Color(0.8, 0.2, 0.2),
       effectType: 'standard'
@@ -144,9 +144,9 @@ describe('BurstEffectProcessor', () => {
       0.05,
       { profile: { thermalCooling: true } }
     );
-    // Standard particle r, g, b are bleached towards white (> 1.0)
-    expect(flashColor.r).toBeGreaterThan(1.0);
-    expect(flashColor.b).toBeGreaterThan(0.5);
+    expect(flashColor.r).toBeGreaterThan(0.8);
+    expect(flashColor.b).toBeLessThan(0.35);
+    expect(flashColor.r / flashColor.b).toBeCloseTo(4.0, 2);
 
     // 4. Second burst child particle: suppresses white flash to preserve saturated color
     const childParticle = {
