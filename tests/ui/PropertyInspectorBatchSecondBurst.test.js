@@ -415,4 +415,58 @@ describe('PropertyInspector Batch Second Burst Synchronization', () => {
     expect(eventA.stages[0].terminalFlareColor).not.toBe('random');
     expect(eventB.stages[0].terminalFlareColor).toBe(eventA.stages[0].terminalFlareColor);
   });
+
+  it('should render random color badge for second burst child shell and apply random across batch targets', () => {
+    const eventA = {
+      id: 'a',
+      type: 'sequence',
+      secondBurst: {
+        enabled: true,
+        childShells: [
+          {
+            ratio: 0.25,
+            shapeType: 'sphere',
+            dynamicsType: 'standard',
+            color: '#ffd700',
+            scale: 0.35,
+            effects: []
+          }
+        ]
+      }
+    };
+
+    const eventB = {
+      id: 'b',
+      type: 'sequence',
+      secondBurst: {
+        enabled: true,
+        childShells: [
+          {
+            ratio: 0.25,
+            shapeType: 'sphere',
+            dynamicsType: 'standard',
+            color: '#ff2b2b',
+            scale: 0.35,
+            effects: []
+          }
+        ]
+      }
+    };
+
+    const container = createMockElement('div');
+    const inspector = new PropertyInspector(container, () => {});
+    inspector.show(eventA, [eventA, eventB]);
+
+    const content = createMockElement('div');
+    inspector.renderSecondBurst(content);
+
+    const randomBadge = content.querySelector('.color-badge-random');
+    expect(randomBadge).toBeDefined();
+    expect(randomBadge.dataset.color).toBe('random');
+
+    randomBadge.dispatchEvent('click');
+
+    expect(eventA.secondBurst.childShells[0].color).toBe('random');
+    expect(eventB.secondBurst.childShells[0].color).toBe('random');
+  });
 });

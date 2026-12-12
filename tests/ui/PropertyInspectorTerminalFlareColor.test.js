@@ -105,12 +105,13 @@ describe('PropertyInspector Terminal Flare Color Controls', () => {
     const controlsContainer = colorRow.children[1];
     expect(controlsContainer).toBeDefined();
 
-    // First child is Random button
+    // First child is the unified circular Random badge
     const randomBtn = controlsContainer.children[0];
-    expect(randomBtn.textContent).toBe('Random');
+    expect(randomBtn.className).toContain('color-badge-random');
+    expect(randomBtn.dataset.color).toBe('random');
 
-    // Default state when terminalFlareColor is undefined: random button is active
-    expect(randomBtn.style.fontWeight).toBe('600');
+    // Default state when terminalFlareColor is undefined: random badge is active
+    expect(randomBtn.className).toContain('active');
   });
 
   it('updates terminalFlareColor to random when Random button is clicked', () => {
@@ -153,12 +154,12 @@ describe('PropertyInspector Terminal Flare Color Controls', () => {
     const colorRow = container.children[0].children[3];
     const controlsContainer = colorRow.children[1];
 
-    // Swatches start at index 1 (0 is Random button)
-    const cyanSwatch = controlsContainer.children.find((c) => c.style && c.style.backgroundColor === '#00f5ff');
-    expect(cyanSwatch).toBeDefined();
+    // Swatches start at index 1 (0 is Random badge)
+    const blueSwatch = controlsContainer.children.find((c) => c.style && c.style.backgroundColor === '#00bfff');
+    expect(blueSwatch).toBeDefined();
 
-    cyanSwatch.click();
-    expect(target.terminalFlareColor).toBe('#00f5ff');
+    blueSwatch.click();
+    expect(target.terminalFlareColor).toBe('#00bfff');
     expect(inspector.triggerUpdate).toHaveBeenCalled();
   });
 
@@ -177,7 +178,9 @@ describe('PropertyInspector Terminal Flare Color Controls', () => {
 
     const colorRow = container.children[0].children[3];
     const controlsContainer = colorRow.children[1];
-    const customInput = controlsContainer.children[controlsContainer.children.length - 1];
+    const customWrapper = controlsContainer.children[controlsContainer.children.length - 1];
+    const customInput = customWrapper.children.find((c) => c.type === 'color');
+    expect(customInput).toBeDefined();
     expect(customInput.type).toBe('color');
 
     customInput.dispatchInput('#e11d48');

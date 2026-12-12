@@ -27,6 +27,10 @@ import {
 } from './inspector/InspectorHeaderBuilder.js';
 import { InspectorCompositionEditor } from './inspector/InspectorCompositionEditor.js';
 import { createInspectorSlider } from './inspector/InspectorSliderHelper.js';
+import {
+  createInspectorColorPicker,
+  RANDOM_COLOR_GRADIENT
+} from './inspector/InspectorColorPicker.js';
 import { NestedStageEditorModal } from './modals/nestedStage/NestedStageEditorModal.js';
 import {
   MAX_NESTED_STAGES,
@@ -2654,118 +2658,34 @@ export class PropertyInspector {
       || en?.editor?.inspector?.fields?.terminalFlareColor
       || 'Flare Color';
 
-    const controlsContainer = document.createElement('div');
-    controlsContainer.style.display = 'flex';
-    controlsContainer.style.alignItems = 'center';
-    controlsContainer.style.gap = '6px';
-    controlsContainer.style.flexWrap = 'wrap';
-
     const currentColor = target.terminalFlareColor || 'random';
-    const isRandomActive = currentColor === 'random';
-
-    // A. Random Button
-    const randomBtn = document.createElement('button');
-    randomBtn.type = 'button';
-    randomBtn.className = 'inspector-mini-btn';
-    randomBtn.style.fontSize = '10px';
-    randomBtn.style.padding = '1px 7px';
-    randomBtn.style.borderRadius = '3px';
-    randomBtn.style.cursor = 'pointer';
-    randomBtn.style.fontWeight = isRandomActive ? '600' : '400';
-    randomBtn.style.background = isRandomActive ? 'rgba(245, 158, 11, 0.25)' : 'transparent';
-    randomBtn.style.border = isRandomActive ? '1px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.3)';
-    randomBtn.style.color = isRandomActive ? '#fbbf24' : '#94a3b8';
-    randomBtn.textContent = t('editor.inspector.fields.terminalFlareRandom')
-      || en?.editor?.inspector?.fields?.terminalFlareRandom
-      || 'Random';
-    randomBtn.title = t('editor.inspector.tooltips.terminalFlareRandom')
-      || 'Per-particle rainbow flare on burnout';
-
-    randomBtn.addEventListener('click', () => {
-      this.triggerUpdate('beforeChange');
-      if (typeof onBatchUpdate === 'function') {
-        onBatchUpdate('terminalFlareColor', 'random');
-      } else {
-        target.terminalFlareColor = 'random';
-      }
-      this.triggerUpdate();
-      this.render();
-    });
-
-    controlsContainer.appendChild(randomBtn);
-
-    // B. Preset Swatches
-    const presetColors = [
-      { key: 'white', hex: '#ffffff' },
-      { key: 'gold', hex: '#ffd700' },
-      { key: 'cyan', hex: '#00f5ff' },
-      { key: 'magenta', hex: '#ff007f' },
-      { key: 'lime', hex: '#39ff14' },
-      { key: 'orange', hex: '#ff5f00' }
-    ];
-
-    presetColors.forEach(({ key, hex }) => {
-      const isSelected = !isRandomActive && currentColor.toLowerCase() === hex.toLowerCase();
-      const badge = document.createElement('div');
-      badge.className = 'color-badge';
-      badge.style.width = '16px';
-      badge.style.height = '16px';
-      badge.style.borderRadius = '50%';
-      badge.style.backgroundColor = hex;
-      badge.style.cursor = 'pointer';
-      badge.style.border = isSelected ? '2px solid #ffffff' : '1px solid rgba(255,255,255,0.25)';
-      if (isSelected) {
-        badge.style.boxShadow = `0 0 6px ${hex}`;
-      }
-      badge.title = t(`editor.inspector.colors.${key}`) || key;
-
-      badge.addEventListener('click', () => {
+    const flareColorPicker = createInspectorColorPicker({
+      value: currentColor,
+      valueMode: 'hex',
+      allowRandom: true,
+      randomValue: 'random',
+      randomTitle:
+        t('editor.inspector.tooltips.terminalFlareRandom') ||
+        'Per-particle rainbow flare on burnout',
+      fallbackCustomHex: '#ffd700',
+      onBeforeChange: () => {
         this.triggerUpdate('beforeChange');
+      },
+      onChange: (nextVal) => {
         if (typeof onBatchUpdate === 'function') {
-          onBatchUpdate('terminalFlareColor', hex);
+          onBatchUpdate('terminalFlareColor', nextVal);
         } else {
-          target.terminalFlareColor = hex;
+          target.terminalFlareColor = nextVal;
         }
         this.triggerUpdate();
+      },
+      onCommit: () => {
         this.render();
-      });
-
-      controlsContainer.appendChild(badge);
-    });
-
-    // C. Custom Color Input
-    const isCustom = !isRandomActive && !presetColors.some((p) => p.hex.toLowerCase() === currentColor.toLowerCase());
-    const customInput = document.createElement('input');
-    customInput.type = 'color';
-    customInput.className = 'color-custom-input';
-    customInput.style.width = '20px';
-    customInput.style.height = '18px';
-    customInput.style.padding = '0';
-    customInput.style.border = isCustom ? '2px solid #ffffff' : 'none';
-    customInput.style.borderRadius = '3px';
-    customInput.style.cursor = 'pointer';
-    customInput.style.background = 'transparent';
-    customInput.value = (!isRandomActive && currentColor.startsWith('#')) ? currentColor : '#ffd700';
-    customInput.title = t('editor.inspector.fields.customColor') || 'Custom Color';
-
-    customInput.addEventListener('input', (e) => {
-      const hex = e.target.value.toLowerCase();
-      if (typeof onBatchUpdate === 'function') {
-        onBatchUpdate('terminalFlareColor', hex);
-      } else {
-        target.terminalFlareColor = hex;
       }
-      this.triggerUpdate();
     });
-
-    customInput.addEventListener('change', () => {
-      this.render();
-    });
-
-    controlsContainer.appendChild(customInput);
 
     colorRow.appendChild(colorLabel);
-    colorRow.appendChild(controlsContainer);
+    colorRow.appendChild(flareColorPicker.container);
     row.appendChild(colorRow);
 
     container.appendChild(row);
@@ -2828,76 +2748,28 @@ export class PropertyInspector {
     headerRow.appendChild(autoBtn);
     row.appendChild(headerRow);
 
-    const swatchesRow = document.createElement('div');
-    swatchesRow.style.display = 'flex';
-    swatchesRow.style.alignItems = 'center';
-    swatchesRow.style.gap = '6px';
-    swatchesRow.style.flexWrap = 'wrap';
-
-    const COLOR_MAP = editorConfig.colorMap || {};
-    const popularKeys = [
-      'gold',
-      'white',
-      'cyan',
-      'lime',
-      'magenta',
-      'orange',
-      'red',
-      'blue'
-    ];
-
-    popularKeys.forEach((key) => {
-      const hex = COLOR_MAP[key];
-      if (!hex) return;
-      const badge = document.createElement('div');
-      badge.className = 'color-badge';
-      badge.style.width = '16px';
-      badge.style.height = '16px';
-      badge.style.borderRadius = '50%';
-      badge.style.backgroundColor = hex;
-      badge.style.cursor = 'pointer';
-      badge.style.border = target.tadpoleColor === hex
-        ? '2px solid #ffffff'
-        : '1px solid rgba(255,255,255,0.2)';
-      badge.title = t(`editor.inspector.colors.${key}`) || key;
-
-      badge.addEventListener('click', () => {
+    const tadpolePicker = createInspectorColorPicker({
+      value: target.tadpoleColor,
+      valueMode: 'hex',
+      allowRandom: false,
+      fallbackCustomHex: '#fda4af',
+      onBeforeChange: () => {
         this.triggerUpdate('beforeChange');
+      },
+      onChange: (nextVal) => {
         if (typeof onBatchUpdate === 'function') {
-          onBatchUpdate('tadpoleColor', hex);
+          onBatchUpdate('tadpoleColor', nextVal);
+        } else if (nextVal === null || nextVal === undefined) {
+          delete target.tadpoleColor;
+          delete target.tadpoleFlurryColor;
         } else {
-          target.tadpoleColor = hex;
+          target.tadpoleColor = nextVal;
         }
         this.triggerUpdate();
+      },
+      onCommit: () => {
         this.render();
-      });
-
-      swatchesRow.appendChild(badge);
-    });
-
-    const customInput = document.createElement('input');
-    customInput.type = 'color';
-    customInput.className = 'color-custom-input';
-    customInput.style.width = '24px';
-    customInput.style.height = '20px';
-    customInput.style.padding = '0';
-    customInput.style.border = 'none';
-    customInput.style.cursor = 'pointer';
-    customInput.style.background = 'transparent';
-    customInput.value = target.tadpoleColor ? target.tadpoleColor : '#fda4af';
-
-    customInput.addEventListener('input', (e) => {
-      const hex = e.target.value;
-      if (typeof onBatchUpdate === 'function') {
-        onBatchUpdate('tadpoleColor', hex);
-      } else {
-        target.tadpoleColor = hex;
       }
-      this.triggerUpdate();
-    });
-
-    customInput.addEventListener('change', () => {
-      this.render();
     });
 
     autoBtn.addEventListener('click', () => {
@@ -2912,8 +2784,7 @@ export class PropertyInspector {
       this.render();
     });
 
-    swatchesRow.appendChild(customInput);
-    row.appendChild(swatchesRow);
+    row.appendChild(tadpolePicker.container);
 
     container.appendChild(row);
   }
@@ -3565,136 +3436,35 @@ export class PropertyInspector {
     this.attachLabelTooltip(label, 'color');
     parent.appendChild(label);
 
-    const COLOR_MAP = editorConfig.colorMap;
-    const container = document.createElement('div');
-    container.className = 'color-badge-container';
-
     const isMixed = this.isMixedValue('color');
-    let activeKey = null;
-    const currentColor = isMixed ? undefined : targetEvent.color;
-    if (currentColor) {
-      const cLower = String(currentColor).toLowerCase();
-      activeKey = Object.keys(COLOR_MAP).find(
-        (k) => k === cLower || COLOR_MAP[k] === cLower
-      );
-    }
-
-    const isRandomActive = !isMixed && !currentColor;
-    const isCustomActive = !isMixed && Boolean(currentColor) && !activeKey;
-
-    // 1. Random color circle (multi-color mix, active by default when color is unset)
-    const randomBadge = document.createElement('div');
-    randomBadge.className = `color-badge color-badge-random ${isRandomActive ? 'active' : ''}`.trim();
-    randomBadge.dataset.color = 'random';
-    randomBadge.style.background =
-      'conic-gradient(from 0deg, #ff3b30, #ffd700, #34c759, #00e5ff, #af52de, #ff2d55, #ff3b30)';
-    randomBadge.title = resolveLabel('editor.inspector.colors.random', 'Random');
-    if (typeof randomBadge.setAttribute === 'function') {
-      randomBadge.setAttribute(
-        'aria-label',
-        resolveLabel('editor.inspector.colors.random', 'Random')
-      );
-    }
-
-    randomBadge.addEventListener('click', () => {
-      this.onUpdate('beforeChange');
-      const targets = this.getBatchTargets();
-      targets.forEach((target) => {
-        delete target.color;
-      });
-      this.onUpdate();
-      this.render();
-      this.emitFieldChanged('color');
-    });
-    container.appendChild(randomBadge);
-
-    // 2. Preset color circles
-    Object.keys(COLOR_MAP).forEach((key) => {
-      const badge = document.createElement('div');
-      badge.className = `color-badge ${activeKey === key ? 'active' : ''}`.trim();
-      badge.dataset.color = key;
-      badge.style.backgroundColor = COLOR_MAP[key];
-      badge.title = resolveLabel(`editor.inspector.colors.${key}`, key);
-
-      badge.addEventListener('click', () => {
+    const picker = createInspectorColorPicker({
+      value: isMixed ? undefined : targetEvent.color,
+      valueMode: 'keyOrHex',
+      allowRandom: true,
+      randomValue: undefined,
+      isMixed,
+      fallbackCustomHex: '#ffffff',
+      onBeforeChange: () => {
         this.onUpdate('beforeChange');
+      },
+      onChange: (nextVal) => {
         const targets = this.getBatchTargets();
         targets.forEach((target) => {
-          target.color = key;
+          if (nextVal === undefined || nextVal === null) {
+            delete target.color;
+          } else {
+            target.color = nextVal;
+          }
         });
-        this.onUpdate();
+        this.triggerUpdate();
+      },
+      onCommit: () => {
         this.render();
         this.emitFieldChanged('color');
-      });
-
-      container.appendChild(badge);
-    });
-
-    // 3. Inline circular custom color picker
-    let initialHex = '#ffffff';
-    if (currentColor) {
-      const cLower = String(currentColor).toLowerCase();
-      if (COLOR_MAP[cLower]) {
-        initialHex = COLOR_MAP[cLower];
-      } else if (String(currentColor).startsWith('#')) {
-        initialHex = currentColor;
       }
-    }
-
-    const customSwatch = document.createElement('span');
-    customSwatch.className = `color-badge color-badge-custom ${isCustomActive ? 'active' : ''}`.trim();
-    customSwatch.dataset.color = 'custom';
-    customSwatch.title = resolveLabel('editor.inspector.fields.customColor', 'Custom Color');
-    customSwatch.style.position = 'relative';
-    customSwatch.style.display = 'inline-flex';
-    customSwatch.style.alignItems = 'center';
-    customSwatch.style.justifyContent = 'center';
-    customSwatch.style.overflow = 'hidden';
-    if (isCustomActive) {
-      customSwatch.style.backgroundColor = initialHex;
-    } else {
-      customSwatch.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
-      customSwatch.style.border = '1.5px dashed rgba(255, 255, 255, 0.45)';
-      customSwatch.innerHTML =
-        '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" stroke-linecap="round" style="pointer-events:none;"><line x1="5" y1="1.5" x2="5" y2="8.5"/><line x1="1.5" y1="5" x2="8.5" y2="5"/></svg>';
-    }
-
-    const customInput = document.createElement('input');
-    customInput.type = 'color';
-    customInput.className = 'color-custom-swatch-input';
-    customInput.value = initialHex;
-    customInput.title = resolveLabel('editor.inspector.fields.customColor', 'Custom Color');
-    customInput.style.position = 'absolute';
-    customInput.style.inset = '0';
-    customInput.style.width = '100%';
-    customInput.style.height = '100%';
-    customInput.style.padding = '0';
-    customInput.style.margin = '0';
-    customInput.style.border = 'none';
-    customInput.style.opacity = '0';
-    customInput.style.cursor = 'pointer';
-
-    customInput.addEventListener('input', (e) => {
-      const hex = String(e.target.value || '#ffffff').toLowerCase();
-      customSwatch.style.backgroundColor = hex;
-      customSwatch.style.border = '2px solid #ffffff';
-      this.triggerUpdate('beforeChange');
-      const targets = this.getBatchTargets();
-      targets.forEach((target) => {
-        target.color = hex;
-      });
-      this.triggerUpdate();
     });
 
-    customInput.addEventListener('change', () => {
-      this.render();
-      this.emitFieldChanged('color');
-    });
-
-    customSwatch.appendChild(customInput);
-    container.appendChild(customSwatch);
-
-    parent.appendChild(container);
+    parent.appendChild(picker.container);
   }
 
   renderTrailColorControl(parent) {
@@ -5238,7 +5008,9 @@ export class PropertyInspector {
           showInstantBurst: true,
           showParticleCount: true,
           showStarLife: true,
-          showBurstSound: true
+          showBurstSound: true,
+          allowRandomColor: true,
+          randomColorValue: 'random'
         }
       });
 
@@ -5634,7 +5406,10 @@ export class PropertyInspector {
       dot.style.width = '7px';
       dot.style.height = '7px';
       dot.style.borderRadius = '50%';
-      dot.style.background = child.color || '#ffd700';
+      const isChildRandomColor = !child.color || String(child.color).toLowerCase() === 'random';
+      dot.style.background = isChildRandomColor
+        ? RANDOM_COLOR_GRADIENT
+        : child.color;
       dot.style.flexShrink = '0';
       tabBtn.appendChild(dot);
 
@@ -5724,7 +5499,10 @@ export class PropertyInspector {
       colorSwatch.style.width = '10px';
       colorSwatch.style.height = '10px';
       colorSwatch.style.borderRadius = '50%';
-      colorSwatch.style.background = activeChild.color || '#ffd700';
+      const isActiveChildRandom = !activeChild.color || String(activeChild.color).toLowerCase() === 'random';
+      colorSwatch.style.background = isActiveChildRandom
+        ? RANDOM_COLOR_GRADIENT
+        : activeChild.color;
 
       const title = document.createElement('span');
       title.style.fontWeight = 'bold';
@@ -5977,7 +5755,9 @@ export class PropertyInspector {
           showInstantBurst: true,
           showParticleCount: true,
           showStarLife: true,
-          showBurstSound: true
+          showBurstSound: true,
+          allowRandomColor: true,
+          randomColorValue: 'random'
         }
       });
 

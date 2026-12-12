@@ -1,4 +1,5 @@
 import { t } from '../../config/lang/i18n.js';
+import { CANONICAL_COLOR_PALETTE } from '../../config/editor.js';
 import {
   AVAILABLE_SHAPES,
   AVAILABLE_DYNAMICS
@@ -7,17 +8,9 @@ import { CustomSelect } from '../CustomSelect.js';
 import { EffectPreviewTooltip } from '../EffectPreviewTooltip.js';
 import { PREVIEW_CATEGORIES } from '../../config/effectPreviews.js';
 import { createInspectorSlider } from './InspectorSliderHelper.js';
+import { createInspectorColorPicker } from './InspectorColorPicker.js';
 
-export const COMPOSITION_COLOR_PALETTE = [
-  { key: 'red', hex: '#ff3333' },
-  { key: 'gold', hex: '#ffd700' },
-  { key: 'white', hex: '#ffffff' },
-  { key: 'blue', hex: '#007aff' },
-  { key: 'green', hex: '#34c759' },
-  { key: 'purple', hex: '#af52de' },
-  { key: 'pink', hex: '#ff2d55' },
-  { key: 'aqua', hex: '#00e5ff' }
-];
+export const COMPOSITION_COLOR_PALETTE = CANONICAL_COLOR_PALETTE;
 
 export const BURST_SOUND_OPTIONS = [
   'standard',
@@ -65,6 +58,8 @@ export class InspectorCompositionEditor {
       showParticleCount: true,
       showStarLife: true,
       showBurstSound: true,
+      allowRandomColor: false,
+      randomColorValue: 'random',
       ...(adapter.fieldMeta || {})
     };
   }
@@ -410,59 +405,27 @@ export class InspectorCompositionEditor {
     colorLbl.style.fontSize = '10px';
     colorLbl.textContent = t('editor.inspector.fields.color') || 'Shell Color';
 
-    const colorPaletteRow = document.createElement('div');
-    colorPaletteRow.style.display = 'flex';
-    colorPaletteRow.style.alignItems = 'center';
-    colorPaletteRow.style.flexWrap = 'wrap';
-    colorPaletteRow.style.gap = '5px';
-
-    COMPOSITION_COLOR_PALETTE.forEach((c) => {
-      const swatch = document.createElement('div');
-      const isActiveColor = (target.color || '').toLowerCase() === c.hex.toLowerCase();
-      swatch.style.width = '18px';
-      swatch.style.height = '18px';
-      swatch.style.borderRadius = '50%';
-      swatch.style.background = c.hex;
-      swatch.style.cursor = 'pointer';
-      swatch.style.border = isActiveColor
-        ? '2px solid #ffffff'
-        : '1px solid rgba(0, 0, 0, 0.4)';
-      swatch.style.boxShadow = isActiveColor
-        ? '0 0 6px rgba(255, 255, 255, 0.8)'
-        : 'none';
-      swatch.title = c.key;
-
-      swatch.addEventListener('click', () => {
-        this.adapter.mutate((item) => {
-          item.color = c.hex;
-        });
+    const colorPicker = createInspectorColorPicker({
+      value: target.color,
+      valueMode: 'hex',
+      allowRandom: Boolean(this.meta.allowRandomColor),
+      randomValue: this.meta.randomColorValue,
+      fallbackCustomHex: '#ffd700',
+      onChange: (nextColor, { isLive }) => {
+        this.adapter.mutate(
+          (item) => {
+            item.color = nextColor;
+          },
+          { skipBeforeChange: isLive }
+        );
+      },
+      onCommit: () => {
         this.adapter.onRender?.();
-      });
-      colorPaletteRow.appendChild(swatch);
+      }
     });
-
-    const customColorInput = document.createElement('input');
-    customColorInput.type = 'color';
-    customColorInput.value = target.color || '#ffd700';
-    customColorInput.style.width = '20px';
-    customColorInput.style.height = '20px';
-    customColorInput.style.border = 'none';
-    customColorInput.style.borderRadius = '3px';
-    customColorInput.style.cursor = 'pointer';
-    customColorInput.style.background = 'transparent';
-    customColorInput.title = t('editor.inspector.fields.customColor') || 'Custom Color';
-
-    customColorInput.addEventListener('change', (e) => {
-      const hex = e.target.value;
-      this.adapter.mutate((item) => {
-        item.color = hex;
-      });
-      this.adapter.onRender?.();
-    });
-    colorPaletteRow.appendChild(customColorInput);
 
     colorWrapper.appendChild(colorLbl);
-    colorWrapper.appendChild(colorPaletteRow);
+    colorWrapper.appendChild(colorPicker.container);
     card.appendChild(colorWrapper);
   }
 
