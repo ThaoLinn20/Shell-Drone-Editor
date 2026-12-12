@@ -1,3 +1,14 @@
+export const CANONICAL_COLOR_PALETTE = [
+  { key: 'red', hex: '#ff3333' },
+  { key: 'orange', hex: '#ff7b00' },
+  { key: 'gold', hex: '#ffd700' },
+  { key: 'white', hex: '#ffffff' },
+  { key: 'blue', hex: '#00bfff' },
+  { key: 'green', hex: '#4dfb4d' },
+  { key: 'purple', hex: '#b567ff' },
+  { key: 'pink', hex: '#ff9fcf' }
+];
+
 export const editorConfig = {
   gizmo: {
     // Step sizes for keyboard shortcuts (Ctrl + Arrow)
@@ -17,13 +28,7 @@ export const editorConfig = {
     tooltipHoverDelayMs: 280,
     tooltipOffsetPx: 10
   },
-  colorMap: {
-    'red': '#ff3333',
-    'gold': '#ffd700',
-    'white': '#ffffff',
-    'blue': '#00bfff',
-    'green': '#4dfb4dff',
-    'purple': '#b567ffff',
-    'pink': '#ff9fcfff'
-  }
+  colorMap: Object.fromEntries(
+    CANONICAL_COLOR_PALETTE.map((entry) => [entry.key, entry.hex])
+  )
 };
