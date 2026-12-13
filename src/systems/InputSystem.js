@@ -5,6 +5,8 @@ import { t } from '../config/lang/i18n.js';
 import {
   SETTINGS_DEFINITION,
   applySetting,
+  applyQualityProfile,
+  detectMatchingQualityProfile,
   getSettingValue,
   resetSettings,
   resetCategorySettings,
@@ -672,20 +674,42 @@ export class InputSystem {
             this.qualitySelect.appendChild(optionElement);
           }
 
-          this.qualitySelect.value = localStorage.getItem('graphics_quality') || 'medium';
+          this.customQualityOption = document.createElement('option');
+          this.customQualityOption.value = 'custom';
+          this.customQualityOption.textContent = t('editor.graphicsCustom') || 'Custom';
+          this.customQualityOption.disabled = true;
+          this.customQualityOption.hidden = true;
+          this.qualitySelect.appendChild(this.customQualityOption);
+
+          this.syncQualitySelectState();
           this.qualitySelect.addEventListener('change', () => {
             const quality = this.qualitySelect.value;
-            localStorage.setItem(
-              'graphics_quality',
-              quality
+            if (quality === 'custom') {
+              return;
+            }
+            applyQualityProfile(
+              quality,
+              this.settingsContext
             );
             globalEventBus.emit(
               'graphics:quality',
               quality
             );
+            this.updateSettingsUI();
           });
 
           row.appendChild(this.qualitySelect);
+
+          const qualityHint = document.createElement('div');
+          qualityHint.className = 'settings-hint';
+          qualityHint.style.fontSize = '11px';
+          qualityHint.style.color = '#8a9ba8';
+          qualityHint.style.marginTop = '6px';
+          qualityHint.style.lineHeight = '1.4';
+          qualityHint.textContent = t('editor.graphicsQualityHint')
+            || 'Syncs render sharpness, bloom, lake reflection, smoke quality, and global firework particle limit.';
+          row.appendChild(qualityHint);
+
           profileCard.appendChild(row);
           pane.appendChild(profileCard);
         }
@@ -900,6 +924,7 @@ export class InputSystem {
           val.toString()
         );
         item.apply(val, this.settingsContext);
+        this.syncQualitySelectState();
       });
 
       const labelText = document.createTextNode(' ' + (t(`editor.${item.key}`) || item.label));
@@ -962,6 +987,7 @@ export class InputSystem {
           val
         );
         item.apply(val, this.settingsContext);
+        this.syncQualitySelectState();
       });
 
       row.appendChild(select);
@@ -1053,9 +1079,18 @@ export class InputSystem {
       }
     }
 
-    if (this.qualitySelect && typeof localStorage !== 'undefined') {
-      this.qualitySelect.value = localStorage.getItem('graphics_quality') || 'medium';
+    this.syncQualitySelectState();
+  }
+
+  syncQualitySelectState() {
+    if (!this.qualitySelect) {
+      return;
     }
+    const matched = detectMatchingQualityProfile();
+    if (this.customQualityOption) {
+      this.customQualityOption.hidden = matched !== 'custom';
+    }
+    this.qualitySelect.value = matched;
   }
 
   showPauseMenu() {

@@ -52,17 +52,6 @@ renderer.addResizeListener((width, height, pixelRatio) => {
   }
 });
 
-if (postProcessing) {
-  const initialQuality = localStorage.getItem('graphics_quality') || 'medium';
-  postProcessing.setGraphicsQuality(initialQuality);
-}
-
-globalEventBus.on('graphics:quality', (quality) => {
-  if (postProcessing) {
-    postProcessing.setGraphicsQuality(quality);
-  }
-});
-
 // Apply saved settings
 loadAndApplySettings({
   renderer,

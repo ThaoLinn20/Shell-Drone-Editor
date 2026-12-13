@@ -121,6 +121,55 @@ export const SETTINGS_DEFINITION = [
     }
   },
   {
+    key: 'lens_glare_enabled',
+    label: 'Lens Glare Enabled',
+    type: 'checkbox',
+    category: 'system',
+    subgroup: 'camera_post',
+    default: true,
+    apply(
+      value,
+      context
+    ) {
+      if (renderingConfig.post.lensGlare) {
+        renderingConfig.post.lensGlare.enabled = value;
+      }
+      if (
+        context &&
+        context.postProcessing &&
+        context.postProcessing.lensGlarePass
+      ) {
+        context.postProcessing.lensGlarePass.enabled = value;
+      }
+    }
+  },
+  {
+    key: 'lens_glare_intensity',
+    label: 'Lens Glare Intensity',
+    type: 'slider',
+    category: 'system',
+    subgroup: 'camera_post',
+    min: 0.0,
+    max: 1.0,
+    step: 0.05,
+    default: 0.24,
+    apply(
+      value,
+      context
+    ) {
+      if (renderingConfig.post.lensGlare) {
+        renderingConfig.post.lensGlare.intensity = value;
+      }
+      if (
+        context &&
+        context.postProcessing &&
+        context.postProcessing.lensGlarePass?.uniforms?.uIntensity
+      ) {
+        context.postProcessing.lensGlarePass.uniforms.uIntensity.value = value;
+      }
+    }
+  },
+  {
     key: 'particle_edge_softness',
     label: 'Particle Edge Softness',
     type: 'slider',
@@ -1040,6 +1089,90 @@ export function getSettingValue(
     return parseFloat(savedStr);
   }
   return setting.default;
+}
+
+export const QUALITY_PROFILES = {
+  low: {
+    pixelRatioCap: 1.0,
+    settings: {
+      bloom_enabled: false,
+      lens_glare_enabled: false,
+      lake_mirror_reflection: false,
+      lake_reflection_resolution: 'low',
+      smoke_quality: 'low'
+    }
+  },
+  medium: {
+    pixelRatioCap: 1.5,
+    settings: {
+      bloom_enabled: true,
+      lens_glare_enabled: true,
+      lake_mirror_reflection: true,
+      lake_reflection_resolution: 'medium',
+      smoke_quality: 'medium'
+    }
+  },
+  high: {
+    pixelRatioCap: 2.0,
+    settings: {
+      bloom_enabled: true,
+      lens_glare_enabled: true,
+      lake_mirror_reflection: true,
+      lake_reflection_resolution: 'high',
+      smoke_quality: 'high'
+    }
+  }
+};
+
+export function resolveQualityProfileKey(quality) {
+  return Object.prototype.hasOwnProperty.call(
+    QUALITY_PROFILES,
+    quality
+  )
+    ? quality
+    : 'medium';
+}
+
+export function detectMatchingQualityProfile(activeQuality = null) {
+  const savedQuality = activeQuality !== null && activeQuality !== undefined
+    ? activeQuality
+    : (typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('graphics_quality') || 'medium')
+      : 'medium');
+  const resolvedKey = resolveQualityProfileKey(savedQuality);
+  const profile = QUALITY_PROFILES[resolvedKey];
+
+  for (const [key, expectedValue] of Object.entries(profile.settings)) {
+    if (getSettingValue(key) !== expectedValue) {
+      return 'custom';
+    }
+  }
+  return resolvedKey;
+}
+
+export function applyQualityProfile(
+  quality,
+  context
+) {
+  const resolvedKey = resolveQualityProfileKey(quality);
+  const profile = QUALITY_PROFILES[resolvedKey];
+
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(
+      'graphics_quality',
+      resolvedKey
+    );
+  }
+
+  for (const [key, value] of Object.entries(profile.settings)) {
+    applySetting(
+      key,
+      value,
+      context
+    );
+  }
+
+  return profile;
 }
 
 export function getSettingsSnapshot() {

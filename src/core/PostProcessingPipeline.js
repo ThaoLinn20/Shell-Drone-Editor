@@ -3,8 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { createLensGlarePass } from './LensGlarePass.js';
 
 export class PostProcessingPipeline {
   constructor(renderer, scene, camera, config) {
@@ -39,34 +38,35 @@ export class PostProcessingPipeline {
       this.composer.addPass(this.bloomPass);
     }
 
+    // Linear HDR optical glare (anamorphic streak + subtle starburst) BEFORE tone mapping
+    this.lensGlarePass = null;
+    if (this.config.post.lensGlare) {
+      this.lensGlarePass = createLensGlarePass(this.config.post.lensGlare);
+      this.composer.addPass(this.lensGlarePass);
+    }
+
     // Apply ACESFilmicToneMapping and linear-to-sRGB output conversion once AFTER HDR bloom
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
 
-    this.aaPass = null;
-    if (this.config.post.aa.enabled && this.config.post.aa.mode === 'fxaa') {
-      this.aaPass = new ShaderPass(FXAAShader);
-      this.composer.addPass(this.aaPass);
-    }
-
     this.setSize(width, height, this.renderer.getPixelRatio());
-    this.setGraphicsQuality(localStorage.getItem('graphics_quality') || 'medium');
   }
 
-  setGraphicsQuality(quality) {
-    if (this.bloomPass) {
-      this.bloomPass.enabled = (quality !== 'low');
-    }
+  setGraphicsQuality() {
+    // Pixel ratio cap is owned by Renderer and bloomPass.enabled is owned by the bloom_enabled setting.
   }
+
+  dispose() {}
 
   setSize(width, height, pixelRatio) {
     this.composer.setSize(width, height);
     this.composer.setPixelRatio(pixelRatio);
 
-    if (this.aaPass) {
-      const resolution = this.aaPass.material.uniforms.resolution.value;
-      resolution.x = 1 / (width * pixelRatio);
-      resolution.y = 1 / (height * pixelRatio);
+    if (this.lensGlarePass?.uniforms?.uTexelSize) {
+      this.lensGlarePass.uniforms.uTexelSize.value.set(
+        1 / Math.max(1, width * pixelRatio),
+        1 / Math.max(1, height * pixelRatio)
+      );
     }
   }
 

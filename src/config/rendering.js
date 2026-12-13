@@ -13,6 +13,14 @@ export const renderingConfig = {
       radius: 0.65,
       threshold: 1.05
     },
+    lensGlare: {
+      enabled: true,
+      intensity: 0.24,
+      threshold: 0.82,
+      streakLength: 34.0,
+      starburstLength: 15.0,
+      starburstWeight: 0.55
+    },
     aa: {
       enabled: false,
       mode: 'fxaa'
