@@ -121,6 +121,55 @@ export const SETTINGS_DEFINITION = [
     }
   },
   {
+    key: 'lens_glare_enabled',
+    label: 'Lens Glare Enabled',
+    type: 'checkbox',
+    category: 'system',
+    subgroup: 'camera_post',
+    default: true,
+    apply(
+      value,
+      context
+    ) {
+      if (renderingConfig.post.lensGlare) {
+        renderingConfig.post.lensGlare.enabled = value;
+      }
+      if (
+        context &&
+        context.postProcessing &&
+        context.postProcessing.lensGlarePass
+      ) {
+        context.postProcessing.lensGlarePass.enabled = value;
+      }
+    }
+  },
+  {
+    key: 'lens_glare_intensity',
+    label: 'Lens Glare Intensity',
+    type: 'slider',
+    category: 'system',
+    subgroup: 'camera_post',
+    min: 0.0,
+    max: 1.0,
+    step: 0.05,
+    default: 0.24,
+    apply(
+      value,
+      context
+    ) {
+      if (renderingConfig.post.lensGlare) {
+        renderingConfig.post.lensGlare.intensity = value;
+      }
+      if (
+        context &&
+        context.postProcessing &&
+        context.postProcessing.lensGlarePass?.uniforms?.uIntensity
+      ) {
+        context.postProcessing.lensGlarePass.uniforms.uIntensity.value = value;
+      }
+    }
+  },
+  {
     key: 'particle_edge_softness',
     label: 'Particle Edge Softness',
     type: 'slider',
@@ -1047,6 +1096,7 @@ export const QUALITY_PROFILES = {
     pixelRatioCap: 1.0,
     settings: {
       bloom_enabled: false,
+      lens_glare_enabled: false,
       lake_mirror_reflection: false,
       lake_reflection_resolution: 'low',
       smoke_quality: 'low'
@@ -1056,6 +1106,7 @@ export const QUALITY_PROFILES = {
     pixelRatioCap: 1.5,
     settings: {
       bloom_enabled: true,
+      lens_glare_enabled: true,
       lake_mirror_reflection: true,
       lake_reflection_resolution: 'medium',
       smoke_quality: 'medium'
@@ -1065,6 +1116,7 @@ export const QUALITY_PROFILES = {
     pixelRatioCap: 2.0,
     settings: {
       bloom_enabled: true,
+      lens_glare_enabled: true,
       lake_mirror_reflection: true,
       lake_reflection_resolution: 'high',
       smoke_quality: 'high'

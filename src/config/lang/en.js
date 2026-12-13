@@ -931,6 +931,8 @@ export default {
     bloom_strength: "Bloom Strength",
     bloom_radius: "Bloom Radius",
     bloom_threshold: "Bloom Threshold",
+    lens_glare_enabled: "Lens Glare Enabled",
+    lens_glare_intensity: "Lens Glare Intensity",
     particle_edge_softness: "Particle Edge Softness",
     gpu_trail_simulation: "GPU Trail Simulation",
     gpu_smoke_simulation: "GPU Smoke Simulation",

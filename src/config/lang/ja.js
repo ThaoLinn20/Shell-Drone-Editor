@@ -922,6 +922,8 @@ export default {
     bloom_strength: "ブルーム強度",
     bloom_radius: "ブルーム半径",
     bloom_threshold: "ブルームしきい値",
+    lens_glare_enabled: "レンズグレアを有効化",
+    lens_glare_intensity: "レンズグレア強度",
     particle_edge_softness: "パーティクルエッジのぼかし",
     gpu_trail_simulation: "GPU 軌跡シミュレーション",
     gpu_smoke_simulation: "GPU スモークシミュレーション",

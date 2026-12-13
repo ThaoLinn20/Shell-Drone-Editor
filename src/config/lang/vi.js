@@ -931,6 +931,8 @@ export default {
     bloom_strength: "Cường độ Bloom",
     bloom_radius: "Bán kính Bloom",
     bloom_threshold: "Ngưỡng Bloom",
+    lens_glare_enabled: "Bật tia lóe ống kính",
+    lens_glare_intensity: "Cường độ tia lóe ống kính",
     particle_edge_softness: "Độ mờ viền hạt",
     gpu_trail_simulation: "Mô phỏng vệt pháo bằng GPU",
     gpu_smoke_simulation: "Mô phỏng khói bằng GPU",

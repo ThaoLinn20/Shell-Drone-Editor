@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createLensGlarePass } from './LensGlarePass.js';
 
 export class PostProcessingPipeline {
   constructor(renderer, scene, camera, config) {
@@ -37,6 +38,13 @@ export class PostProcessingPipeline {
       this.composer.addPass(this.bloomPass);
     }
 
+    // Linear HDR optical glare (anamorphic streak + subtle starburst) BEFORE tone mapping
+    this.lensGlarePass = null;
+    if (this.config.post.lensGlare) {
+      this.lensGlarePass = createLensGlarePass(this.config.post.lensGlare);
+      this.composer.addPass(this.lensGlarePass);
+    }
+
     // Apply ACESFilmicToneMapping and linear-to-sRGB output conversion once AFTER HDR bloom
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
@@ -53,6 +61,13 @@ export class PostProcessingPipeline {
   setSize(width, height, pixelRatio) {
     this.composer.setSize(width, height);
     this.composer.setPixelRatio(pixelRatio);
+
+    if (this.lensGlarePass?.uniforms?.uTexelSize) {
+      this.lensGlarePass.uniforms.uTexelSize.value.set(
+        1 / Math.max(1, width * pixelRatio),
+        1 / Math.max(1, height * pixelRatio)
+      );
+    }
   }
 
   render() {

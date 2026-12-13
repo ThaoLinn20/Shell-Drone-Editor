@@ -32,7 +32,7 @@
 
 ## Rendering, CPU/GPU Physics & Parameter Contracts
 - **Additive Blending & Spatial Integrity**: NEVER switch emissive firework burst/trail particles off `THREE.AdditiveBlending`. Never alter `BurstShapeGenerator.js` geometry when fixing brightness/glare; instead soften shader gradient stops, tame HDR multipliers, or calibrate bloom in `rendering.js`/`settings.js`.
-- **CPU Orchestration vs GPU Repetition**: Keep branching/state machines/testing on CPU; run high-volume independent particles on GPU ring-buffer VBOs (`uniform float uTime`, zero per-frame CPU loops) using exact closed-form damped kinematics `(1 - exp(-k*t)) / k` for drag + gravity/buoyancy parity, preserving CPU fallback (`gpu_trail_simulation`) for Vitest and low-power hardware.
+- **CPU Orchestration vs GPU Repetition**: Keep burst particle physics, branching, state machines, and testing on CPU (`burstParticles`); run high-volume independent trail/smoke particles on GPU ring-buffer VBOs (`uniform float uTime`, zero per-frame CPU loops) using exact closed-form damped kinematics `(1 - exp(-k*t)) / k` for drag + gravity/buoyancy parity, preserving CPU fallback (`gpu_trail_simulation`, `gpu_smoke_simulation`) for Vitest and low-power hardware.
 - **Soft vs Hard Limits & Zero Silent Clamping**: UI slider bounds are soft ergonomics only; safety hard limits live centrally in `parameterDescriptors.js` and are normalized once at ingestion (`normalizeParameter` / `normalizePresetParameters`). Never scatter arbitrary `Math.max`/`Math.min` clamps inside simulation subsystems; scale particle floors proportionally down to 1 for fractional multipliers (`< 1.0`) and test boundary values (e.g. `0.01x`, `5.0x`).
 
 ## Code Integrity, Schema Compatibility & Modularity

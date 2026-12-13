@@ -922,6 +922,8 @@ export default {
     bloom_strength: "辉光强度",
     bloom_radius: "辉光半径",
     bloom_threshold: "辉光阈值",
+    lens_glare_enabled: "启用镜头光晕",
+    lens_glare_intensity: "镜头光晕强度",
     particle_edge_softness: "粒子边缘柔和度",
     gpu_trail_simulation: "GPU 尾迹模拟",
     gpu_smoke_simulation: "GPU 烟雾模拟",

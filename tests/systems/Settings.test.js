@@ -386,12 +386,37 @@ describe('Quality Profile Presets', () => {
     ];
 
     for (const { name, dict } of langs) {
-      for (const key of ['graphicsCustom', 'graphicsQualityHint']) {
+      for (const key of [
+        'graphicsCustom',
+        'graphicsQualityHint',
+        'lens_glare_enabled',
+        'lens_glare_intensity'
+      ]) {
         expect(dict.editor[key], `Missing ${key} in ${name}`).toBeDefined();
         expect(dict.editor[key]).not.toContain('(');
         expect(dict.editor[key]).not.toContain(')');
       }
     }
+  });
+
+  it('should apply lens_glare_enabled and lens_glare_intensity to postProcessing.lensGlarePass', () => {
+    const mockLensGlarePass = {
+      enabled: true,
+      uniforms: {
+        uIntensity: { value: 0.28 }
+      }
+    };
+    const context = {
+      postProcessing: {
+        lensGlarePass: mockLensGlarePass
+      }
+    };
+
+    applySetting('lens_glare_enabled', false, context);
+    expect(mockLensGlarePass.enabled).toBe(false);
+
+    applySetting('lens_glare_intensity', 0.45, context);
+    expect(mockLensGlarePass.uniforms.uIntensity.value).toBe(0.45);
   });
 });
 
