@@ -986,6 +986,8 @@ export default {
     graphicsLow: "Thấp",
     graphicsMedium: "Trung bình",
     graphicsHigh: "Cao",
+    graphicsCustom: "Tùy chỉnh",
+    graphicsQualityHint: "Đồng bộ độ nét khung hình, bloom, phản chiếu mặt hồ, chất lượng khói và giới hạn tổng số hạt pháo.",
     smokeQuality: "Chất lượng khói",
     smokeDensity: "Mật độ khói",
     smokeWindSpeed: "Tốc độ gió khói",

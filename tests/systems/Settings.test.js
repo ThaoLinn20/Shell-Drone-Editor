@@ -4,6 +4,8 @@ import {
   QUALITY_PROFILES,
   applySetting,
   applyQualityProfile,
+  detectMatchingQualityProfile,
+  resolveQualityProfileKey,
   resetSettings,
   resetCategorySettings,
   getSettingValue,
@@ -323,25 +325,73 @@ describe('Quality Profile Presets', () => {
 
     const highProfile = applyQualityProfile('high', context);
     expect(highProfile.pixelRatioCap).toBe(2.0);
-    expect(highProfile.fxaaEnabled).toBe(true);
     expect(getSettingValue('bloom_enabled')).toBe(true);
     expect(getSettingValue('lake_mirror_reflection')).toBe(true);
     expect(getSettingValue('lake_reflection_resolution')).toBe('high');
     expect(getSettingValue('smoke_quality')).toBe('high');
     expect(global.localStorage.getItem('graphics_quality')).toBe('high');
+    expect(detectMatchingQualityProfile()).toBe('high');
 
     const lowProfile = applyQualityProfile('low', context);
     expect(lowProfile.pixelRatioCap).toBe(1.0);
-    expect(lowProfile.fxaaEnabled).toBe(false);
     expect(getSettingValue('bloom_enabled')).toBe(false);
     expect(getSettingValue('lake_mirror_reflection')).toBe(false);
     expect(getSettingValue('lake_reflection_resolution')).toBe('low');
     expect(getSettingValue('smoke_quality')).toBe('low');
     expect(global.localStorage.getItem('graphics_quality')).toBe('low');
+    expect(detectMatchingQualityProfile()).toBe('low');
 
     expect(appliedReflectionScales).toEqual([0.75, 0.25]);
     expect(appliedSmokeQualities).toEqual(['high', 'low']);
     expect(QUALITY_PROFILES.medium.pixelRatioCap).toBe(1.5);
+    expect(resolveQualityProfileKey('corrupted')).toBe('medium');
+  });
+
+  it('should detect custom profile when a preset-managed setting is manually overridden and preserve bloom on revert', () => {
+    const mockBloomPass = { enabled: true };
+    const context = {
+      postProcessing: {
+        bloomPass: mockBloomPass
+      }
+    };
+
+    applyQualityProfile('high', context);
+    expect(detectMatchingQualityProfile()).toBe('high');
+
+    // User manually disables bloom while on high quality
+    applySetting('bloom_enabled', false, context);
+    expect(mockBloomPass.enabled).toBe(false);
+    expect(detectMatchingQualityProfile()).toBe('custom');
+
+    const snapshot = getSettingsSnapshot();
+    expect(snapshot.graphicsQuality).toBe('high');
+    expect(snapshot.settings.bloom_enabled).toBe(false);
+
+    // User tests low quality then clicks Revert Changes
+    applyQualityProfile('low', context);
+    expect(detectMatchingQualityProfile()).toBe('low');
+
+    revertSettings(snapshot, context);
+    expect(getSettingValue('bloom_enabled')).toBe(false);
+    expect(mockBloomPass.enabled).toBe(false);
+    expect(detectMatchingQualityProfile()).toBe('custom');
+  });
+
+  it('should provide localized graphicsCustom and graphicsQualityHint labels in all languages without parentheses', () => {
+    const langs = [
+      { name: 'en', dict: en },
+      { name: 'vi', dict: vi },
+      { name: 'zh', dict: zh },
+      { name: 'ja', dict: ja }
+    ];
+
+    for (const { name, dict } of langs) {
+      for (const key of ['graphicsCustom', 'graphicsQualityHint']) {
+        expect(dict.editor[key], `Missing ${key} in ${name}`).toBeDefined();
+        expect(dict.editor[key]).not.toContain('(');
+        expect(dict.editor[key]).not.toContain(')');
+      }
+    }
   });
 });
 

@@ -1045,7 +1045,6 @@ export function getSettingValue(
 export const QUALITY_PROFILES = {
   low: {
     pixelRatioCap: 1.0,
-    fxaaEnabled: false,
     settings: {
       bloom_enabled: false,
       lake_mirror_reflection: false,
@@ -1055,7 +1054,6 @@ export const QUALITY_PROFILES = {
   },
   medium: {
     pixelRatioCap: 1.5,
-    fxaaEnabled: true,
     settings: {
       bloom_enabled: true,
       lake_mirror_reflection: true,
@@ -1065,7 +1063,6 @@ export const QUALITY_PROFILES = {
   },
   high: {
     pixelRatioCap: 2.0,
-    fxaaEnabled: true,
     settings: {
       bloom_enabled: true,
       lake_mirror_reflection: true,
@@ -1075,16 +1072,37 @@ export const QUALITY_PROFILES = {
   }
 };
 
-export function applyQualityProfile(
-  quality,
-  context
-) {
-  const resolvedKey = Object.prototype.hasOwnProperty.call(
+export function resolveQualityProfileKey(quality) {
+  return Object.prototype.hasOwnProperty.call(
     QUALITY_PROFILES,
     quality
   )
     ? quality
     : 'medium';
+}
+
+export function detectMatchingQualityProfile(activeQuality = null) {
+  const savedQuality = activeQuality !== null && activeQuality !== undefined
+    ? activeQuality
+    : (typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('graphics_quality') || 'medium')
+      : 'medium');
+  const resolvedKey = resolveQualityProfileKey(savedQuality);
+  const profile = QUALITY_PROFILES[resolvedKey];
+
+  for (const [key, expectedValue] of Object.entries(profile.settings)) {
+    if (getSettingValue(key) !== expectedValue) {
+      return 'custom';
+    }
+  }
+  return resolvedKey;
+}
+
+export function applyQualityProfile(
+  quality,
+  context
+) {
+  const resolvedKey = resolveQualityProfileKey(quality);
   const profile = QUALITY_PROFILES[resolvedKey];
 
   if (typeof localStorage !== 'undefined') {

@@ -977,6 +977,8 @@ export default {
     graphicsLow: "低",
     graphicsMedium: "中",
     graphicsHigh: "高",
+    graphicsCustom: "自定义",
+    graphicsQualityHint: "同步渲染清晰度、泛光、湖面反射、烟雾质量与全局烟花粒子上限。",
     smokeQuality: "烟雾质量",
     smokeDensity: "烟雾密度",
     smokeWindSpeed: "烟雾风速",

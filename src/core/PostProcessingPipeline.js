@@ -3,10 +3,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
-import { globalEventBus } from './EventBus.js';
-import { QUALITY_PROFILES } from '../config/settings.js';
 
 export class PostProcessingPipeline {
   constructor(renderer, scene, camera, config) {
@@ -45,70 +41,18 @@ export class PostProcessingPipeline {
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
 
-    this.aaPass = null;
-    if (this.config.post.aa.enabled && this.config.post.aa.mode === 'fxaa') {
-      this.aaPass = new ShaderPass(FXAAShader);
-      this.composer.addPass(this.aaPass);
-    }
-
     this.setSize(width, height, this.renderer.getPixelRatio());
-    const initialQuality = typeof localStorage !== 'undefined'
-      ? (localStorage.getItem('graphics_quality') || 'medium')
-      : 'medium';
-    this.setGraphicsQuality(initialQuality);
-
-    this.unsubscribeQuality = globalEventBus.on(
-      'graphics:quality',
-      (quality) => {
-        this.setGraphicsQuality(quality);
-      }
-    );
   }
 
-  setGraphicsQuality(quality) {
-    const profile = QUALITY_PROFILES[quality] || QUALITY_PROFILES.medium;
-
-    if (this.bloomPass) {
-      this.bloomPass.enabled = (quality !== 'low');
-    }
-    if (this.aaPass) {
-      this.aaPass.enabled = Boolean(profile.fxaaEnabled);
-    }
-
-    if (
-      this.renderer
-      && typeof this.renderer.setPixelRatio === 'function'
-      && typeof window !== 'undefined'
-    ) {
-      const nextPixelRatio = Math.min(
-        window.devicePixelRatio || 1,
-        profile.pixelRatioCap
-      );
-      this.renderer.setPixelRatio(nextPixelRatio);
-      this.setSize(
-        window.innerWidth || 1,
-        window.innerHeight || 1,
-        nextPixelRatio
-      );
-    }
+  setGraphicsQuality() {
+    // Pixel ratio cap is owned by Renderer and bloomPass.enabled is owned by the bloom_enabled setting.
   }
 
-  dispose() {
-    if (typeof this.unsubscribeQuality === 'function') {
-      this.unsubscribeQuality();
-      this.unsubscribeQuality = null;
-    }
-  }
+  dispose() {}
 
   setSize(width, height, pixelRatio) {
     this.composer.setSize(width, height);
     this.composer.setPixelRatio(pixelRatio);
-
-    if (this.aaPass) {
-      const resolution = this.aaPass.material.uniforms.resolution.value;
-      resolution.x = 1 / (width * pixelRatio);
-      resolution.y = 1 / (height * pixelRatio);
-    }
   }
 
   render() {

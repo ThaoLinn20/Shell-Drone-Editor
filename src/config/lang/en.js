@@ -986,6 +986,8 @@ export default {
     graphicsLow: "Low",
     graphicsMedium: "Medium",
     graphicsHigh: "High",
+    graphicsCustom: "Custom",
+    graphicsQualityHint: "Syncs render sharpness, bloom, lake reflection, smoke quality, and global firework particle limit.",
     smokeQuality: "Smoke Quality",
     smokeDensity: "Smoke Density",
     smokeWindSpeed: "Smoke Wind Speed",

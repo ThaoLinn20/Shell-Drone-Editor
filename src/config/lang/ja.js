@@ -977,6 +977,8 @@ export default {
     graphicsLow: "低",
     graphicsMedium: "中",
     graphicsHigh: "高",
+    graphicsCustom: "カスタム",
+    graphicsQualityHint: "描画解像度、ブルーム、湖面反射、スモーク品質、全体の粒子上限を一括調整します。",
     smokeQuality: "スモーク品質",
     smokeDensity: "スモーク密度",
     smokeWindSpeed: "スモーク風速",
