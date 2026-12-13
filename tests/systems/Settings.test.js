@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   SETTINGS_DEFINITION,
+  QUALITY_PROFILES,
   applySetting,
+  applyQualityProfile,
   resetSettings,
   resetCategorySettings,
   getSettingValue,
@@ -290,6 +292,56 @@ describe('Settings Definition - show_move_mode_hints', () => {
       expect(label).not.toContain('(');
       expect(label).not.toContain(')');
     }
+  });
+});
+
+describe('Quality Profile Presets', () => {
+  beforeEach(() => {
+    const store = {};
+    global.localStorage = {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+      clear: () => {
+        for (const k in store) delete store[k];
+      }
+    };
+  });
+
+  it('should apply high, medium, and low profiles across bloom, lake reflection, and smoke quality', () => {
+    const appliedReflectionScales = [];
+    const appliedSmokeQualities = [];
+    const context = {
+      sceneManager: {
+        setMirrorReflectionEnabled: () => {},
+        setReflectionResolutionScale: (s) => appliedReflectionScales.push(s)
+      },
+      smokeSystem: {
+        setQuality: (q) => appliedSmokeQualities.push(q)
+      }
+    };
+
+    const highProfile = applyQualityProfile('high', context);
+    expect(highProfile.pixelRatioCap).toBe(2.0);
+    expect(highProfile.fxaaEnabled).toBe(true);
+    expect(getSettingValue('bloom_enabled')).toBe(true);
+    expect(getSettingValue('lake_mirror_reflection')).toBe(true);
+    expect(getSettingValue('lake_reflection_resolution')).toBe('high');
+    expect(getSettingValue('smoke_quality')).toBe('high');
+    expect(global.localStorage.getItem('graphics_quality')).toBe('high');
+
+    const lowProfile = applyQualityProfile('low', context);
+    expect(lowProfile.pixelRatioCap).toBe(1.0);
+    expect(lowProfile.fxaaEnabled).toBe(false);
+    expect(getSettingValue('bloom_enabled')).toBe(false);
+    expect(getSettingValue('lake_mirror_reflection')).toBe(false);
+    expect(getSettingValue('lake_reflection_resolution')).toBe('low');
+    expect(getSettingValue('smoke_quality')).toBe('low');
+    expect(global.localStorage.getItem('graphics_quality')).toBe('low');
+
+    expect(appliedReflectionScales).toEqual([0.75, 0.25]);
+    expect(appliedSmokeQualities).toEqual(['high', 'low']);
+    expect(QUALITY_PROFILES.medium.pixelRatioCap).toBe(1.5);
   });
 });
 

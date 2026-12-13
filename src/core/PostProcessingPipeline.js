@@ -5,6 +5,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { globalEventBus } from './EventBus.js';
+import { QUALITY_PROFILES } from '../config/settings.js';
 
 export class PostProcessingPipeline {
   constructor(renderer, scene, camera, config) {
@@ -50,12 +52,51 @@ export class PostProcessingPipeline {
     }
 
     this.setSize(width, height, this.renderer.getPixelRatio());
-    this.setGraphicsQuality(localStorage.getItem('graphics_quality') || 'medium');
+    const initialQuality = typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('graphics_quality') || 'medium')
+      : 'medium';
+    this.setGraphicsQuality(initialQuality);
+
+    this.unsubscribeQuality = globalEventBus.on(
+      'graphics:quality',
+      (quality) => {
+        this.setGraphicsQuality(quality);
+      }
+    );
   }
 
   setGraphicsQuality(quality) {
+    const profile = QUALITY_PROFILES[quality] || QUALITY_PROFILES.medium;
+
     if (this.bloomPass) {
       this.bloomPass.enabled = (quality !== 'low');
+    }
+    if (this.aaPass) {
+      this.aaPass.enabled = Boolean(profile.fxaaEnabled);
+    }
+
+    if (
+      this.renderer
+      && typeof this.renderer.setPixelRatio === 'function'
+      && typeof window !== 'undefined'
+    ) {
+      const nextPixelRatio = Math.min(
+        window.devicePixelRatio || 1,
+        profile.pixelRatioCap
+      );
+      this.renderer.setPixelRatio(nextPixelRatio);
+      this.setSize(
+        window.innerWidth || 1,
+        window.innerHeight || 1,
+        nextPixelRatio
+      );
+    }
+  }
+
+  dispose() {
+    if (typeof this.unsubscribeQuality === 'function') {
+      this.unsubscribeQuality();
+      this.unsubscribeQuality = null;
     }
   }
 

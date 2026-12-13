@@ -1042,6 +1042,69 @@ export function getSettingValue(
   return setting.default;
 }
 
+export const QUALITY_PROFILES = {
+  low: {
+    pixelRatioCap: 1.0,
+    fxaaEnabled: false,
+    settings: {
+      bloom_enabled: false,
+      lake_mirror_reflection: false,
+      lake_reflection_resolution: 'low',
+      smoke_quality: 'low'
+    }
+  },
+  medium: {
+    pixelRatioCap: 1.5,
+    fxaaEnabled: true,
+    settings: {
+      bloom_enabled: true,
+      lake_mirror_reflection: true,
+      lake_reflection_resolution: 'medium',
+      smoke_quality: 'medium'
+    }
+  },
+  high: {
+    pixelRatioCap: 2.0,
+    fxaaEnabled: true,
+    settings: {
+      bloom_enabled: true,
+      lake_mirror_reflection: true,
+      lake_reflection_resolution: 'high',
+      smoke_quality: 'high'
+    }
+  }
+};
+
+export function applyQualityProfile(
+  quality,
+  context
+) {
+  const resolvedKey = Object.prototype.hasOwnProperty.call(
+    QUALITY_PROFILES,
+    quality
+  )
+    ? quality
+    : 'medium';
+  const profile = QUALITY_PROFILES[resolvedKey];
+
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(
+      'graphics_quality',
+      resolvedKey
+    );
+  }
+
+  for (const [key, value] of Object.entries(profile.settings)) {
+    applySetting(
+      key,
+      value,
+      context
+    );
+  }
+
+  return profile;
+}
+
 export function getSettingsSnapshot() {
   const snapshot = {
     settings: {},

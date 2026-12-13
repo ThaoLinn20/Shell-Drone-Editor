@@ -5,6 +5,7 @@ import { t } from '../config/lang/i18n.js';
 import {
   SETTINGS_DEFINITION,
   applySetting,
+  applyQualityProfile,
   getSettingValue,
   resetSettings,
   resetCategorySettings,
@@ -675,14 +676,15 @@ export class InputSystem {
           this.qualitySelect.value = localStorage.getItem('graphics_quality') || 'medium';
           this.qualitySelect.addEventListener('change', () => {
             const quality = this.qualitySelect.value;
-            localStorage.setItem(
-              'graphics_quality',
-              quality
+            applyQualityProfile(
+              quality,
+              this.settingsContext
             );
             globalEventBus.emit(
               'graphics:quality',
               quality
             );
+            this.updateSettingsUI();
           });
 
           row.appendChild(this.qualitySelect);
