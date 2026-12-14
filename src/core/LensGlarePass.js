@@ -5,11 +5,11 @@ export const LensGlareShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTexelSize: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
-    uIntensity: { value: 0.24 },
-    uThreshold: { value: 0.82 },
-    uStreakLength: { value: 34.0 },
-    uStarburstLength: { value: 15.0 },
-    uStarburstWeight: { value: 0.55 }
+    uIntensity: { value: 0.30 },
+    uThreshold: { value: 1.18 },
+    uStreakLength: { value: 44.0 },
+    uStarburstLength: { value: 24.0 },
+    uStarburstWeight: { value: 0.68 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -31,11 +31,11 @@ export const LensGlareShader = {
 
     vec3 extractPeak(vec3 color, float threshold) {
       float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
-      float knee = max(0.001, threshold * 0.35);
+      float knee = max(0.001, threshold * 0.30);
       float soft = clamp(lum - threshold + knee, 0.0, 2.0 * knee);
       soft = (soft * soft) / (4.0 * knee);
       float contrib = max(soft, lum - threshold) / max(lum, 0.0001);
-      return min(color * max(0.0, contrib), vec3(4.5));
+      return min(color * max(0.0, contrib), vec3(6.5));
     }
 
     void main() {
@@ -65,16 +65,16 @@ export const LensGlareShader = {
       }
       vec3 anamorphicStreak = streakAccum / max(streakWeightSum, 0.001);
 
-      // 2. Delicate 4-Point Diagonal Optical Starburst (+45 deg and -45 deg)
+      // 2. Delicate 6-Point Optical Starburst (+60 deg and -60 deg paired with horizontal streak)
       vec3 starAccum = vec3(0.0);
       float starWeightSum = 0.0;
-      const int STAR_TAPS = 6;
-      vec2 diagA = vec2(uTexelSize.x, uTexelSize.y) * 0.7071;
-      vec2 diagB = vec2(uTexelSize.x, -uTexelSize.y) * 0.7071;
+      const int STAR_TAPS = 8;
+      vec2 diagA = vec2(uTexelSize.x * 0.5, uTexelSize.y * 0.8660254);
+      vec2 diagB = vec2(uTexelSize.x * 0.5, -uTexelSize.y * 0.8660254);
       for (int j = 1; j <= STAR_TAPS; j++) {
         float t = float(j) / float(STAR_TAPS);
-        float px = (t * t * 0.55 + t * 0.45) * uStarburstLength;
-        float w = exp(-t * 4.4);
+        float px = (t * t * 0.58 + t * 0.42) * uStarburstLength;
+        float w = exp(-t * 4.0);
 
         vec2 offA = diagA * px;
         vec2 offB = diagB * px;

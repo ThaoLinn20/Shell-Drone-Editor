@@ -15,11 +15,11 @@ export const renderingConfig = {
     },
     lensGlare: {
       enabled: true,
-      intensity: 0.24,
-      threshold: 0.82,
-      streakLength: 34.0,
-      starburstLength: 15.0,
-      starburstWeight: 0.55
+      intensity: 0.30,
+      threshold: 1.18,
+      streakLength: 44.0,
+      starburstLength: 24.0,
+      starburstWeight: 0.68
     },
     aa: {
       enabled: false,

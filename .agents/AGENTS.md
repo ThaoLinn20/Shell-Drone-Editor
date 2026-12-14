@@ -38,4 +38,5 @@
 ## Code Integrity, Schema Compatibility & Modularity
 - **Surgical Edits & Regression Protection**: Never remove/disable existing features, events, or quotas unless explicitly asked. Inspect `git diff` and run tests before completion.
 - **Backward-Compatible JSON Schema**: New schema fields must be optional with safe defaults; never rename/delete legacy fields or leak transient runtime keys (`_waveformPeaks`, `_blobUrl`, `_trackRow`, `_deleted`) on export.
-- **Modular Subfolders & Centralized Constants**: Group cohesive multi-file sub-features (3+ files or repeatable pairs) into domain subfolders (e.g. `src/ui/guides/`, `src/ui/inspector/`) and mirror under `tests/`. Keep pure state logic separate from DOM. Centralize magic numbers/palettes/timings in `src/config/*.js`.
+- **Modular Subfolders**: Group cohesive multi-file sub-features (3+ files or repeatable pairs) into domain subfolders (e.g. `src/ui/guides/`, `src/ui/inspector/`) and mirror under `tests/`. Keep pure state logic separate from DOM.
+- **Config Over Hardcode**: NEVER hardcode tunable numbers, budgets, thresholds, palettes, or timings in systems, renderers, UI, or tests; define them centrally in `src/config/*.js` (or `../firework-engine/src/config/fireworks.js`) and read from config everywhere.
