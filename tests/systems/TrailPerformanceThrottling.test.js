@@ -131,8 +131,8 @@ describe('Trail Performance Zero-Allocation Optimization', () => {
 
     expect(trailSystem.trailParticles.length).toBeGreaterThan(0);
     const trailP = trailSystem.trailParticles[0];
-    // Chrysanthemum sparks retain rich lingering duration (> 0.8s) for full visual trails
-    expect(trailP.life).toBeGreaterThan(0.8);
+    // Chrysanthemum sparks retain lingering duration (> 0.35s) under 0.5x proportional trail scaling
+    expect(trailP.life).toBeGreaterThan(0.35);
   });
 
   it('should execute direct scalar kinematics without throwing exceptions', () => {
