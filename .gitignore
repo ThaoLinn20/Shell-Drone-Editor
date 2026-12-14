@@ -10,7 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-dist-electron/
+dist-electron
 *.local
 
 # Editor directories and files
@@ -23,9 +23,18 @@ dist-electron/
 *.njsproj
 *.sln
 *.sw?
+.agent
 _bmad
-.github
-
+public/image/
 dist-electron.zip
-.vite
-*-backup.mp4
+.vite/
+src/config/sequences/
+src/config/sequences/demoShow.json
+
+docs/details/facebook-detail-release-update.md
+.agents/skills/ds-create-script/
+
+# Runtime preset data
+data/presets/*
+!data/presets/.gitkeep
+
