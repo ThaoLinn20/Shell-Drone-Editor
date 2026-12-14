@@ -219,3 +219,13 @@ Tài liệu này quy định các thuật ngữ lập trình và thuật ngữ n
   - Sương mờ nền (Ambient Haze): Trạng thái chuyển sinh mang cờ `isHaze: true`, duy trì thể tích lớn, độ mờ nhẹ và trôi dạt theo trường gió khí quyển với thời gian sống kéo dài (10s - 18s).
 - Trong code: Triển khai trong [src/systems/SmokeSystem.js](./src/systems/SmokeSystem.js) (các thuộc tính `isNucleus`, `isHazePromoter`, `isHaze`, `nucleusBoost`) và cấu hình tại `FIREWORK_CONFIG.SMOKE` trong [src/config/fireworks.js](./src/config/fireworks.js).
 
+### Hạt khói siêu to (Macro Smoke Cloud / Super-Cloud)
+- Định nghĩa: Thực thể mây khói Tầng 3 có kích thước siêu lớn (`130 - 225m`), quản lý trạng thái trên CPU và render bằng Instanced Billboard Quad (`PlaneGeometry` 1 draw call duy nhất, miễn nhiễm giới hạn `gl_PointSize` của WebGL), đóng vai trò giữ không gian phủ khói liền mạch và bắt sáng thể tích theo từng pixel (`vWorldPos`) từ các loạt pháo hoa mới.
+- Cơ chế vòng đời và hấp thụ:
+  - Được thăng hạng từ các nhân khói Tầng 2 khi đạt ngưỡng gộp, hoặc tiếp nhận trực tiếp khói tràn ở giai đoạn Overflow Cascade (tốn 0 slot GPU) mà không làm mất 80% khói hiện có.
+  - Khi đang hoạt động và chưa bão hòa (`isSaturated === false`), Hạt khói siêu to chủ động hấp thụ liên tục các hạt khói con trên không ở gần để tăng kích thước, độ đậm và tuổi thọ, đồng thời cho hạt con tan mượt về tâm bằng cơ chế Re-anchor Cross-Fade Dissolve (0% giật biến mất).
+  - Bị khóa bão hòa (`isSaturated = true`) khi đạt ngưỡng số hạt hấp thụ tối đa (`maxAbsorbs`), vượt quá tỷ lệ vòng đời hấp thụ (`maxAbsorbLifeRatio`), hoặc chạm trần kích thước/độ đậm/tuổi thọ để trôi và tan tự nhiên theo gió.
+  - Đồng bộ vật lý với trường gió (Quán tính theo kích thước): Hạt khói siêu to càng lớn thì quán tính càng lớn và trôi chậm hơn (`windFactorMax: 0.50` -> `windFactorMin: 0.32`), giúp khói con sinh sau nhẹ hơn (`~0.72x` gió) tự đuổi kịp từ phía đầu gió để hòa nhập tự nhiên theo đúng bài toán đuổi theo; khi gió mạnh thì giảm độ đậm trần, giảm gia hạn tuổi thọ và khuếch tán nhanh hơn.
+- Trong code: Mảng `this.macroClouds`, lưới billboard `this.macroCanopyMesh`, các hàm `promoteToMacroCloud()`, `tryAbsorbChildIntoMacroCloud()`, `isMacroCloudSaturated()`, `updateMacroCanopy()` trong `SmokeSystem.js` và cấu hình `FIREWORK_CONFIG.SMOKE.macroCanopy` trong `../firework-engine/src/config/fireworks.js`.
+
+
