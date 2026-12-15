@@ -1,72 +1,53 @@
-# FDShowStudio - 3D花火＆ドローンアニメーションシミュレーション
+# FDShowStudio - 開発者向けドキュメント（`dev` ブランチ）
 
-**Languages:** [English](README_en.md) | [Tiếng Việt](README_vi.md) | [日本語](README_ja.md) | [中文](README_zh.md)
+**言語:** [English](README_en.md) | [Tiếng Việt](README_vi.md) | [日本語](README_ja.md) | [中文](README_zh.md)
 
-FDShowStudio は、**Three.js** と **Vite** を使用して構築され、**Electron** を利用してプロフェッショナルなデスクトップソフトウェアを構築した3D花火およびドローンアニメーションのシミュレーションおよび編集アプリケーションです。
+**FDShowStudio** は、Three.js・Vite・Electron で構築された 3D 花火ショーの設計・演出・シミュレーションソフトウェアです。このドキュメントは `dev` ブランチのソースコードで開発を行う開発者向けです。
 
 ---
 
-## ダウンロードとインストールガイド
+## 動作要件とクイックセットアップ
 
-### 方法 1: Git を使用する (推奨)
-[Git](https://git-scm.com/)がインストールされている場合は（必要に応じて[こちら](https://git-scm.com/downloads)からGitをダウンロードしてください）、ターミナル（またはコマンドプロンプト/PowerShell）を開き、次のコマンドを実行します。
+必要な環境: **[Node.js](https://nodejs.org/) >= 18** および **[Git](https://git-scm.com/)**。
+
 ```bash
-git clone https://github.com/ThaoLinn20/Shell-Drone-Editor.git
+git clone -b dev https://github.com/ThaoLinn20/Shell-Drone-Editor.git
 cd Shell-Drone-Editor
-```
-
-### 方法 2: ZIP ファイルを直接ダウンロードする
-1. このリポジトリページの右上にある緑色の **Code** ボタンをクリックします。
-2. **Download ZIP** を選択します。
-3. ダウンロードしたZIPファイルを解凍し、ソースコードフォルダを開きます。
-
----
-
-## 環境構築とアプリケーションの実行
-
-このプロジェクトには **[Node.js](https://nodejs.org/)** バージョン 18 以上が必要です（必要に応じて[こちら](https://nodejs.org/ja/download)からNode.jsをダウンロードしてください）。先に進む前に Node.js がインストールされていることを確認してください。
-
-### ステップ 1: 依存関係のインストール
-プロジェクトのルートフォルダ (`Shell-Drone-Editor`) でターミナルを開き、以下を実行します。
-```bash
 npm install
 ```
 
-### ステップ 2: アプリケーションの起動
+---
 
-ニーズに応じて、2つの異なる方法でアプリケーションを実行できます。
+## 主な開発コマンド
 
-#### 方法 A: Electron でデスクトップアプリとして実行 (推奨)
-この方法は、Electronを使用して独立したデスクトップアプリケーションを起動します。この方法で実行すると、高度なネイティブ機能がロック解除されます。
-*   **直接ファイル保存 (`Ctrl + S`):** ブラウザのダウンロードダイアログを経由**せず**に、編集内容をソースの `.json` ファイルに直接即座に保存します。
-*   **クイックナビゲーションメニュー:** アプリケーションのシステムメニューまたはショートカット（`Ctrl + 1`、`Ctrl + 2`、`Ctrl + 3`）を介して、3つの編集ツールセット間をすばやく切り替えます。
-
-デスクトップモードでアプリケーションを実行するには、次のコマンドを使用します。
-```bash
-npm run electron:dev
-```
-
-#### 方法 B: 従来の Web ブラウザで実行する
-次を使用して標準の Vite 開発サーバーを実行します。
-```bash
-npm run dev
-```
-次に、ターミナルに表示されるローカルアドレス（デフォルトは `http://localhost:5173/`）にアクセスします。
-*注意: Webブラウザで実行する場合、ブラウザのセキュリティメカニズムにより、直接ファイル保存機能はブラウザ経由のファイルダウンロードに自動的に切り替わります。*
+| コマンド | 説明 |
+| :--- | :--- |
+| `npm run electron:dev` | Electron でデスクトップアプリを起動します（推奨。`Ctrl + S` による直接保存やネイティブ機能を利用可能）。 |
+| `npm run dev` | ブラウザ向けに Vite 開発サーバー（`http://localhost:5173`）を起動します（保存時はブラウザ経由でダウンロード）。 |
+| `npm test` | Vitest による自動ユニットテスト一式を実行します。 |
+| `npm run build` | 本番用 Web バンドルを `dist/` にビルドします。 |
+| `npm run electron:build` | Windows デスクトップアプリ（`.exe` および `.zip`）を `dist-electron/` にパッケージングします。 |
 
 ---
 
-## コンパイルとパッケージ化
+## 共通エンジンライブラリ (`@shell-drone/firework-engine`)
 
-### B. デスクトップアプリケーションのパッケージ化
-プロジェクト全体をWindows用の独立したデスクトップインストーラーソフトウェアにパッケージ化する場合：
+花火の物理計算、形状（Shape）、動力学（Dynamics）、シェーダー、光学エフェクトはすべて独立リポジトリ **[`@shell-drone/firework-engine`](https://github.com/ThaoLinn20/firework-engine)** で一元管理されています。Studio リポジトリ側でエンジンのコアロジックを直接編集しないでください。
 
-1. **ビルドコマンドの実行:**
-   以下の単一のコマンドを実行して、Vite 経由でソースコードを自動的にコンパイルし、`electron-builder` でパッケージ化します。
-   ```bash
-   npm run electron:build
-   ```
-   生成されたファイルは `dist-electron` フォルダに保存されます。
+- **最新のエンジンを Studio に同期:**
+  ```bash
+  npm update @shell-drone/firework-engine
+  ```
 
-## リリースノートの更新
-最新の変更は[こちら](../../RELEASE_NOTES.md)に保存されています。
+- **花火エフェクトの追加・変更フロー:**
+  1. `../firework-engine` リポジトリで Component-based Composition に沿って実装します。
+  2. `firework-engine` 内で `npm test` と `npm run build` を実行します。
+  3. `firework-engine` の `main` ブランチへコミット・プッシュします。
+  4. Studio リポジトリで `npm update @shell-drone/firework-engine` を実行して最新版を取り込みます。
+
+---
+
+## 関連ドキュメント
+
+- **リリースノート:** [RELEASE_NOTES.md](../../RELEASE_NOTES.md)
+- **ライセンス:** [MIT License](../../LICENSE)

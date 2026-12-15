@@ -1,72 +1,53 @@
-# FDShowStudio
+# FDShowStudio - Developer Documentation (`dev` Branch)
 
 **Languages:** [English](README_en.md) | [Tiếng Việt](README_vi.md) | [日本語](README_ja.md) | [中文](README_zh.md)
 
-FDShowStudio is a 3D firework & drone animation simulation and editing application built with **Three.js** and **Vite**, utilizing **Electron** to build professional Desktop software.
+**FDShowStudio** is a 3D firework show design, choreography, and simulation studio built with Three.js, Vite, and Electron. This guide is for developers working directly with the source code on the `dev` branch.
 
 ---
 
-## Download and Installation Guide
+## Requirements & Quick Setup
 
-### Method 1: Using Git (Recommended)
-If you have [Git](https://git-scm.com/) installed (you can download Git [here](https://git-scm.com/downloads)), open your Terminal (or Command Prompt/PowerShell) and run the following commands:
+Prerequisites: **[Node.js](https://nodejs.org/) >= 18** and **[Git](https://git-scm.com/)**.
+
 ```bash
-git clone https://github.com/ThaoLinn20/Shell-Drone-Editor.git
+git clone -b dev https://github.com/ThaoLinn20/Shell-Drone-Editor.git
 cd Shell-Drone-Editor
-```
-
-### Method 2: Download ZIP File directly
-1. Click the green **Code** button at the top right of this repository page.
-2. Select **Download ZIP**.
-3. Extract the downloaded ZIP file and open the source code folder.
-
----
-
-## Environment Setup & Running the Application
-
-The project requires **[Node.js](https://nodejs.org/)** version 18 or higher (you can download Node.js [here](https://nodejs.org/en/download)). Please ensure Node.js is installed before proceeding.
-
-### Step 1: Install Dependencies
-Open the terminal at the project's root folder (`Shell-Drone-Editor`) and execute:
-```bash
 npm install
 ```
 
-### Step 2: Launch the Application
+---
 
-You can run the application using two different methods depending on your needs:
+## Development Commands
 
-#### Method A: Run as a Desktop App with Electron (Recommended)
-This method launches an independent Desktop application using Electron. Running it this way unlocks advanced native features:
-*   **Direct File Saving (`Ctrl + S`):** Instantly save edits directly to the source `.json` file **without** going through the browser's download dialog.
-*   **Quick Navigation Menu:** Quickly switch between the 3 editing toolsets via the application's system menu or shortcuts (`Ctrl + 1`, `Ctrl + 2`, `Ctrl + 3`).
-
-To run the application in Desktop mode, use the command:
-```bash
-npm run electron:dev
-```
-
-#### Method B: Run on a traditional Web Browser
-Run the standard Vite development server using:
-```bash
-npm run dev
-```
-Then, access the local address displayed on the terminal (default is `http://localhost:5173/`).
-*Note: When running on a web browser, due to browser security mechanisms, the direct file saving feature will automatically switch to downloading the file via the browser.*
+| Command | Description |
+| :--- | :--- |
+| `npm run electron:dev` | Run the Desktop app with Electron (recommended; enables direct file saving via `Ctrl + S` and full native features). |
+| `npm run dev` | Run the Vite dev server in the browser at `http://localhost:5173` (saving downloads files via the browser). |
+| `npm test` | Run the full automated unit test suite with Vitest. |
+| `npm run build` | Build the production web bundle into `dist/`. |
+| `npm run electron:build` | Build and package the Windows Desktop app (`.exe` and `.zip`) into `dist-electron/`. |
 
 ---
 
-## Compilation and Packaging
+## Shared Library (`@shell-drone/firework-engine`)
 
-### B. Package Desktop Application
-When you want to package the entire project into an independent Desktop installer software running on Windows:
+All firework physics, shapes, dynamics, shaders, and optical effects are maintained centrally in **[`@shell-drone/firework-engine`](https://github.com/ThaoLinn20/firework-engine)**. Do not edit core engine logic directly inside this Studio repository.
 
-1. **Run the Build Command:**
-   Run the single command below to automatically compile the source code via Vite and package it with `electron-builder`:
-   ```bash
-   npm run electron:build
-   ```
-   The generated files will be saved in the `dist-electron` folder.
+- **Update Studio to the latest engine:**
+  ```bash
+  npm update @shell-drone/firework-engine
+  ```
 
-## Update release notes
-The latest changes are stored [here](../../RELEASE_NOTES.md).
+- **Workflow for adding or modifying firework effects:**
+  1. Make changes in the `../firework-engine` repository following Component-based Composition.
+  2. Run `npm test` and `npm run build` inside `firework-engine`.
+  3. Commit and push to the `main` branch of `firework-engine`.
+  4. Run `npm update @shell-drone/firework-engine` in this Studio repo to sync the latest build.
+
+---
+
+## Related Documentation
+
+- **Release Notes:** [RELEASE_NOTES.md](../../RELEASE_NOTES.md)
+- **License:** [MIT License](../../LICENSE)
