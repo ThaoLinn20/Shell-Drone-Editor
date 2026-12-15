@@ -102,6 +102,12 @@ export class InspectorSectionGuideFlow {
       return;
     }
     if (
+      !inspector.currentEvent ||
+      inspector.container?.style?.display === 'none'
+    ) {
+      this.ensureSequenceAndInspector();
+    }
+    if (
       typeof inspector.setActiveTab === 'function' &&
       inspector.activeTab &&
       inspector.activeTab !== 'all'

@@ -45,6 +45,19 @@ export class AudioBeatsGuideFlow {
       return;
     }
 
+    if (step === AUDIO_BEATS_STEPS.CLICK_ADD_AUDIO) {
+      const dropdown = editor.addFileDropdown;
+      if (
+        dropdown &&
+        (!dropdown.style?.display || dropdown.style.display === 'none') &&
+        editor.addFileBtn &&
+        typeof editor.addFileBtn.click === 'function'
+      ) {
+        editor.addFileBtn.click();
+      }
+      return;
+    }
+
     if (
       step === AUDIO_BEATS_STEPS.SELECT_AUDIO_BLOCK &&
       this.stateMachine.activeAudioEvent &&
@@ -66,23 +79,38 @@ export class AudioBeatsGuideFlow {
       step === AUDIO_BEATS_STEPS.CLEAR_BEATS
     ) {
       const inspector = editor.inspector;
-      if (
-        inspector &&
-        inspector.collapsedGroups &&
-        inspector.collapsedGroups.beatSettings
-      ) {
-        delete inspector.collapsedGroups.beatSettings;
-        if (typeof inspector.render === 'function') {
-          inspector.render();
+      const audioEvent =
+        this.stateMachine.activeAudioEvent ||
+        (Array.isArray(editor.sequences)
+          ? editor.sequences.find((s) => s && s.type === 'audio' && !s._deleted)
+          : null);
+      if (inspector && audioEvent) {
+        const isHidden = inspector.container?.style?.display === 'none';
+        if (
+          isHidden ||
+          inspector.currentEvent !== audioEvent
+        ) {
+          editor.selectedEvents = [audioEvent];
+          if (typeof inspector.show === 'function') {
+            inspector.show(audioEvent, editor.selectedEvents);
+          }
         }
-      }
-      const actionId =
-        step === AUDIO_BEATS_STEPS.AUTO_DETECT_BEATS
-          ? 'auto-detect-beats'
-          : 'clear-all-beats';
-      const targetBtn = this.findInspectorButton(actionId);
-      if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
-        targetBtn.scrollIntoView({ block: 'nearest' });
+        if (
+          typeof inspector.setActiveTab === 'function' &&
+          inspector.activeTab &&
+          inspector.activeTab !== 'all'
+        ) {
+          inspector.setActiveTab('all');
+        }
+        if (
+          inspector.collapsedGroups &&
+          inspector.collapsedGroups.beatSettings
+        ) {
+          delete inspector.collapsedGroups.beatSettings;
+          if (typeof inspector.render === 'function') {
+            inspector.render();
+          }
+        }
       }
       return;
     }

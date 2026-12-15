@@ -12,7 +12,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.2,
     max: 2.5,
     step: 0.02,
-    default: 1.08,
+    default: 0.98,
     apply(
       value,
       context
@@ -57,7 +57,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 1.2,
     step: 0.02,
-    default: 0.22,
+    default: 0.18,
     apply(
       value,
       context
@@ -81,7 +81,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 2.0,
     step: 0.05,
-    default: 0.65,
+    default: 0.60,
     apply(
       value,
       context
@@ -105,7 +105,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 2.0,
     step: 0.02,
-    default: 1.05,
+    default: 1.12,
     apply(
       value,
       context
@@ -152,7 +152,7 @@ export const SETTINGS_DEFINITION = [
     min: 0.0,
     max: 1.0,
     step: 0.05,
-    default: 0.24,
+    default: 0.18,
     apply(
       value,
       context
@@ -726,6 +726,32 @@ export const SETTINGS_DEFINITION = [
         context.smokeSystem
       ) {
         context.smokeSystem.setQuality(value);
+      }
+    }
+  },
+  {
+    key: 'smoke_macro_mode',
+    label: 'Macro Smoke Clouds',
+    type: 'select',
+    options: [
+      'off',
+      'auto',
+      'always'
+    ],
+    category: 'entities',
+    subgroup: 'smoke',
+    default: 'auto',
+    apply(
+      value,
+      context
+    ) {
+      renderingConfig.smoke.macroMode = value;
+      if (
+        context &&
+        context.smokeSystem &&
+        typeof context.smokeSystem.setMacroCanopyMode === 'function'
+      ) {
+        context.smokeSystem.setMacroCanopyMode(value);
       }
     }
   },

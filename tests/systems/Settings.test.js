@@ -168,10 +168,12 @@ describe('Settings Snapshot, Revert and Scoped Reset Capabilities', () => {
     };
 
     AUDIO_CONFIG.volumes.master = 1.0;
-    renderingConfig.renderer.exposure = 1.08;
+    const defaultExposure = SETTINGS_DEFINITION.find((s) => s.key === 'exposure').default;
+    renderingConfig.renderer.exposure = defaultExposure;
   });
 
   it('should capture snapshot of all current settings and graphics quality', () => {
+    const defaultExposure = SETTINGS_DEFINITION.find((s) => s.key === 'exposure').default;
     applySetting('volume_master', 0.5);
     global.localStorage.setItem('graphics_quality', 'high');
 
@@ -179,7 +181,7 @@ describe('Settings Snapshot, Revert and Scoped Reset Capabilities', () => {
 
     expect(snapshot.settings.volume_master).toBe(0.5);
     expect(snapshot.graphicsQuality).toBe('high');
-    expect(snapshot.settings.exposure).toBe(1.08);
+    expect(snapshot.settings.exposure).toBe(defaultExposure);
   });
 
   it('should revert all settings back to a previous snapshot', () => {
@@ -218,8 +220,9 @@ describe('Settings Snapshot, Revert and Scoped Reset Capabilities', () => {
 
     resetSettings();
 
+    const defaultExposure = SETTINGS_DEFINITION.find((s) => s.key === 'exposure').default;
     expect(getSettingValue('volume_master')).toBe(1.0);
-    expect(getSettingValue('exposure')).toBe(1.08);
+    expect(getSettingValue('exposure')).toBe(defaultExposure);
   });
 
   it('should provide localized strings for revert and reset category in all languages without parentheses', () => {
@@ -417,6 +420,66 @@ describe('Quality Profile Presets', () => {
 
     applySetting('lens_glare_intensity', 0.45, context);
     expect(mockLensGlarePass.uniforms.uIntensity.value).toBe(0.45);
+  });
+});
+
+describe('Settings Definition - smoke_macro_mode', () => {
+  beforeEach(() => {
+    renderingConfig.smoke.macroMode = 'auto';
+  });
+
+  it('should define smoke_macro_mode with off, auto, and always options defaulting to auto', () => {
+    const setting = SETTINGS_DEFINITION.find(
+      (s) => s.key === 'smoke_macro_mode'
+    );
+
+    expect(setting).toBeDefined();
+    expect(setting.type).toBe('select');
+    expect(setting.category).toBe('entities');
+    expect(setting.subgroup).toBe('smoke');
+    expect(setting.options).toEqual(['off', 'auto', 'always']);
+    expect(setting.default).toBe('auto');
+  });
+
+  it('should apply smoke_macro_mode to renderingConfig and context smokeSystem', () => {
+    let appliedMode = null;
+    const context = {
+      smokeSystem: {
+        setMacroCanopyMode(mode) {
+          appliedMode = mode;
+        }
+      }
+    };
+
+    applySetting('smoke_macro_mode', 'off', context);
+    expect(renderingConfig.smoke.macroMode).toBe('off');
+    expect(appliedMode).toBe('off');
+
+    applySetting('smoke_macro_mode', 'always', context);
+    expect(renderingConfig.smoke.macroMode).toBe('always');
+    expect(appliedMode).toBe('always');
+  });
+
+  it('should provide localized labels without parentheses in all supported languages', () => {
+    const langs = [
+      { name: 'en', dict: en },
+      { name: 'vi', dict: vi },
+      { name: 'zh', dict: zh },
+      { name: 'ja', dict: ja }
+    ];
+
+    for (const { name, dict } of langs) {
+      for (const key of [
+        'smoke_macro_mode',
+        'smoke_macro_mode_off',
+        'smoke_macro_mode_auto',
+        'smoke_macro_mode_always'
+      ]) {
+        expect(dict.editor[key], `Missing ${key} in ${name}`).toBeDefined();
+        expect(dict.editor[key]).not.toContain('(');
+        expect(dict.editor[key]).not.toContain(')');
+      }
+    }
   });
 });
 

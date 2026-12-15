@@ -1,7 +1,7 @@
 export const renderingConfig = {
   renderer: {
     antialias: true,
-    exposure: 1.08,
+    exposure: 0.98,
     maxPixelRatio: 2
   },
   post: {
@@ -9,17 +9,17 @@ export const renderingConfig = {
     particleEdgeSoftness: 0.75,
     bloom: {
       enabled: true,
-      strength: 0.22,
-      radius: 0.65,
-      threshold: 1.05
+      strength: 0.18,
+      radius: 0.60,
+      threshold: 1.12
     },
     lensGlare: {
       enabled: true,
-      intensity: 0.30,
-      threshold: 1.18,
-      streakLength: 44.0,
-      starburstLength: 24.0,
-      starburstWeight: 0.68
+      intensity: 0.18,
+      threshold: 1.30,
+      streakLength: 32.0,
+      starburstLength: 18.0,
+      starburstWeight: 0.62
     },
     aa: {
       enabled: false,
@@ -28,6 +28,7 @@ export const renderingConfig = {
   },
   smoke: {
     quality: 'medium',
+    macroMode: 'auto',
     density: 1.0,
     windSpeed: 1.0,
     windDirection: 25,
