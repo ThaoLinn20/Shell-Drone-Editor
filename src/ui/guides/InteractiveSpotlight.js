@@ -3,6 +3,7 @@ export class InteractiveSpotlight {
     this.highlightBox = null;
     this.tooltipCard = null;
     this.positionRafId = null;
+    this.transitionTimerId = null;
     this.currentGetTarget = null;
     this.currentGetTooltipAnchor = null;
     this.currentPlacement = 'auto';
@@ -61,6 +62,16 @@ export class InteractiveSpotlight {
       'resize',
       this.boundUpdatePosition
     );
+    window.removeEventListener(
+      'scroll',
+      this.boundUpdatePosition,
+      true
+    );
+    window.addEventListener(
+      'scroll',
+      this.boundUpdatePosition,
+      { capture: true, passive: true }
+    );
   }
 
   unbindResize() {
@@ -70,6 +81,11 @@ export class InteractiveSpotlight {
     window.removeEventListener(
       'resize',
       this.boundUpdatePosition
+    );
+    window.removeEventListener(
+      'scroll',
+      this.boundUpdatePosition,
+      true
     );
   }
 
@@ -226,7 +242,60 @@ export class InteractiveSpotlight {
     }
 
     this.tooltipCard.appendChild(footerRow);
-    this.schedulePositionUpdate();
+    this.schedulePositionUpdate({ scrollIntoView: true });
+  }
+
+  ensureTargetInView(targetEl) {
+    if (!targetEl) {
+      return;
+    }
+    if (typeof targetEl.scrollIntoView === 'function') {
+      try {
+        targetEl.scrollIntoView({
+          block: 'center',
+          inline: 'nearest',
+          behavior: 'instant'
+        });
+      } catch (_err) {
+        targetEl.scrollIntoView({ block: 'center' });
+      }
+    }
+
+    // Extra clearance for targets inside Property Inspector so they never hide behind sticky Preview bar
+    const inspectorPanel = typeof targetEl.closest === 'function'
+      ? targetEl.closest('.property-inspector-panel')
+      : null;
+    if (
+      !inspectorPanel
+      || (typeof targetEl.closest === 'function' && targetEl.closest('.inspector-preview-bar'))
+      || typeof inspectorPanel.querySelector !== 'function'
+      || typeof targetEl.getBoundingClientRect !== 'function'
+    ) {
+      return;
+    }
+
+    const stickyBar = inspectorPanel.querySelector('.inspector-preview-bar');
+    if (!stickyBar || typeof stickyBar.getBoundingClientRect !== 'function') {
+      return;
+    }
+
+    const targetRect = targetEl.getBoundingClientRect();
+    const stickyRect = stickyBar.getBoundingClientRect();
+    if (
+      stickyRect.height > 0
+      && targetRect.bottom > stickyRect.top - 12
+    ) {
+      // Walk up from targetEl to find the scrollable container inside the inspector
+      let scrollParent = targetEl.parentElement;
+      while (scrollParent && scrollParent !== inspectorPanel.parentElement) {
+        if (scrollParent.scrollHeight > scrollParent.clientHeight + 4) {
+          const overlap = targetRect.bottom - (stickyRect.top - 16);
+          scrollParent.scrollTop += overlap;
+          break;
+        }
+        scrollParent = scrollParent.parentElement;
+      }
+    }
   }
 
   pulse() {
@@ -236,7 +305,13 @@ export class InteractiveSpotlight {
     }
   }
 
-  schedulePositionUpdate() {
+  schedulePositionUpdate({ scrollIntoView = false } = {}) {
+    if (scrollIntoView && typeof this.currentGetTarget === 'function') {
+      const targetEl = this.currentGetTarget();
+      if (targetEl) {
+        this.ensureTargetInView(targetEl);
+      }
+    }
     this.updatePosition();
     if (typeof requestAnimationFrame === 'function') {
       if (this.positionRafId) {
@@ -245,6 +320,23 @@ export class InteractiveSpotlight {
       this.positionRafId = requestAnimationFrame(() => {
         this.updatePosition();
       });
+    }
+    if (typeof setTimeout === 'function') {
+      if (this.transitionTimerId) {
+        clearTimeout(this.transitionTimerId);
+      }
+      this.transitionTimerId = setTimeout(() => {
+        this.transitionTimerId = null;
+        if (this.isVisible) {
+          if (scrollIntoView && typeof this.currentGetTarget === 'function') {
+            const targetEl = this.currentGetTarget();
+            if (targetEl) {
+              this.ensureTargetInView(targetEl);
+            }
+          }
+          this.updatePosition();
+        }
+      }, 280);
     }
   }
 
@@ -324,10 +416,19 @@ export class InteractiveSpotlight {
     const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
 
+    const inspectorPanel = typeof targetEl.closest === 'function'
+      ? targetEl.closest('.property-inspector-panel')
+      : null;
+    const effectivePlacement = (
+      this.currentPlacement === 'auto' && inspectorPanel
+    )
+      ? 'left'
+      : this.currentPlacement;
+
     const anchorEl =
       typeof this.currentGetTooltipAnchor === 'function'
         ? this.currentGetTooltipAnchor()
-        : null;
+        : (effectivePlacement === 'left' && inspectorPanel ? inspectorPanel : null);
     const anchorRect =
       anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
         ? anchorEl.getBoundingClientRect()
@@ -337,7 +438,7 @@ export class InteractiveSpotlight {
     let left;
 
     if (
-      this.currentPlacement === 'left' &&
+      effectivePlacement === 'left' &&
       anchorRect.left >= cardWidth + 24
     ) {
       left = Math.max(
@@ -381,6 +482,10 @@ export class InteractiveSpotlight {
     if (this.positionRafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.positionRafId);
       this.positionRafId = null;
+    }
+    if (this.transitionTimerId && typeof clearTimeout === 'function') {
+      clearTimeout(this.transitionTimerId);
+      this.transitionTimerId = null;
     }
     if (this.highlightBox) {
       if (typeof this.highlightBox.remove === 'function') {
