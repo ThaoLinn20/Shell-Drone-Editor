@@ -28,6 +28,7 @@ export const renderingConfig = {
   },
   smoke: {
     quality: 'medium',
+    macroMode: 'auto',
     density: 1.0,
     windSpeed: 1.0,
     windDirection: 25,

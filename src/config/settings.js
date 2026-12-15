@@ -730,6 +730,32 @@ export const SETTINGS_DEFINITION = [
     }
   },
   {
+    key: 'smoke_macro_mode',
+    label: 'Macro Smoke Clouds',
+    type: 'select',
+    options: [
+      'off',
+      'auto',
+      'always'
+    ],
+    category: 'entities',
+    subgroup: 'smoke',
+    default: 'auto',
+    apply(
+      value,
+      context
+    ) {
+      renderingConfig.smoke.macroMode = value;
+      if (
+        context &&
+        context.smokeSystem &&
+        typeof context.smokeSystem.setMacroCanopyMode === 'function'
+      ) {
+        context.smokeSystem.setMacroCanopyMode(value);
+      }
+    }
+  },
+  {
     key: 'smoke_density',
     label: 'Smoke Density',
     type: 'slider',

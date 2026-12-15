@@ -420,5 +420,65 @@ describe('Quality Profile Presets', () => {
   });
 });
 
+describe('Settings Definition - smoke_macro_mode', () => {
+  beforeEach(() => {
+    renderingConfig.smoke.macroMode = 'auto';
+  });
+
+  it('should define smoke_macro_mode with off, auto, and always options defaulting to auto', () => {
+    const setting = SETTINGS_DEFINITION.find(
+      (s) => s.key === 'smoke_macro_mode'
+    );
+
+    expect(setting).toBeDefined();
+    expect(setting.type).toBe('select');
+    expect(setting.category).toBe('entities');
+    expect(setting.subgroup).toBe('smoke');
+    expect(setting.options).toEqual(['off', 'auto', 'always']);
+    expect(setting.default).toBe('auto');
+  });
+
+  it('should apply smoke_macro_mode to renderingConfig and context smokeSystem', () => {
+    let appliedMode = null;
+    const context = {
+      smokeSystem: {
+        setMacroCanopyMode(mode) {
+          appliedMode = mode;
+        }
+      }
+    };
+
+    applySetting('smoke_macro_mode', 'off', context);
+    expect(renderingConfig.smoke.macroMode).toBe('off');
+    expect(appliedMode).toBe('off');
+
+    applySetting('smoke_macro_mode', 'always', context);
+    expect(renderingConfig.smoke.macroMode).toBe('always');
+    expect(appliedMode).toBe('always');
+  });
+
+  it('should provide localized labels without parentheses in all supported languages', () => {
+    const langs = [
+      { name: 'en', dict: en },
+      { name: 'vi', dict: vi },
+      { name: 'zh', dict: zh },
+      { name: 'ja', dict: ja }
+    ];
+
+    for (const { name, dict } of langs) {
+      for (const key of [
+        'smoke_macro_mode',
+        'smoke_macro_mode_off',
+        'smoke_macro_mode_auto',
+        'smoke_macro_mode_always'
+      ]) {
+        expect(dict.editor[key], `Missing ${key} in ${name}`).toBeDefined();
+        expect(dict.editor[key]).not.toContain('(');
+        expect(dict.editor[key]).not.toContain(')');
+      }
+    }
+  });
+});
+
 
 
