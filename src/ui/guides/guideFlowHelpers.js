@@ -75,25 +75,31 @@ export function buildStepNavigationActions({
   totalSteps,
   onPrev,
   onNext,
-  extraActions = []
+  extraActions = [],
+  trailingActions = []
 }) {
   const actions = Array.isArray(extraActions) ? [...extraActions] : [];
   if (stepIndex > 0 && typeof onPrev === 'function') {
     actions.push({
       label: t('editor.timelineTour.prevBtn') || 'Previous',
+      icon: 'prev',
       primary: false,
       onClick: onPrev
     });
   }
   if (typeof onNext === 'function') {
+    const isLastStep = stepIndex >= totalSteps - 1;
     actions.push({
-      label:
-        stepIndex >= totalSteps - 1
-          ? (t('editor.timelineTour.finishBtn') || 'Finish')
-          : (t('editor.timelineTour.nextBtn') || 'Next'),
+      label: isLastStep
+        ? (t('editor.timelineTour.finishBtn') || 'Finish')
+        : (t('editor.timelineTour.nextBtn') || 'Next'),
+      icon: isLastStep ? null : 'next',
       primary: true,
       onClick: onNext
     });
+  }
+  if (Array.isArray(trailingActions) && trailingActions.length > 0) {
+    actions.push(...trailingActions);
   }
   return actions;
 }

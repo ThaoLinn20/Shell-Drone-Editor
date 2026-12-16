@@ -3260,7 +3260,13 @@ export class TimelineEditor {
             dot.style.border = '1px solid rgba(0,0,0,0.5)';
             dot.style.cursor = 'pointer';
             dot.style.zIndex = '3';
-            dot.title = `Beat: ${beatTime.toFixed(2)}s`;
+            const beatTooltipTpl =
+              t('editor.timelinePanel.beatDotTooltip') ||
+              'Beat: {time}s - Press V to delete';
+            dot.title = beatTooltipTpl.replace(
+              '{time}',
+              beatTime.toFixed(2)
+            );
 
             dot.addEventListener(
               'dblclick',

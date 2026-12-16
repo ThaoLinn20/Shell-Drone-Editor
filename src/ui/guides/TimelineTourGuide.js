@@ -494,7 +494,8 @@ export class TimelineTourGuide {
     this.highlightBox = document.createElement('div');
     this.highlightBox.className = 'timeline-tour-highlight-box';
     this.highlightBox.style.position = 'fixed';
-    this.highlightBox.style.boxShadow = '0 0 0 9999px rgba(0, 0, 0, 0.6), 0 0 15px #00e5ff';
+    this.highlightBox.style.boxShadow =
+      '0 0 16px rgba(0, 229, 255, 0.85), inset 0 0 8px rgba(0, 229, 255, 0.25)';
     this.highlightBox.style.border = '2px solid #00e5ff';
     this.highlightBox.style.borderRadius = '4px';
     this.highlightBox.style.pointerEvents = 'none';
@@ -632,14 +633,32 @@ export class TimelineTourGuide {
 
     if (index > 0) {
       const prevBtn = document.createElement('button');
-      prevBtn.textContent = t('editor.timelineTour.prevBtn') || 'Quay lại';
-      prevBtn.style.background = '#273544';
-      prevBtn.style.border = '1px solid #486581';
-      prevBtn.style.color = '#f0f4f8';
+      const prevLabel = t('editor.timelineTour.prevBtn') || 'Previous';
+      prevBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+      prevBtn.title = prevLabel;
+      if (typeof prevBtn.setAttribute === 'function') {
+        prevBtn.setAttribute('aria-label', prevLabel);
+      }
+      prevBtn.style.display = 'inline-flex';
+      prevBtn.style.alignItems = 'center';
+      prevBtn.style.justifyContent = 'center';
+      prevBtn.style.width = '28px';
+      prevBtn.style.height = '28px';
+      prevBtn.style.padding = '0';
+      prevBtn.style.background = 'transparent';
+      prevBtn.style.border = 'none';
+      prevBtn.style.color = '#cbd5e1';
       prevBtn.style.fontSize = '12px';
-      prevBtn.style.padding = '5px 12px';
-      prevBtn.style.borderRadius = '4px';
+      prevBtn.style.borderRadius = '3px';
       prevBtn.style.cursor = 'pointer';
+      prevBtn.style.transition = 'background-color 0.18s ease';
+      prevBtn.addEventListener('mouseenter', () => {
+        prevBtn.style.background = 'rgba(255, 255, 255, 0.1)';
+      });
+      prevBtn.addEventListener('mouseleave', () => {
+        prevBtn.style.background = 'transparent';
+      });
       prevBtn.addEventListener('click', () => {
         this.showStep(index - 1);
       });
@@ -648,17 +667,40 @@ export class TimelineTourGuide {
 
     const nextBtn = document.createElement('button');
     const isLast = index === total - 1;
-    nextBtn.textContent = isLast
-      ? (t('editor.timelineTour.finishBtn') || 'Hoàn tất')
-      : (t('editor.timelineTour.nextBtn') || 'Tiếp theo');
-    nextBtn.style.background = '#00bcd4';
+    const nextLabel = isLast
+      ? (t('editor.timelineTour.finishBtn') || 'Finish')
+      : (t('editor.timelineTour.nextBtn') || 'Next');
+    if (isLast) {
+      nextBtn.textContent = nextLabel;
+      nextBtn.style.padding = '5px 12px';
+    } else {
+      nextBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+      nextBtn.title = nextLabel;
+      if (typeof nextBtn.setAttribute === 'function') {
+        nextBtn.setAttribute('aria-label', nextLabel);
+      }
+      nextBtn.style.display = 'inline-flex';
+      nextBtn.style.alignItems = 'center';
+      nextBtn.style.justifyContent = 'center';
+      nextBtn.style.width = '28px';
+      nextBtn.style.height = '28px';
+      nextBtn.style.padding = '0';
+    }
+    nextBtn.style.background = 'transparent';
     nextBtn.style.border = 'none';
-    nextBtn.style.color = '#000000';
+    nextBtn.style.color = '#00e5ff';
     nextBtn.style.fontWeight = 'bold';
     nextBtn.style.fontSize = '12px';
-    nextBtn.style.padding = '5px 14px';
-    nextBtn.style.borderRadius = '4px';
+    nextBtn.style.borderRadius = '3px';
     nextBtn.style.cursor = 'pointer';
+    nextBtn.style.transition = 'background-color 0.18s ease';
+    nextBtn.addEventListener('mouseenter', () => {
+      nextBtn.style.background = 'rgba(0, 229, 255, 0.16)';
+    });
+    nextBtn.addEventListener('mouseleave', () => {
+      nextBtn.style.background = 'transparent';
+    });
     nextBtn.addEventListener('click', () => {
       if (isLast) {
         this.finishTour('completed');

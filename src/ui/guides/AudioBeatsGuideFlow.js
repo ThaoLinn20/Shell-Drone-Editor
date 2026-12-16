@@ -166,7 +166,7 @@ export class AudioBeatsGuideFlow {
         return el;
       }
     }
-    return editor.tracksArea || editor.trackContainer;
+    return editor.audioTracksArea || editor.trackContainer || editor.tracksArea;
   }
 
   handleStepChange(step) {
@@ -354,13 +354,13 @@ export class AudioBeatsGuideFlow {
       return {
         title:
           t('editor.audioBeatsGuide.step9Title') ||
-          'Press B Twice to Delete Beat',
+          'Press V to Delete Beat',
         desc:
           t('editor.audioBeatsGuide.step9Desc') ||
-          'With Playhead on the selected beat, press the B key twice quickly to delete that beat marker.',
+          'With Playhead on the selected beat, press the V key to delete that beat marker.',
         progressText:
           t('editor.audioBeatsGuide.step9Hint') ||
-          'Shortcut: Press B twice quickly',
+          'Shortcut: Press V',
         getTarget: () => this.getAudioBlockElement()
       };
     }

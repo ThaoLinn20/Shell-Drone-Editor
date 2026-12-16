@@ -132,7 +132,13 @@ export class ReuseBlocksGuideFlow {
         progressText:
           t('editor.reuseBlocksGuide.explainSeqHint') ||
           'Review the 2 Sequence blocks on the timeline, then click Next to select them',
-        getTarget: () => editor?.tracksArea || editor?.trackContainer
+        getTarget: () => {
+          const seq = Array.isArray(editor?.sequences)
+            ? editor.sequences.find((s) => s && s.type !== 'audio' && !s._deleted)
+            : null;
+          const blockEl = seq && editor?.blockDomMap?.get(seq);
+          return blockEl || editor?.trackContainer || editor?.tracksArea;
+        }
       };
     }
 

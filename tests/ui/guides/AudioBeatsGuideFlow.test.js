@@ -140,7 +140,7 @@ describe('AudioBeatsStateMachine', () => {
     eventBus.emit('audio:beat-unfocused');
     expect(machine.currentStep).toBe(AUDIO_BEATS_STEPS.SELECT_BEAT_ON_TIMELINE);
 
-    // Selecting a beat dot on timeline -> Step 11 (Press B twice to delete)
+    // Selecting a beat dot on timeline -> Step 11 (Press V to delete)
     eventBus.emit('audio:beat-focused', { beatTime: 2.0 });
     expect(machine.currentStep).toBe(AUDIO_BEATS_STEPS.DELETE_ONE_BEAT);
 
@@ -155,7 +155,7 @@ describe('AudioBeatsStateMachine', () => {
     eventBus.emit('timeline:playback-paused');
     expect(machine.currentStep).toBe(AUDIO_BEATS_STEPS.DELETE_ONE_BEAT);
 
-    // Pressing B twice to delete completes and unbinds all listeners
+    // Pressing V to delete completes and unbinds all listeners
     eventBus.emit('audio:beat-deleted', { beatCount: 4, source: 'double_press_b' });
     expect(machine.currentStep).toBe(AUDIO_BEATS_STEPS.COMPLETED);
     expect(machine.isActive).toBe(false);

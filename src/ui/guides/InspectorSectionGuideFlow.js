@@ -232,12 +232,13 @@ export class InspectorSectionGuideFlow {
     const isLastStep = stepIndex >= totalSteps - 1;
     const nextGuideCfg = isLastStep ? this.getNextGuideConfig() : null;
 
-    const extraActions = nextGuideCfg
+    const trailingActions = nextGuideCfg
       ? [
         {
           label:
             t('editor.inspectorGuides.nextGuideBtn') ||
             'Next Guide',
+          icon: 'next-guide',
           primary: false,
           variant: 'accent',
           onClick: () => {
@@ -262,7 +263,7 @@ export class InspectorSectionGuideFlow {
       onNext: () => {
         this.stateMachine.nextStep();
       },
-      extraActions
+      trailingActions
     });
   }
 
