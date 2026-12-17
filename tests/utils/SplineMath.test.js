@@ -6,7 +6,13 @@ import {
   angleFromTrajectory,
   launchXFromAngle,
   resampleWavePoints,
-  generateWavePreset
+  generateWavePreset,
+  smoothPathChaikin,
+  resamplePathArcLength,
+  sampleCubicBezier,
+  generateShapePath,
+  applyApexPathToWavePoints,
+  smoothWavePoints
 } from '../../src/utils/SplineMath.js';
 
 describe('SplineMath', () => {
@@ -130,5 +136,99 @@ describe('SplineMath', () => {
       0.8,
       0.4
     ]);
+  });
+
+  it('generates aspect-compensated circle preset and preserves non-monotonic order in evaluateWaveCurve', () => {
+    const circle = generateWavePreset('circle', 12);
+    expect(circle.length).toBe(12);
+    // Circle sweeps clockwise from top: first point near top center, mid point near bottom center
+    expect(circle[0].x).toBeCloseTo(0.5, 1);
+    expect(circle[0].y).toBeGreaterThan(0.75);
+    expect(circle[6].y).toBeLessThan(0.35);
+
+    // evaluateWaveCurve must preserve closed non-monotonic order instead of sorting by X
+    const evalTop = evaluateWaveCurve(circle, 0);
+    const evalMid = evaluateWaveCurve(circle, 0.5);
+    expect(evalTop.y).toBeGreaterThan(0.75);
+    expect(evalMid.y).toBeLessThan(0.4);
+  });
+
+  it('smooths jagged freehand stroke with Chaikin and resamples evenly by arc-length', () => {
+    const jagged = [
+      { x: 0.1, y: 0.3 },
+      { x: 0.3, y: 0.8 },
+      { x: 0.5, y: 0.35 },
+      { x: 0.7, y: 0.85 },
+      { x: 0.9, y: 0.3 }
+    ];
+    const smoothed = smoothPathChaikin(jagged, 2, false);
+    expect(smoothed.length).toBeGreaterThan(jagged.length);
+    expect(smoothed[0]).toEqual({ x: 0.1, y: 0.3 });
+    expect(smoothed[smoothed.length - 1]).toEqual({ x: 0.9, y: 0.3 });
+
+    const resampled = resamplePathArcLength(smoothed, 10, {
+      closed: false,
+      aspectRatio: 1.5
+    });
+    expect(resampled.length).toBe(10);
+    expect(resampled[0].x).toBeCloseTo(0.1, 2);
+    expect(resampled[9].x).toBeCloseTo(0.9, 2);
+  });
+
+  it('samples cubic Bezier curve and preserves mortar positions when mortarsLocked is true', () => {
+    const dense = sampleCubicBezier(
+      { x: 0.1, y: 0.3 },
+      { x: 0.3, y: 0.9 },
+      { x: 0.7, y: 0.9 },
+      { x: 0.9, y: 0.3 },
+      32
+    );
+    expect(dense[0]).toEqual({ x: 0.1, y: 0.3 });
+    expect(dense[dense.length - 1]).toEqual({ x: 0.9, y: 0.3 });
+
+    const existing = [
+      { x: 0.1, y: 0.3, launchX: 0.2, angle: 0 },
+      { x: 0.5, y: 0.3, launchX: 0.5, angle: 0 },
+      { x: 0.9, y: 0.3, launchX: 0.8, angle: 0 }
+    ];
+    const sampled = resamplePathArcLength(dense, 3, { closed: false });
+    const updated = applyApexPathToWavePoints(sampled, existing, { mortarsLocked: true });
+    expect(updated[0].launchX).toBe(0.2);
+    expect(updated[1].launchX).toBe(0.5);
+    expect(updated[2].launchX).toBe(0.8);
+    expect(updated[1].y).toBeGreaterThan(0.65);
+  });
+
+  it('smoothWavePoints softens interior spikes while keeping endpoints pinned', () => {
+    const spiky = [
+      { x: 0.1, y: 0.4, launchX: 0.1, angle: 0 },
+      { x: 0.5, y: 0.95, launchX: 0.5, angle: 0 },
+      { x: 0.9, y: 0.4, launchX: 0.9, angle: 0 }
+    ];
+    const smoothed = smoothWavePoints(spiky, { strength: 0.5, mortarsLocked: true });
+    expect(smoothed[0].y).toBe(0.4);
+    expect(smoothed[2].y).toBe(0.4);
+    expect(smoothed[1].y).toBeLessThan(0.95);
+    expect(smoothed[1].y).toBeGreaterThan(0.4);
+  });
+
+  it('generates bounded geometric shapes for circle, arc, line, and heart', () => {
+    for (const shape of ['circle', 'arc', 'line', 'heart']) {
+      const path = generateShapePath(shape, {
+        startX: 0.2,
+        startY: 0.3,
+        endX: 0.8,
+        endY: 0.85,
+        aspectRatio: 1.6,
+        lockAspect: true
+      });
+      expect(path.length).toBeGreaterThan(8);
+      path.forEach((pt) => {
+        expect(pt.x).toBeGreaterThanOrEqual(0);
+        expect(pt.x).toBeLessThanOrEqual(1);
+        expect(pt.y).toBeGreaterThanOrEqual(0.05);
+        expect(pt.y).toBeLessThanOrEqual(1);
+      });
+    }
   });
 });

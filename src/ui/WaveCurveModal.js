@@ -12,7 +12,13 @@ import {
   launchXFromAngle,
   resampleWavePoints,
   generateWavePreset,
-  mirrorWavePoints
+  mirrorWavePoints,
+  smoothPathChaikin,
+  resamplePathArcLength,
+  sampleCubicBezier,
+  generateShapePath,
+  applyApexPathToWavePoints,
+  smoothWavePoints
 } from '../utils/SplineMath.js';
 import { t } from '../config/lang/i18n.js';
 import { LAUNCH_ZONE_CONFIG } from '@shell-drone/firework-engine';
@@ -41,6 +47,16 @@ export class WaveCurveModal {
     this.dragTarget = null; // { type: 'apex' | 'base', index: number }
     this.hoverTarget = null;
     this.mortarsLocked = true;
+
+    this.toolMode = 'select'; // 'select' | 'draw' | 'bezier' | 'shape'
+    this.shapeType = 'circle'; // 'circle' | 'arc' | 'line' | 'heart'
+    this.freehandStroke = null;
+    this.shapeDraft = null;
+    this.bezierState = null;
+    this.bezierDragKey = null;
+    this.toolModeButtons = {};
+    this.shapeTypeButtons = {};
+    this.shapeSubBar = null;
 
     this.overlay = null;
     this.canvas = null;
@@ -151,6 +167,10 @@ export class WaveCurveModal {
     canvasWrap.style.borderRight = '1px solid #30363d';
     canvasWrap.style.backgroundColor = '#090d13';
 
+    // Drawing Tool Mode Bar above canvas (flat borderless SVG icons)
+    const toolBar = this.buildToolModeBar();
+    canvasWrap.appendChild(toolBar);
+
     this.canvas = document.createElement('canvas');
     this.canvas.tabIndex = 0;
     this.canvas.style.width = '100%';
@@ -191,7 +211,10 @@ export class WaveCurveModal {
       { key: 'wave', label: t('editor.inspector.waveCurve.wave') || 'Wave' },
       { key: 'slope', label: t('editor.inspector.waveCurve.slope') || 'Slope' },
       { key: 'v_shape', label: t('editor.inspector.waveCurve.vShape') || 'V-Shape' },
-      { key: 'criss_cross', label: t('editor.inspector.waveCurve.crissCross') || 'Criss-Cross' }
+      { key: 'criss_cross', label: t('editor.inspector.waveCurve.crissCross') || 'Criss-Cross' },
+      { key: 'circle', label: t('editor.inspector.waveCurve.shapeCircle') || 'Circle' },
+      { key: 'arc', label: t('editor.inspector.waveCurve.shapeArc') || 'Arc' },
+      { key: 'heart', label: t('editor.inspector.waveCurve.shapeHeart') || 'Heart' }
     ];
 
     presetOptions.forEach((p) => {
@@ -870,6 +893,253 @@ export class WaveCurveModal {
     return row;
   }
 
+  buildToolModeBar() {
+    const bar = document.createElement('div');
+    bar.className = 'wave-curve-tool-bar';
+    bar.style.display = 'flex';
+    bar.style.alignItems = 'center';
+    bar.style.gap = '4px';
+    bar.style.flexWrap = 'wrap';
+
+    const TOOL_ICONS = {
+      select:
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-6.5 1.5L10 20 5 3z"/></svg>',
+      draw:
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>',
+      bezier:
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18C6 6 18 6 20 18"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><circle cx="8" cy="7" r="1.5"/><circle cx="16" cy="7" r="1.5"/><line x1="4" y1="18" x2="8" y2="7"/><line x1="20" y1="18" x2="16" y2="7"/></svg>',
+      shape:
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg>',
+      smooth:
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c3-8 6-8 9 0s6 8 9 0"/></svg>',
+      circle:
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>',
+      arc:
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/></svg>',
+      line:
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="20" y2="6"/></svg>',
+      heart:
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-8.5-9A5 5 0 0 1 12 6a5 5 0 0 1 8.5 5c-1.5 4.5-8.5 9-8.5 9z"/></svg>'
+    };
+
+    const makeFlatIconBtn = (svg, title, onClick) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = svg;
+      btn.title = title;
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-label', title);
+      }
+      btn.style.width = '28px';
+      btn.style.height = '28px';
+      btn.style.padding = '0';
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
+      btn.style.background = 'transparent';
+      btn.style.border = 'none';
+      btn.style.borderRadius = '3px';
+      btn.style.color = '#8b949e';
+      btn.style.cursor = 'pointer';
+      btn.style.transition = 'background-color 0.16s ease, color 0.16s ease';
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+
+    const modes = [
+      { key: 'select', label: t('editor.inspector.waveCurve.toolSelect') || 'Select Points' },
+      { key: 'draw', label: t('editor.inspector.waveCurve.toolDraw') || 'Freehand Smooth Draw' },
+      { key: 'bezier', label: t('editor.inspector.waveCurve.toolBezier') || 'Bezier Curve Handles' },
+      { key: 'shape', label: t('editor.inspector.waveCurve.toolShape') || 'Draw Geometric Shape' }
+    ];
+
+    modes.forEach((m) => {
+      const btn = makeFlatIconBtn(TOOL_ICONS[m.key], m.label, () => {
+        this.setToolMode(m.key);
+      });
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('data-tool-mode', m.key);
+      }
+      this.toolModeButtons[m.key] = btn;
+      bar.appendChild(btn);
+    });
+
+    const sep = document.createElement('div');
+    sep.style.width = '1px';
+    sep.style.height = '18px';
+    sep.style.background = '#30363d';
+    sep.style.margin = '0 4px';
+    bar.appendChild(sep);
+
+    const smoothBtn = makeFlatIconBtn(
+      TOOL_ICONS.smooth,
+      t('editor.inspector.waveCurve.toolSmooth') || 'Smooth Curve',
+      () => this.smoothCurrentCurve()
+    );
+    if (typeof smoothBtn.setAttribute === 'function') {
+      smoothBtn.setAttribute('data-tool-action', 'smooth');
+    }
+    smoothBtn.addEventListener('mouseenter', () => {
+      smoothBtn.style.background = 'rgba(0, 229, 255, 0.14)';
+      smoothBtn.style.color = '#00e5ff';
+    });
+    smoothBtn.addEventListener('mouseleave', () => {
+      smoothBtn.style.background = 'transparent';
+      smoothBtn.style.color = '#8b949e';
+    });
+    bar.appendChild(smoothBtn);
+
+    // Inline shape selector sub-bar (shown when toolMode === 'shape')
+    const shapeSubBar = document.createElement('div');
+    shapeSubBar.className = 'wave-curve-shape-subbar';
+    shapeSubBar.style.display = 'none';
+    shapeSubBar.style.alignItems = 'center';
+    shapeSubBar.style.gap = '4px';
+    shapeSubBar.style.marginLeft = '6px';
+    shapeSubBar.style.paddingLeft = '8px';
+    shapeSubBar.style.borderLeft = '1px solid #30363d';
+
+    const shapes = [
+      { key: 'circle', label: t('editor.inspector.waveCurve.shapeCircle') || 'Circle' },
+      { key: 'arc', label: t('editor.inspector.waveCurve.shapeArc') || 'Arc' },
+      { key: 'line', label: t('editor.inspector.waveCurve.shapeLine') || 'Line' },
+      { key: 'heart', label: t('editor.inspector.waveCurve.shapeHeart') || 'Heart' }
+    ];
+    shapes.forEach((s) => {
+      const btn = makeFlatIconBtn(TOOL_ICONS[s.key], s.label, () => {
+        this.setShapeType(s.key);
+      });
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('data-shape-type', s.key);
+      }
+      this.shapeTypeButtons[s.key] = btn;
+      shapeSubBar.appendChild(btn);
+    });
+    this.shapeSubBar = shapeSubBar;
+    bar.appendChild(shapeSubBar);
+
+    this.toolHintLabel = document.createElement('span');
+    this.toolHintLabel.style.marginLeft = 'auto';
+    this.toolHintLabel.style.fontSize = '11px';
+    this.toolHintLabel.style.color = '#8b949e';
+    bar.appendChild(this.toolHintLabel);
+
+    this.updateToolModeUI();
+    return bar;
+  }
+
+  getCanvasAspectRatio() {
+    const canvasW = (this.canvas && this.canvas.clientWidth) || this.width;
+    const canvasH = (this.canvas && this.canvas.clientHeight) || this.height;
+    const drawW = Math.max(1, canvasW - this.padding * 2);
+    const drawH = Math.max(1, canvasH - this.padding * 2);
+    return drawW / drawH;
+  }
+
+  setToolMode(mode) {
+    this.toolMode = mode || 'select';
+    this.freehandStroke = null;
+    this.shapeDraft = null;
+    this.bezierDragKey = null;
+
+    if (this.toolMode === 'bezier') {
+      this.initBezierFromPoints();
+    } else {
+      this.bezierState = null;
+    }
+
+    this.updateToolModeUI();
+    this.render();
+  }
+
+  setShapeType(shapeType) {
+    this.shapeType = shapeType || 'circle';
+    this.updateToolModeUI();
+  }
+
+  updateToolModeUI() {
+    Object.entries(this.toolModeButtons).forEach(([key, btn]) => {
+      const active = key === this.toolMode;
+      btn.style.background = active ? 'rgba(0, 229, 255, 0.18)' : 'transparent';
+      btn.style.color = active ? '#00e5ff' : '#8b949e';
+    });
+
+    if (this.shapeSubBar) {
+      this.shapeSubBar.style.display = this.toolMode === 'shape' ? 'inline-flex' : 'none';
+    }
+
+    Object.entries(this.shapeTypeButtons).forEach(([key, btn]) => {
+      const active = key === this.shapeType;
+      btn.style.background = active ? 'rgba(0, 229, 255, 0.18)' : 'transparent';
+      btn.style.color = active ? '#00e5ff' : '#8b949e';
+    });
+
+    if (this.toolHintLabel) {
+      if (this.toolMode === 'draw') {
+        this.toolHintLabel.textContent =
+          t('editor.inspector.waveCurve.hintDraw') ||
+          'Drag across canvas to sketch a smooth curve';
+      } else if (this.toolMode === 'bezier') {
+        this.toolHintLabel.textContent =
+          t('editor.inspector.waveCurve.hintBezier') ||
+          'Drag endpoints or yellow tangent handles to bend curve';
+      } else if (this.toolMode === 'shape') {
+        this.toolHintLabel.textContent =
+          t('editor.inspector.waveCurve.hintShape') ||
+          'Drag on canvas to draw shape, hold Shift for equal ratio';
+      } else {
+        this.toolHintLabel.textContent = '';
+      }
+    }
+  }
+
+  initBezierFromPoints() {
+    const pts = this.points && this.points.length >= 2 ? this.points : DEFAULT_WAVE_POINTS;
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const mid = pts[Math.floor(pts.length / 2)];
+    const peakY = Math.max(0.15, Math.min(0.95, mid.y));
+    this.bezierState = {
+      p0: { x: first.x, y: first.y },
+      c1: {
+        x: Math.max(0.0, Math.min(1.0, first.x + (last.x - first.x) * 0.28)),
+        y: Math.max(0.05, Math.min(1.0, peakY + 0.12))
+      },
+      c2: {
+        x: Math.max(0.0, Math.min(1.0, first.x + (last.x - first.x) * 0.72)),
+        y: Math.max(0.05, Math.min(1.0, peakY + 0.12))
+      },
+      p3: { x: last.x, y: last.y }
+    };
+  }
+
+  applyBezierToPoints() {
+    if (!this.bezierState) return;
+    const { p0, c1, c2, p3 } = this.bezierState;
+    const dense = sampleCubicBezier(p0, c1, c2, p3, 64);
+    const sampled = resamplePathArcLength(dense, this.points.length, {
+      closed: false,
+      aspectRatio: this.getCanvasAspectRatio()
+    });
+    this.points = applyApexPathToWavePoints(sampled, this.points, {
+      mortarsLocked: this.mortarsLocked
+    });
+    this.wavePreset = 'custom';
+    if (this.presetSelect) this.presetSelect.value = 'custom';
+  }
+
+  smoothCurrentCurve() {
+    if (!this.points || this.points.length < 3) return;
+    this.points = smoothWavePoints(this.points, {
+      strength: 0.45,
+      mortarsLocked: this.mortarsLocked
+    });
+    this.wavePreset = 'custom';
+    if (this.presetSelect) this.presetSelect.value = 'custom';
+    this.render();
+    this.updateSidebar();
+  }
+
   bindEvents() {
     if (!this.canvas) return;
 
@@ -909,8 +1179,80 @@ export class WaveCurveModal {
       return null;
     };
 
+    const toNormalized = (pos) => {
+      const pad = this.padding;
+      const canvasW = this.canvas.clientWidth || this.width;
+      const canvasH = this.canvas.clientHeight || this.height;
+      const drawW = Math.max(1, canvasW - pad * 2);
+      const drawH = Math.max(1, canvasH - pad * 2);
+      const groundY = canvasH - pad;
+      return {
+        x: Math.max(0.0, Math.min(1.0, (pos.x - pad) / drawW)),
+        y: Math.max(0.05, Math.min(1.0, (groundY - pos.y) / drawH))
+      };
+    };
+
+    const findBezierHandleHit = (pos) => {
+      if (this.toolMode !== 'bezier' || !this.bezierState) return null;
+      const pad = this.padding;
+      const canvasW = this.canvas.clientWidth || this.width;
+      const canvasH = this.canvas.clientHeight || this.height;
+      const drawW = canvasW - pad * 2;
+      const drawH = canvasH - pad * 2;
+      const groundY = canvasH - pad;
+      for (const key of ['c1', 'c2', 'p0', 'p3']) {
+        const pt = this.bezierState[key];
+        const px = pad + pt.x * drawW;
+        const py = groundY - pt.y * drawH;
+        if (Math.hypot(pos.x - px, pos.y - py) < 14) {
+          return key;
+        }
+      }
+      return null;
+    };
+
     this.canvas.addEventListener('pointerdown', (e) => {
       const pos = getPos(e);
+
+      if (this.toolMode === 'draw') {
+        const norm = toNormalized(pos);
+        this.freehandStroke = [norm];
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {}
+        this.render();
+        return;
+      }
+
+      if (this.toolMode === 'shape') {
+        const norm = toNormalized(pos);
+        this.shapeDraft = {
+          startX: norm.x,
+          startY: norm.y,
+          endX: norm.x,
+          endY: norm.y,
+          lockAspect: Boolean(e.shiftKey),
+          fromCenter: Boolean(e.altKey)
+        };
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {}
+        this.render();
+        return;
+      }
+
+      if (this.toolMode === 'bezier') {
+        const handleKey = findBezierHandleHit(pos);
+        if (handleKey) {
+          this.bezierDragKey = handleKey;
+          try {
+            this.canvas.setPointerCapture(e.pointerId);
+          } catch {}
+          this.render();
+          return;
+        }
+      }
+
       const hit = findHit(pos);
       if (hit) {
         if (e.shiftKey) {
@@ -989,6 +1331,35 @@ export class WaveCurveModal {
       const drawW = canvasW - pad * 2;
       const drawH = canvasH - pad * 2;
       const groundY = canvasH - pad;
+
+      if (this.freehandStroke) {
+        const norm = toNormalized(pos);
+        const last = this.freehandStroke[this.freehandStroke.length - 1];
+        if (!last || Math.hypot(norm.x - last.x, norm.y - last.y) > 0.008) {
+          this.freehandStroke.push(norm);
+        }
+        this.render();
+        return;
+      }
+
+      if (this.shapeDraft) {
+        const norm = toNormalized(pos);
+        this.shapeDraft.endX = norm.x;
+        this.shapeDraft.endY = norm.y;
+        this.shapeDraft.lockAspect = Boolean(e.shiftKey);
+        this.shapeDraft.fromCenter = Boolean(e.altKey);
+        this.render();
+        return;
+      }
+
+      if (this.bezierDragKey && this.bezierState) {
+        const norm = toNormalized(pos);
+        this.bezierState[this.bezierDragKey] = norm;
+        this.applyBezierToPoints();
+        this.render();
+        this.updateSidebar();
+        return;
+      }
 
       if (this.marqueeBox) {
         this.marqueeBox.currentX = pos.x;
@@ -1114,6 +1485,51 @@ export class WaveCurveModal {
     });
 
     this.canvas.addEventListener('pointerup', (e) => {
+      if (this.freehandStroke) {
+        if (this.freehandStroke.length >= 2) {
+          const smoothed = smoothPathChaikin(this.freehandStroke, 2, false);
+          const sampled = resamplePathArcLength(smoothed, this.points.length, {
+            closed: false,
+            aspectRatio: this.getCanvasAspectRatio()
+          });
+          this.points = applyApexPathToWavePoints(sampled, this.points, {
+            mortarsLocked: this.mortarsLocked
+          });
+          this.wavePreset = 'custom';
+          if (this.presetSelect) this.presetSelect.value = 'custom';
+        }
+        this.freehandStroke = null;
+      }
+      if (this.shapeDraft) {
+        const dx = Math.abs(this.shapeDraft.endX - this.shapeDraft.startX);
+        const dy = Math.abs(this.shapeDraft.endY - this.shapeDraft.startY);
+        if (dx > 0.02 || dy > 0.02) {
+          const aspect = this.getCanvasAspectRatio();
+          const closed = this.shapeType === 'circle' || this.shapeType === 'heart';
+          const rawPath = generateShapePath(this.shapeType, {
+            startX: this.shapeDraft.startX,
+            startY: this.shapeDraft.startY,
+            endX: this.shapeDraft.endX,
+            endY: this.shapeDraft.endY,
+            aspectRatio: aspect,
+            lockAspect: this.shapeDraft.lockAspect,
+            fromCenter: this.shapeDraft.fromCenter
+          });
+          const sampled = resamplePathArcLength(rawPath, this.points.length, {
+            closed,
+            aspectRatio: aspect
+          });
+          this.points = applyApexPathToWavePoints(sampled, this.points, {
+            mortarsLocked: this.mortarsLocked
+          });
+          this.wavePreset = 'custom';
+          if (this.presetSelect) this.presetSelect.value = 'custom';
+        }
+        this.shapeDraft = null;
+      }
+      if (this.bezierDragKey) {
+        this.bezierDragKey = null;
+      }
       if (this.marqueeBox) {
         if (this.selectedApexIndices.size === 0 && this.selectedBaseIndices.size === 0) {
           this.selectedApexIndices = new Set([0]);
@@ -1131,9 +1547,22 @@ export class WaveCurveModal {
     });
 
     this.onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toUpperCase();
+      const inInput = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
       if (e.key === 'Escape') {
+        if (this.toolMode !== 'select') {
+          this.setToolMode('select');
+          return;
+        }
         this.close();
+        return;
       }
+      if (inInput) return;
+      const k = (e.key || '').toLowerCase();
+      if (k === 'v') this.setToolMode('select');
+      else if (k === 'p') this.setToolMode('draw');
+      else if (k === 'b') this.setToolMode('bezier');
+      else if (k === 'o') this.setToolMode('shape');
     };
     window.addEventListener('keydown', this.onKeyDown);
   }
@@ -1316,6 +1745,101 @@ export class WaveCurveModal {
       ctx.restore();
     }
 
+    // 5. Draw Live Ghost Preview for Freehand Draw / Shape Draw
+    let previewPath = null;
+    let previewClosed = false;
+    if (this.freehandStroke && this.freehandStroke.length >= 2) {
+      previewPath = smoothPathChaikin(this.freehandStroke, 2, false);
+    } else if (this.shapeDraft) {
+      const aspect = drawW / Math.max(1, drawH);
+      previewClosed = this.shapeType === 'circle' || this.shapeType === 'heart';
+      previewPath = generateShapePath(this.shapeType, {
+        startX: this.shapeDraft.startX,
+        startY: this.shapeDraft.startY,
+        endX: this.shapeDraft.endX,
+        endY: this.shapeDraft.endY,
+        aspectRatio: aspect,
+        lockAspect: this.shapeDraft.lockAspect,
+        fromCenter: this.shapeDraft.fromCenter
+      });
+    }
+
+    if (previewPath && previewPath.length >= 2) {
+      ctx.save();
+      ctx.beginPath();
+      previewPath.forEach((pt, idx) => {
+        const px = pad + pt.x * drawW;
+        const py = groundY - pt.y * drawH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+
+      const ghostShots = resamplePathArcLength(previewPath, this.points.length, {
+        closed: previewClosed,
+        aspectRatio: drawW / Math.max(1, drawH)
+      });
+      ctx.setLineDash([]);
+      ghostShots.forEach((pt) => {
+        const px = pad + pt.x * drawW;
+        const py = groundY - pt.y * drawH;
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // 6. Draw Cubic Bezier Handles when in Bezier mode
+    if (this.toolMode === 'bezier' && this.bezierState) {
+      const { p0, c1, c2, p3 } = this.bezierState;
+      const toPx = (p) => ({
+        x: pad + p.x * drawW,
+        y: groundY - p.y * drawH
+      });
+      const sp0 = toPx(p0);
+      const sc1 = toPx(c1);
+      const sc2 = toPx(c2);
+      const sp3 = toPx(p3);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sp0.x, sp0.y);
+      ctx.lineTo(sc1.x, sc1.y);
+      ctx.moveTo(sp3.x, sp3.y);
+      ctx.lineTo(sc2.x, sc2.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      [sc1, sc2].forEach((pt) => {
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#0d1117';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      [sp0, sp3].forEach((pt) => {
+        ctx.fillStyle = '#00e5ff';
+        ctx.strokeStyle = '#0d1117';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -1330,7 +1854,7 @@ export class WaveCurveModal {
       const progress = count > 1 ? i / (count - 1) : 0.5;
       const evalPt = evaluateWaveCurve(this.points, progress);
       newPoints.push({
-        x: Number(progress.toFixed(3)),
+        x: Number(evalPt.x.toFixed(3)),
         y: Number(evalPt.y.toFixed(3)),
         launchX: Number((evalPt.launchX ?? progress).toFixed(3)),
         angle: Number(evalPt.angle.toFixed(3))
