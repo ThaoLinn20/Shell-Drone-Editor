@@ -776,3 +776,327 @@ export function smoothWavePoints(points, options = {}) {
 
   return applyApexPathToWavePoints(smoothedApex, points, { mortarsLocked });
 }
+
+function buildPodPositions(podCount, minX = 0.15, maxX = 0.85) {
+  const count = Math.max(2, Math.floor(podCount || 3));
+  const pods = [];
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0.5 : i / (count - 1);
+    pods.push(minX + frac * (maxX - minX));
+  }
+  return pods;
+}
+
+/**
+ * Rearranges ground launch positions (launchX) and recomputes firing angles
+ * while leaving burst apex coordinates (x, y) completely untouched.
+ * Modes: 'vertical' | 'spread' | 'single_point' | 'pods_2' | 'pods_3' | 'pods_5' | 'cross' | 'alternate_pods'
+ */
+export function applyLaunchFormation(points, mode, options = {}) {
+  if (!Array.isArray(points) || points.length === 0) {
+    return [];
+  }
+
+  const {
+    minX = 0.10,
+    maxX = 0.90,
+    originX = 0.5,
+    podCount = 3
+  } = options;
+
+  const n = points.length;
+  const safeMin = Math.max(0.0, Math.min(1.0, minX));
+  const safeMax = Math.max(safeMin, Math.min(1.0, maxX));
+  const resolvedPodCount =
+    mode === 'pods_2'
+      ? 2
+      : mode === 'pods_3'
+        ? 3
+        : mode === 'pods_5'
+          ? 5
+          : podCount;
+  const pods = buildPodPositions(
+    resolvedPodCount,
+    resolvedPodCount === 2 ? 0.22 : 0.15,
+    resolvedPodCount === 2 ? 0.78 : 0.85
+  );
+
+  return points.map((pt, i) => {
+    const x = Math.max(0.0, Math.min(1.0, Number(pt.x) || 0));
+    const y = Math.max(0.05, Math.min(1.0, Number(pt.y) || 0.5));
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    let launchX = pt.launchX !== undefined ? pt.launchX : x;
+
+    switch (mode) {
+      case 'vertical':
+        launchX = x;
+        break;
+      case 'spread':
+        launchX = safeMin + t * (safeMax - safeMin);
+        break;
+      case 'single_point':
+        launchX = Math.max(0.0, Math.min(1.0, originX));
+        break;
+      case 'pods':
+      case 'pods_2':
+      case 'pods_3':
+      case 'pods_5': {
+        let nearest = pods[0];
+        let bestDist = Math.abs(x - nearest);
+        for (let p = 1; p < pods.length; p++) {
+          const d = Math.abs(x - pods[p]);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = pods[p];
+          }
+        }
+        launchX = nearest;
+        break;
+      }
+      case 'cross':
+        launchX = safeMax - t * (safeMax - safeMin);
+        break;
+      case 'alternate_pods':
+        launchX = pods[i % pods.length];
+        break;
+      default:
+        break;
+    }
+
+    launchX = Math.max(0.0, Math.min(1.0, launchX));
+    const angle = angleFromTrajectory(launchX, x, y);
+
+    const out = {
+      ...pt,
+      x: Number(x.toFixed(3)),
+      y: Number(y.toFixed(3)),
+      launchX: Number(launchX.toFixed(3)),
+      angle: Number(angle.toFixed(3))
+    };
+    return out;
+  });
+}
+
+/**
+ * Scales and shifts all mortar launchX positions into a new [targetMin, targetMax] span,
+ * preserving relative spacing and keeping burst apexes (x, y) intact.
+ */
+export function scaleAndShiftLaunchSpan(points, targetMin, targetMax) {
+  if (!Array.isArray(points) || points.length === 0) {
+    return [];
+  }
+
+  const nextMin = Math.max(0.0, Math.min(1.0, Number(targetMin) || 0));
+  const nextMax = Math.max(nextMin, Math.min(1.0, Number(targetMax) || 0));
+
+  const launches = points.map((p) => (
+    Number.isFinite(p?.launchX) ? p.launchX : (Number.isFinite(p?.x) ? p.x : 0.5)
+  ));
+  const oldMin = Math.min(...launches);
+  const oldMax = Math.max(...launches);
+  const oldSpan = oldMax - oldMin;
+  const nextCenter = (nextMin + nextMax) * 0.5;
+
+  return points.map((pt, i) => {
+    const x = Math.max(0.0, Math.min(1.0, Number(pt.x) || 0));
+    const y = Math.max(0.05, Math.min(1.0, Number(pt.y) || 0.5));
+    const rawLaunch = oldSpan > 1e-5
+      ? nextMin + ((launches[i] - oldMin) / oldSpan) * (nextMax - nextMin)
+      : nextCenter;
+    const launchX = Math.max(0.0, Math.min(1.0, rawLaunch));
+    const angle = angleFromTrajectory(launchX, x, y);
+
+    return {
+      ...pt,
+      launchX: Number(launchX.toFixed(3)),
+      angle: Number(angle.toFixed(3))
+    };
+  });
+}
+
+/**
+ * Clamps all firing angles to [-maxAngleDeg, +maxAngleDeg] by pulling launchX closer to burst apex x.
+ */
+export function clampLaunchAngles(points, maxAngleDeg = 45) {
+  if (!Array.isArray(points) || points.length === 0) {
+    return [];
+  }
+
+  const limitDeg = Math.max(5, Math.min(80, Number(maxAngleDeg) || 45));
+  const limitRad = (limitDeg * Math.PI) / 180;
+
+  return points.map((pt) => {
+    const x = Math.max(0.0, Math.min(1.0, Number(pt.x) || 0));
+    const y = Math.max(0.05, Math.min(1.0, Number(pt.y) || 0.5));
+    const currentLaunchX = Number.isFinite(pt.launchX) ? pt.launchX : x;
+    const currentAngle = angleFromTrajectory(currentLaunchX, x, y);
+
+    if (Math.abs(currentAngle) <= limitRad + 1e-6) {
+      return {
+        ...pt,
+        launchX: Number(currentLaunchX.toFixed(3)),
+        angle: Number(currentAngle.toFixed(3))
+      };
+    }
+
+    const clampedAngle = Math.sign(currentAngle) * limitRad;
+    const nextLaunchX = launchXFromAngle(x, y, clampedAngle);
+    const recomputedAngle = angleFromTrajectory(nextLaunchX, x, y);
+
+    return {
+      ...pt,
+      launchX: Number(nextLaunchX.toFixed(3)),
+      angle: Number(recomputedAngle.toFixed(3))
+    };
+  });
+}
+
+/**
+ * Updates a mortar's launchX and mirrors its opposite-index counterpart across centerX.
+ */
+export function mirrorMortarPair(points, index, newLaunchX, centerX = 0.5) {
+  if (!Array.isArray(points) || index < 0 || index >= points.length) {
+    return;
+  }
+
+  const clampedLaunch = Math.max(0.0, Math.min(1.0, Number(newLaunchX) || 0));
+  const pt = points[index];
+  pt.launchX = Number(clampedLaunch.toFixed(3));
+  pt.angle = Number(angleFromTrajectory(pt.launchX, pt.x, pt.y).toFixed(3));
+
+  const mirrorIdx = points.length - 1 - index;
+  if (mirrorIdx !== index && points[mirrorIdx]) {
+    const mirrorPt = points[mirrorIdx];
+    const mirroredLaunch = Math.max(0.0, Math.min(1.0, 2 * centerX - clampedLaunch));
+    mirrorPt.launchX = Number(mirroredLaunch.toFixed(3));
+    mirrorPt.angle = Number(angleFromTrajectory(mirrorPt.launchX, mirrorPt.x, mirrorPt.y).toFixed(3));
+  }
+}
+
+function projectPointToSegment(px, py, ax, ay, bx, by, aspectRatio = 1.0) {
+  const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0.1
+    ? aspectRatio
+    : 1.0;
+  const pax = (px - ax) * safeAspect;
+  const pay = py - ay;
+  const bax = (bx - ax) * safeAspect;
+  const bay = by - ay;
+  const lenSq = bax * bax + bay * bay;
+
+  let t = 0;
+  if (lenSq > 1e-10) {
+    t = Math.max(0.0, Math.min(1.0, (pax * bax + pay * bay) / lenSq));
+  }
+
+  const dx = pax - bax * t;
+  const dy = pay - bay * t;
+  return {
+    dist: Math.hypot(dx, dy),
+    t
+  };
+}
+
+/**
+ * Computes the aspect-compensated Euclidean distance from a point (px, py)
+ * to the line segment (ax, ay) -> (bx, by).
+ */
+export function pointToSegmentDistance(
+  px,
+  py,
+  ax,
+  ay,
+  bx,
+  by,
+  aspectRatio = 1.0
+) {
+  return projectPointToSegment(px, py, ax, ay, bx, by, aspectRatio).dist;
+}
+
+/**
+ * Computes the quartic smooth falloff weight in [0, 1] for a distance inside brush radius.
+ */
+export function sculptBrushWeight(dist, radius) {
+  if (!Number.isFinite(dist) || !Number.isFinite(radius) || radius <= 1e-6 || dist >= radius) {
+    return 0;
+  }
+  const u = Math.max(0, dist / radius);
+  const inv = 1 - u * u;
+  return inv * inv;
+}
+
+/**
+ * Softly sculpts wave burst apex heights along a brush stroke segment (prev -> brush)
+ * using an aspect-compensated circular quartic falloff kernel.
+ * Modes: 'attract_y' (default chalk sweep) | 'smooth' (local smoothing) | 'raise_lower'
+ */
+export function sculptWavePoints(points, brushOpts = {}) {
+  if (!Array.isArray(points) || points.length === 0) {
+    return [];
+  }
+
+  const {
+    brushX = 0.5,
+    brushY = 0.5,
+    prevX = brushX,
+    prevY = brushY,
+    radius = 0.16,
+    strength = 0.55,
+    aspectRatio = 1.6,
+    mode = 'attract_y',
+    direction = 1,
+    mortarsLocked = true
+  } = brushOpts;
+
+  const safeRadius = Math.max(0.02, Math.min(0.6, Number(radius) || 0.16));
+  const safeStrength = Math.max(0.0, Math.min(1.0, Number(strength) || 0.55));
+  const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0.1
+    ? aspectRatio
+    : 1.6;
+  const ax = Number.isFinite(prevX) ? prevX : brushX;
+  const ay = Number.isFinite(prevY) ? prevY : brushY;
+  const bx = Number.isFinite(brushX) ? brushX : ax;
+  const by = Number.isFinite(brushY) ? brushY : ay;
+
+  return points.map((pt, i) => {
+    const x = Math.max(0.0, Math.min(1.0, Number(pt.x) || 0));
+    const y = Math.max(0.05, Math.min(1.0, Number(pt.y) || 0.5));
+    const proj = projectPointToSegment(x, y, ax, ay, bx, by, safeAspect);
+    const w = sculptBrushWeight(proj.dist, safeRadius);
+
+    if (w <= 0) {
+      return { ...pt };
+    }
+
+    let nextY = y;
+    if (mode === 'smooth') {
+      const prevNeighbor = points[Math.max(0, i - 1)];
+      const nextNeighbor = points[Math.min(points.length - 1, i + 1)];
+      const avgY = ((Number(prevNeighbor?.y) || y) + (Number(nextNeighbor?.y) || y)) * 0.5;
+      nextY = y + (avgY - y) * w * safeStrength;
+    } else if (mode === 'raise_lower') {
+      const dir = direction < 0 ? -1 : 1;
+      nextY = y + dir * w * safeStrength * 0.12;
+    } else {
+      const targetY = Math.max(0.05, Math.min(1.0, ay + (by - ay) * proj.t));
+      nextY = y + (targetY - y) * w * safeStrength;
+    }
+
+    nextY = Math.max(0.05, Math.min(1.0, nextY));
+    const nextX = x;
+    const prevLaunchX = Number.isFinite(pt.launchX) ? pt.launchX : nextX;
+    const launchX = mortarsLocked
+      ? Math.max(0.0, Math.min(1.0, prevLaunchX))
+      : nextX;
+    const angle = mortarsLocked
+      ? angleFromTrajectory(launchX, nextX, nextY)
+      : 0.0;
+
+    return {
+      ...pt,
+      x: Number(nextX.toFixed(3)),
+      y: Number(nextY.toFixed(3)),
+      launchX: Number(launchX.toFixed(3)),
+      angle: Number(angle.toFixed(3))
+    };
+  });
+}

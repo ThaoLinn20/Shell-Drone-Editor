@@ -12,7 +12,14 @@ import {
   sampleCubicBezier,
   generateShapePath,
   applyApexPathToWavePoints,
-  smoothWavePoints
+  smoothWavePoints,
+  applyLaunchFormation,
+  scaleAndShiftLaunchSpan,
+  clampLaunchAngles,
+  mirrorMortarPair,
+  pointToSegmentDistance,
+  sculptBrushWeight,
+  sculptWavePoints
 } from '../../src/utils/SplineMath.js';
 
 describe('SplineMath', () => {
@@ -230,5 +237,137 @@ describe('SplineMath', () => {
         expect(pt.y).toBeLessThanOrEqual(1);
       });
     }
+  });
+
+  it('applyLaunchFormation rearranges launchX across all modes without altering apex (x, y)', () => {
+    const base = generateWavePreset('arch', 6);
+    const origApex = base.map((p) => ({ x: p.x, y: p.y }));
+
+    const vertical = applyLaunchFormation(base, 'vertical');
+    vertical.forEach((pt, i) => {
+      expect(pt.x).toBe(origApex[i].x);
+      expect(pt.y).toBe(origApex[i].y);
+      expect(pt.launchX).toBeCloseTo(pt.x, 2);
+      expect(pt.angle).toBeCloseTo(0, 2);
+    });
+
+    const singleFan = applyLaunchFormation(base, 'single_point', { originX: 0.5 });
+    singleFan.forEach((pt, i) => {
+      expect(pt.x).toBe(origApex[i].x);
+      expect(pt.launchX).toBe(0.5);
+    });
+
+    const pods3 = applyLaunchFormation(base, 'pods_3');
+    const uniquePods = new Set(pods3.map((p) => p.launchX));
+    expect(uniquePods.size).toBeLessThanOrEqual(3);
+
+    const crossed = applyLaunchFormation(base, 'cross', { minX: 0.1, maxX: 0.9 });
+    expect(crossed[0].launchX).toBeCloseTo(0.9, 2);
+    expect(crossed[5].launchX).toBeCloseTo(0.1, 2);
+  });
+
+  it('scaleAndShiftLaunchSpan compresses and shifts rack span including single-point hubs', () => {
+    const base = generateWavePreset('arch', 5);
+    const squeezed = scaleAndShiftLaunchSpan(base, 0.3, 0.7);
+    expect(squeezed[0].launchX).toBeCloseTo(0.3, 2);
+    expect(squeezed[4].launchX).toBeCloseTo(0.7, 2);
+
+    const hub = applyLaunchFormation(base, 'single_point', { originX: 0.5 });
+    const shiftedHub = scaleAndShiftLaunchSpan(hub, 0.25, 0.25);
+    shiftedHub.forEach((pt) => {
+      expect(pt.launchX).toBeCloseTo(0.25, 2);
+    });
+  });
+
+  it('clampLaunchAngles pulls steep trajectories back within maxAngleDeg', () => {
+    const steep = [
+      { x: 0.0, y: 0.2, launchX: 0.9, angle: angleFromTrajectory(0.9, 0.0, 0.2) },
+      { x: 0.5, y: 0.8, launchX: 0.5, angle: 0 }
+    ];
+    const clamped = clampLaunchAngles(steep, 45);
+    const deg0 = Math.abs((clamped[0].angle * 180) / Math.PI);
+    expect(deg0).toBeLessThanOrEqual(45.5);
+    expect(clamped[0].launchX).toBeLessThan(0.9);
+    expect(clamped[1].launchX).toBe(0.5);
+  });
+
+  it('mirrorMortarPair mirrors opposite-index launchX across center', () => {
+    const pts = generateWavePreset('arch', 5);
+    mirrorMortarPair(pts, 0, 0.2, 0.5);
+    expect(pts[0].launchX).toBeCloseTo(0.2, 2);
+    expect(pts[4].launchX).toBeCloseTo(0.8, 2);
+  });
+
+  it('pointToSegmentDistance handles interior projection, endpoints, and degenerate segments', () => {
+    expect(pointToSegmentDistance(0.5, 0.7, 0.2, 0.5, 0.8, 0.5, 1.0)).toBeCloseTo(0.2, 4);
+    expect(pointToSegmentDistance(0.0, 0.5, 0.2, 0.5, 0.8, 0.5, 1.0)).toBeCloseTo(0.2, 4);
+    expect(pointToSegmentDistance(0.5, 0.8, 0.5, 0.5, 0.5, 0.5, 1.0)).toBeCloseTo(0.3, 4);
+    expect(sculptBrushWeight(0, 0.2)).toBe(1);
+    expect(sculptBrushWeight(0.1, 0.2)).toBeGreaterThan(0);
+    expect(sculptBrushWeight(0.1, 0.2)).toBeLessThan(1);
+    expect(sculptBrushWeight(0.2, 0.2)).toBe(0);
+    expect(sculptBrushWeight(0.3, 0.2)).toBe(0);
+  });
+
+  it('sculptWavePoints raises and lowers intermediate apexes on fast sweeps and respects bounds and mortar lock', () => {
+    const flat = [
+      { x: 0.1, y: 0.4, launchX: 0.1, angle: 0 },
+      { x: 0.3, y: 0.4, launchX: 0.3, angle: 0 },
+      { x: 0.5, y: 0.4, launchX: 0.5, angle: 0 },
+      { x: 0.7, y: 0.4, launchX: 0.7, angle: 0 },
+      { x: 0.9, y: 0.4, launchX: 0.9, angle: 0 }
+    ];
+
+    // Fast horizontal sweep from x=0.2 to x=0.8 at y=0.85 should raise middle peaks 1, 2, 3
+    const raised = sculptWavePoints(flat, {
+      prevX: 0.2,
+      prevY: 0.85,
+      brushX: 0.8,
+      brushY: 0.85,
+      radius: 0.5,
+      strength: 0.6,
+      aspectRatio: 1.5,
+      mode: 'attract_y',
+      mortarsLocked: true
+    });
+    expect(raised[1].y).toBeGreaterThan(0.4);
+    expect(raised[2].y).toBeGreaterThan(0.4);
+    expect(raised[3].y).toBeGreaterThan(0.4);
+    expect(raised[2].launchX).toBe(0.5);
+
+    // Clamping lower bound [0.05, 1.0]
+    const lowered = sculptWavePoints(flat, {
+      prevX: 0.5,
+      prevY: 0.0,
+      brushX: 0.5,
+      brushY: 0.0,
+      radius: 0.5,
+      strength: 1.0,
+      aspectRatio: 1.0,
+      mode: 'attract_y',
+      mortarsLocked: false
+    });
+    expect(lowered[2].y).toBeGreaterThanOrEqual(0.05);
+    expect(lowered[2].y).toBeLessThan(0.4);
+    expect(lowered[2].launchX).toBe(0.5);
+    expect(lowered[2].angle).toBe(0);
+
+    // Local smooth mode softens an interior spike inside radius
+    const spiky = [
+      { x: 0.2, y: 0.3, launchX: 0.2, angle: 0 },
+      { x: 0.5, y: 0.95, launchX: 0.5, angle: 0 },
+      { x: 0.8, y: 0.3, launchX: 0.8, angle: 0 }
+    ];
+    const smoothed = sculptWavePoints(spiky, {
+      brushX: 0.5,
+      brushY: 0.95,
+      radius: 0.2,
+      strength: 0.6,
+      aspectRatio: 1.0,
+      mode: 'smooth',
+      mortarsLocked: true
+    });
+    expect(smoothed[1].y).toBeLessThan(0.95);
+    expect(smoothed[1].y).toBeGreaterThan(0.3);
   });
 });
