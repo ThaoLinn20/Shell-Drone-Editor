@@ -102,6 +102,9 @@ describe('GuideHubModal', () => {
       timelineControlsGuide: {
         start: vi.fn()
       },
+      waveCurveGuide: {
+        start: vi.fn()
+      },
       startInspectorGuide: vi.fn(),
       tourGuide: {
         startTour: vi.fn(),
@@ -143,7 +146,7 @@ describe('GuideHubModal', () => {
 
     expect(modal.isVisible).toBe(true);
     expect(modal.overlay.style.display).toBe('flex');
-    expect(modal.listContainer.children.length).toBe(15);
+    expect(modal.listContainer.children.length).toBe(18);
     expect(modal.listContainer.children[0].dataset.guideId).toBe('quick_start');
     expect(modal.listContainer.children[1].dataset.guideId).toBe('reuse_blocks');
     expect(modal.listContainer.children[2].dataset.guideId).toBe('create_and_export_script');
@@ -158,25 +161,27 @@ describe('GuideHubModal', () => {
     expect(modal.listContainer.children[11].dataset.guideId).toBe('inspector_visual_effects');
     expect(modal.listContainer.children[12].dataset.guideId).toBe('inspector_sound_settings');
     expect(modal.listContainer.children[13].dataset.guideId).toBe('inspector_geometry_offsets');
-    expect(modal.listContainer.children[14].dataset.guideId).toBe('custom_guide');
+    expect(modal.listContainer.children[14].dataset.guideId).toBe('inspector_second_burst');
+    expect(modal.listContainer.children[15].dataset.guideId).toBe('inspector_multi_nested');
+    expect(modal.listContainer.children[16].dataset.guideId).toBe('wave_curve_studio');
+    expect(modal.listContainer.children[17].dataset.guideId).toBe('custom_guide');
 
     const guides = modal.getDefaultGuides();
     expect(guides.find((g) => g.id === 'quick_start').tags).toEqual([
-      'important',
       'basic'
     ]);
     expect(guides.find((g) => g.id === 'reuse_blocks').tags).toEqual([
-      'important',
       'basic'
     ]);
     expect(guides.find((g) => g.id === 'timeline_controls').tags).toEqual([
-      'important',
       'basic'
     ]);
     expect(guides.find((g) => g.id === 'shortcut_reference').tags).toEqual([
-      'important',
       'basic'
     ]);
+    expect(
+      modal.tagsContainer.children.some((chip) => chip.dataset?.tagId === 'important')
+    ).toBe(false);
     expect(guides.find((g) => g.id === 'inspector_core_settings').tags).toEqual([
       'custom_sequence'
     ]);
@@ -267,7 +272,7 @@ describe('GuideHubModal', () => {
     expect(modal.activeTag).toBe('all');
     expect(modal.searchQuery).toBe('');
     expect(modal.searchInput.value).toBe('');
-    expect(modal.listContainer.children.length).toBe(14);
+    expect(modal.listContainer.children.length).toBe(17);
   });
 
   it('should close modal before executing guide action', () => {
@@ -338,6 +343,23 @@ describe('GuideHubModal', () => {
     expect(mockTimelineEditor.startInspectorGuide).toHaveBeenCalledWith(
       'inspector_core_settings'
     );
+
+    // Advanced guides filter & Wave Curve Studio launch
+    modal.open();
+    const advancedChip = modal.tagsContainer.children.find(
+      (btn) => btn.dataset?.tagId === 'advanced'
+    );
+    expect(advancedChip).toBeDefined();
+    advancedChip.trigger('click');
+    expect(
+      modal.listContainer.children.map((card) => card.dataset.guideId)
+    ).toEqual([
+      'inspector_second_burst',
+      'inspector_multi_nested',
+      'wave_curve_studio'
+    ]);
+    modal.listContainer.children[2].children[1].trigger('click');
+    expect(mockTimelineEditor.waveCurveGuide.start).toHaveBeenCalled();
   });
 
   it('should close when pressing Escape or clicking overlay backdrop', () => {

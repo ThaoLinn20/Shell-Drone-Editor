@@ -191,6 +191,94 @@ export const INSPECTOR_GUIDE_CONFIGS = [
         i18nKey: 'preview'
       }
     ]
+  },
+  {
+    id: 'inspector_second_burst',
+    groupKey: 'secondBurst',
+    i18nKey: 'secondBurst',
+    tags: ['advanced'],
+    steps: [
+      {
+        id: 'overview',
+        kind: 'overview',
+        groupKey: 'compositionSettings',
+        i18nKey: 'overview'
+      },
+      {
+        id: 'enable',
+        kind: 'field',
+        groupKey: 'compositionSettings',
+        fieldName: 'secondBurstEnabled',
+        expectedValue: true,
+        i18nKey: 'enable'
+      },
+      {
+        id: 'childTabs',
+        kind: 'custom',
+        groupKey: 'secondBurst',
+        selector: '[data-guide-target="second-burst-tabs"]',
+        ensureSecondBurst: true,
+        i18nKey: 'childTabs'
+      },
+      {
+        id: 'childParams',
+        kind: 'custom',
+        groupKey: 'secondBurst',
+        selector: '[data-group-key="secondBurst"]',
+        ensureSecondBurst: true,
+        i18nKey: 'childParams'
+      },
+      {
+        id: 'preview',
+        kind: 'preview',
+        ensureSecondBurst: true,
+        i18nKey: 'preview'
+      }
+    ]
+  },
+  {
+    id: 'inspector_multi_nested',
+    groupKey: 'nestedStages',
+    i18nKey: 'multiNested',
+    tags: ['advanced'],
+    steps: [
+      {
+        id: 'overview',
+        kind: 'overview',
+        groupKey: 'coreSettings',
+        i18nKey: 'overview'
+      },
+      {
+        id: 'selectPreset',
+        kind: 'field',
+        groupKey: 'coreSettings',
+        fieldName: 'preset',
+        expectedValue: 'multi_nested',
+        i18nKey: 'selectPreset'
+      },
+      {
+        id: 'template',
+        kind: 'custom',
+        groupKey: 'nestedStages',
+        selector: '[data-guide-target="nested-template-select"]',
+        ensureMultiNested: true,
+        i18nKey: 'template'
+      },
+      {
+        id: 'blendStages',
+        kind: 'custom',
+        groupKey: 'nestedStages',
+        selector: '.nested-stage-blend-gradient-btn',
+        ensureMultiNested: true,
+        i18nKey: 'blendStages'
+      },
+      {
+        id: 'preview',
+        kind: 'preview',
+        ensureMultiNested: true,
+        i18nKey: 'preview'
+      }
+    ]
   }
 ];
 

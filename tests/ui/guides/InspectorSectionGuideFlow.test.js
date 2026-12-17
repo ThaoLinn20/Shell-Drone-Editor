@@ -78,6 +78,8 @@ describe('InspectorSectionStateMachine across all 5 custom_sequence guides', () 
           expect(machine.currentStep).toBe(step.id);
           expect(machine.hasTriggeredPreview).toBe(true);
           machine.nextStep();
+        } else {
+          machine.nextStep();
         }
       }
 

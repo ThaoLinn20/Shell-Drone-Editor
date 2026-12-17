@@ -27,6 +27,7 @@ import {
   sculptBrushWeight
 } from '../utils/SplineMath.js';
 import { t } from '../config/lang/i18n.js';
+import { globalEventBus } from '../core/EventBus.js';
 import { LAUNCH_ZONE_CONFIG } from '@shell-drone/firework-engine';
 import { createSvgIcon, createIconButton } from './IconHelper.js';
 import {
@@ -575,6 +576,7 @@ export class WaveCurveModal {
 
     const applyBtn = document.createElement('button');
     applyBtn.type = 'button';
+    applyBtn.className = 'wave-curve-apply-btn';
     applyBtn.textContent = t('editor.inspector.waveCurve.applyAndClose') || 'Apply & Close';
     applyBtn.style.padding = '5px 16px';
     applyBtn.style.fontSize = '12px';
@@ -585,7 +587,12 @@ export class WaveCurveModal {
     applyBtn.style.borderRadius = '4px';
     applyBtn.style.cursor = 'pointer';
     applyBtn.addEventListener('click', () => {
+      this._appliedOnClose = true;
       this.onApply(this.getCleanPoints(), this.shellCount, this.wavePreset);
+      globalEventBus.emit('waveCurve:applied', {
+        shellCount: this.shellCount,
+        wavePreset: this.wavePreset
+      });
       this.close();
     });
 
@@ -599,6 +606,9 @@ export class WaveCurveModal {
     document.body.appendChild(this.overlay);
 
     this.updateSidebar();
+    globalEventBus.emit('waveCurve:modal-opened', {
+      modal: this
+    });
   }
 
   updateSidebar() {
@@ -1283,6 +1293,9 @@ export class WaveCurveModal {
 
     this.updateToolModeUI();
     this.render();
+    globalEventBus.emit('waveCurve:tool-changed', {
+      mode: this.toolMode
+    });
   }
 
   adjustSculptRadius(delta) {
@@ -1499,6 +1512,9 @@ export class WaveCurveModal {
     if (this.presetSelect) this.presetSelect.value = 'custom';
     this.render();
     this.updateSidebar();
+    globalEventBus.emit('waveCurve:rack-changed', {
+      mode
+    });
   }
 
   clampSafeAngles(maxAngleDeg = 45) {
@@ -2630,6 +2646,10 @@ export class WaveCurveModal {
       } else if (this.overlay.parentElement) {
         this.overlay.parentElement.removeChild(this.overlay);
       }
+      this.overlay = null;
     }
+    globalEventBus.emit('waveCurve:modal-closed', {
+      applied: Boolean(this._appliedOnClose)
+    });
   }
 }

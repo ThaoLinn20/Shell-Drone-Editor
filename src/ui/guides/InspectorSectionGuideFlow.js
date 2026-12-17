@@ -96,7 +96,7 @@ export class InspectorSectionGuideFlow {
     return targetSeq;
   }
 
-  ensureGroupExpanded() {
+  ensureGroupExpanded(stepConfig = null) {
     const inspector = this.timelineEditor?.inspector;
     if (!inspector) {
       return;
@@ -107,6 +107,47 @@ export class InspectorSectionGuideFlow {
     ) {
       this.ensureSequenceAndInspector();
     }
+
+    const evt = inspector.currentEvent || this.timelineEditor?.selectedEvents?.[0];
+    let needsRerender = false;
+
+    if (stepConfig?.ensureSecondBurst && evt) {
+      if (!evt.secondBurst || !evt.secondBurst.enabled) {
+        evt.secondBurst = {
+          ...(evt.secondBurst || {}),
+          enabled: true,
+          childShells: Array.isArray(evt.secondBurst?.childShells) && evt.secondBurst.childShells.length > 0
+            ? evt.secondBurst.childShells
+            : [
+              {
+                ratio: 0.20,
+                triggerTiming: 0.50,
+                distributionMode: 'random',
+                shapeType: 'sphere',
+                dynamicsType: 'standard',
+                color: '#ffd700',
+                scale: 0.35,
+                effects: ['strobe']
+              }
+            ]
+        };
+        evt.secondBurstEnabled = true;
+        needsRerender = true;
+      }
+    }
+
+    if (stepConfig?.ensureMultiNested && evt) {
+      if (
+        evt.preset !== 'multiNested' &&
+        evt.preset !== 'multi_nested' &&
+        !evt.multiNested
+      ) {
+        evt.preset = 'multi_nested';
+        evt.multiNested = true;
+        needsRerender = true;
+      }
+    }
+
     if (
       typeof inspector.setActiveTab === 'function' &&
       inspector.activeTab &&
@@ -114,14 +155,21 @@ export class InspectorSectionGuideFlow {
     ) {
       inspector.setActiveTab('all');
     }
-    if (
-      inspector.collapsedGroups &&
-      inspector.collapsedGroups[this.config.groupKey] === true
-    ) {
-      inspector.collapsedGroups[this.config.groupKey] = false;
-      if (typeof inspector.render === 'function') {
-        inspector.render();
+
+    const activeGroupKey = stepConfig?.groupKey || this.config.groupKey;
+    if (inspector.collapsedGroups) {
+      if (inspector.collapsedGroups[this.config.groupKey] === true) {
+        inspector.collapsedGroups[this.config.groupKey] = false;
+        needsRerender = true;
       }
+      if (activeGroupKey && inspector.collapsedGroups[activeGroupKey] === true) {
+        inspector.collapsedGroups[activeGroupKey] = false;
+        needsRerender = true;
+      }
+    }
+
+    if (needsRerender && typeof inspector.render === 'function') {
+      inspector.render();
     }
   }
 
@@ -131,23 +179,33 @@ export class InspectorSectionGuideFlow {
       return container || null;
     }
 
+    const activeGroupKey = stepConfig?.groupKey || this.config.groupKey;
+
     if (stepConfig.kind === 'preview') {
       return container.querySelector('.inspector-preview-btn') || container;
+    }
+
+    if (stepConfig.selector) {
+      return (
+        container.querySelector(stepConfig.selector) ||
+        container.querySelector(`[data-group-key="${activeGroupKey}"]`) ||
+        container
+      );
     }
 
     if (stepConfig.kind === 'field' && stepConfig.fieldName) {
       return (
         container.querySelector(
-          `[data-group-key="${this.config.groupKey}"] [data-field-name="${stepConfig.fieldName}"]`
+          `[data-group-key="${activeGroupKey}"] [data-field-name="${stepConfig.fieldName}"]`
         ) ||
         container.querySelector(`[data-field-name="${stepConfig.fieldName}"]`) ||
-        container.querySelector(`[data-group-key="${this.config.groupKey}"]`) ||
+        container.querySelector(`[data-group-key="${activeGroupKey}"]`) ||
         container
       );
     }
 
     return (
-      container.querySelector(`[data-group-key="${this.config.groupKey}"]`) ||
+      container.querySelector(`[data-group-key="${activeGroupKey}"]`) ||
       container
     );
   }
@@ -209,7 +267,8 @@ export class InspectorSectionGuideFlow {
       return;
     }
 
-    this.ensureGroupExpanded();
+    const activeStep = this.stateMachine.getActiveStepConfig();
+    this.ensureGroupExpanded(activeStep);
     this.renderCurrentStep();
   }
 
@@ -217,11 +276,18 @@ export class InspectorSectionGuideFlow {
     if (!this.config || !this.config.id) {
       return null;
     }
-    const idx = INSPECTOR_GUIDE_CONFIGS.findIndex(
+    const currentPrimaryTag = Array.isArray(this.config.tags)
+      ? this.config.tags[0]
+      : 'custom_sequence';
+    const sameGroup = INSPECTOR_GUIDE_CONFIGS.filter((cfg) => {
+      const cfgTag = Array.isArray(cfg.tags) ? cfg.tags[0] : 'custom_sequence';
+      return cfgTag === currentPrimaryTag;
+    });
+    const idx = sameGroup.findIndex(
       (cfg) => cfg.id === this.config.id
     );
-    if (idx >= 0 && idx + 1 < INSPECTOR_GUIDE_CONFIGS.length) {
-      return INSPECTOR_GUIDE_CONFIGS[idx + 1];
+    if (idx >= 0 && idx + 1 < sameGroup.length) {
+      return sameGroup[idx + 1];
     }
     return null;
   }

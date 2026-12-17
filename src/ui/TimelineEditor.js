@@ -28,6 +28,7 @@ import { CreateScriptGuideFlow } from './guides/CreateScriptGuideFlow.js';
 import { WelcomeGuideFlow } from './guides/WelcomeGuideFlow.js';
 import { AudioBeatsGuideFlow } from './guides/AudioBeatsGuideFlow.js';
 import { TimelineControlsGuideFlow } from './guides/TimelineControlsGuideFlow.js';
+import { WaveCurveGuideFlow } from './guides/WaveCurveGuideFlow.js';
 import { INSPECTOR_GUIDE_CONFIGS } from './guides/inspectorGuideConfigs.js';
 import {
   generateGroupId,
@@ -111,6 +112,7 @@ export class TimelineEditor {
     this.welcomeGuide = new WelcomeGuideFlow(this);
     this.audioBeatsGuide = new AudioBeatsGuideFlow(this);
     this.timelineControlsGuide = new TimelineControlsGuideFlow(this);
+    this.waveCurveGuide = new WaveCurveGuideFlow(this);
     this.inspectorGuides = {};
     INSPECTOR_GUIDE_CONFIGS.forEach((cfg) => {
       this.inspectorGuides[cfg.id] = new InspectorSectionGuideFlow(
