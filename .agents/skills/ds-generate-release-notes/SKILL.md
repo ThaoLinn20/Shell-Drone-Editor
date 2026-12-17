@@ -10,9 +10,9 @@ When the user asks you to generate release notes or create a new release, execut
 **CRITICAL RULES:**
 1. **NO ICONS OR EMOJIS**: Do not use any emojis (like rocket, bug, fire, etc.) anywhere in the output, release notes, commit messages, or Facebook post. Keep everything strictly text-only and professional.
 2. **ENGLISH ONLY FOR RELEASE_NOTES.md**: The generated `RELEASE_NOTES.md` MUST be written entirely in English, regardless of the language used in the commit messages or the user's prompt.
-3. **CONCISE VIETNAMESE FACEBOOK POST (TIẾNG VIỆT CÓ DẤU)**: The post in `docs/details/facebook-detail-release-update.md` must be written concisely in proper accented Vietnamese (Tiếng Việt có dấu đầy đủ) in a single compact section (no long bilingual duplicate), suitable for social media groups and fanpages.
+3. **CONCISE ENGLISH FACEBOOK POST**: The post in `docs/details/facebook-detail-release-update.md` must be written concisely in clear, natural English in a single compact section, suitable for social media groups and fanpages.
 4. **INCLUDE GITHUB RELEASE LINK IN FACEBOOK POST**: Always include the direct GitHub Release page URL for the new version (`https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/tag/[New Version Tag]`) in the Facebook announcement text so users can jump straight to the downloads.
-5. **PLAIN-LANGUAGE HEADLINE BULLETS (NO JARGON, NO COLON EXPLANATIONS)**: Keep each bullet point in the Facebook post strictly to one short, natural Vietnamese headline that any general user understands, avoiding app/UI jargon or English parameter names and without adding `: <explanation>` after it.
+5. **PLAIN-LANGUAGE HEADLINE BULLETS (NO JARGON, NO COLON EXPLANATIONS)**: Keep each bullet point in the Facebook post strictly to one short, natural English headline that any general user understands, avoiding app/UI jargon or parameter names and without adding `: <explanation>` after it.
 6. **MANDATORY HASHTAGS IN FACEBOOK POST**: Always append the official hashtags `#FDShowStudio #fireworksimulator` at the end of the Facebook post.
 7. **MANDATORY SECTIONS IN RELEASE_NOTES.md**: You must use exactly the main sections defined below (Downloads, Features, Bug Fixes, Updates, Chores). If a section has no relevant commits, you may omit that section.
 8. **NON-TECHNICAL DESCRIPTIONS**: All descriptions must be extremely concise, simple, and easy to understand for non-technical users. Avoid coding jargon (such as 'instanced rendering', 'draw calls', 'vertex shader', 'buffer allocation') and instead focus on user-facing benefits (e.g., write 'Improved display performance when spawning many fireworks' instead of 'implemented instanced shell rendering to reduce draw calls').
@@ -95,7 +95,7 @@ Structure the output using Markdown IN ENGLISH. Use exactly this structure:
 ## 8. Format the Facebook Announcement Post (facebook-detail-release-update.md)
 Generate a concise announcement post in `docs/details/facebook-detail-release-update.md`.
 It must strictly follow these rules:
-1. **Concise Vietnamese with full accents (Tiếng Việt có dấu đầy đủ, ngắn gọn, 1 bản duy nhất)**.
+1. **Concise English (single compact version)**.
 2. **INCLUDE RELEASE LINK**: Include the direct GitHub Release URL (`https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/tag/[New Version Tag]`) in the post text.
 3. **Mandatory Hashtags**: End with `#FDShowStudio #fireworksimulator`.
 4. **No Emojis**: Keep it text-only and clean.
@@ -103,19 +103,19 @@ It must strictly follow these rules:
 Template:
 
 ```markdown
-# Cập nhật phiên bản mới: FDShowStudio [New Version Tag]
+# New Update: FDShowStudio [New Version Tag]
 
-Chào cả nhà, bản cập nhật [New Version Tag] của FDShowStudio đã chính thức ra mắt với nhiều tính năng mới hấp dẫn cùng các cải tiến tối ưu giúp trải nghiệm tạo show mượt mà và trực quan hơn!
+FDShowStudio [New Version Tag] is now live with new creative features and stability improvements for smoother show design and 3D previews.
 
-Các điểm mới nổi bật:
-- [Ý chính 1]
-- [Ý chính 2]
-- [Sửa lỗi & tối ưu nổi bật]
+Highlights:
+- [Short headline 1]
+- [Short headline 2]
+- [Key fix or improvement]
 
-Tải bản cài đặt (.exe) hoặc bản chạy ngay (.zip) tại:
+Download the installer (.exe) or portable archive (.zip):
 https://github.com/ThaoLinn20/Shell-Drone-Editor/releases/tag/[New Version Tag]
 
-Mọi người tải về trải nghiệm và để lại góp ý nhé!
+Give it a try and share your feedback!
 
 #FDShowStudio #fireworksimulator
 ```
@@ -123,7 +123,7 @@ Mọi người tải về trải nghiệm và để lại góp ý nhé!
 ## 9. Save the Release Notes Files
 Use the file writing tool to save both release files:
 - Completely OVERWRITE `RELEASE_NOTES.md` with the English technical release notes.
-- Completely OVERWRITE `docs/details/facebook-detail-release-update.md` with the concise Vietnamese Facebook announcement post including the GitHub Release URL.
+- Completely OVERWRITE `docs/details/facebook-detail-release-update.md` with the concise English Facebook announcement post including the GitHub Release URL.
 
 ## 10. Stage, Commit, Tag, Push, and Publish Release Assets
 After tests pass, the local Electron build is verified, and release files are saved:
