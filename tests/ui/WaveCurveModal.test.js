@@ -345,4 +345,104 @@ describe('WaveCurveModal Component', () => {
     expect(modal.points[3].y).toBeCloseTo(0.75, 2);
     modal.close();
   });
+
+  it('supports Ctrl+Z undo and Ctrl+Y redo across curve and launch mutations', () => {
+    const modal = new WaveCurveModal({ shellCount: 5 });
+    modal.applyPreset('arch');
+    const beforeSingleFan = modal.points.map((p) => p.launchX);
+
+    modal.applyLaunchFormationMode('single_point');
+    expect(modal.points.every((p) => p.launchX === 0.5)).toBe(true);
+
+    // Ctrl+Z restores previous launch positions
+    modal.onKeyDown({
+      key: 'z',
+      ctrlKey: true,
+      shiftKey: false,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+    expect(modal.points.map((p) => p.launchX)).toEqual(beforeSingleFan);
+
+    // Ctrl+Y reapplies single_point
+    modal.onKeyDown({
+      key: 'y',
+      ctrlKey: true,
+      shiftKey: false,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+    expect(modal.points.every((p) => p.launchX === 0.5)).toBe(true);
+
+    modal.close();
+  });
+
+  it('activates Sculpt Brush mode via S shortcut, resizes brush, and groups one stroke into one Undo entry', () => {
+    const modal = new WaveCurveModal({ shellCount: 5 });
+    modal.points = [
+      { x: 0.1, y: 0.4, launchX: 0.1, angle: 0 },
+      { x: 0.3, y: 0.4, launchX: 0.3, angle: 0 },
+      { x: 0.5, y: 0.4, launchX: 0.5, angle: 0 },
+      { x: 0.7, y: 0.4, launchX: 0.7, angle: 0 },
+      { x: 0.9, y: 0.4, launchX: 0.9, angle: 0 }
+    ];
+    modal.undoStack = [];
+
+    // Switch to sculpt via shortcut 's'
+    modal.onKeyDown({ key: 's', ctrlKey: false, shiftKey: false });
+    expect(modal.toolMode).toBe('sculpt');
+    expect(modal.sculptSubBar.style.display).toBe('inline-flex');
+
+    // Increase radius via ']'
+    const initialRadius = modal.sculptRadius;
+    modal.onKeyDown({ key: ']', ctrlKey: false, shiftKey: false });
+    expect(modal.sculptRadius).toBeGreaterThan(initialRadius);
+
+    // Simulate a multi-move sculpt stroke across center peak (x=0.5, y=0.4 -> raised toward y=0.75)
+    const pad = modal.padding;
+    const bottomPad = modal.bottomPadding;
+    const drawW = modal.width - pad * 2;
+    const drawH = modal.height - pad - bottomPad;
+    const groundY = modal.height - bottomPad;
+
+    const toClient = (nx, ny) => ({
+      clientX: pad + nx * drawW,
+      clientY: groundY - ny * drawH,
+      pointerId: 1,
+      shiftKey: false
+    });
+
+    const fireCanvas = (type, evt) => {
+      const fns = listeners[type] || [];
+      fns.forEach((fn) => fn(evt));
+    };
+
+    // Empty-air stroke far from any apex should not push to undoStack
+    modal.sculptRadius = 0.08;
+    fireCanvas('pointerdown', toClient(0.5, 0.95));
+    fireCanvas('pointermove', toClient(0.55, 0.95));
+    fireCanvas('pointerup', toClient(0.55, 0.95));
+    expect(modal.undoStack.length).toBe(0);
+
+    // Active sculpt stroke raising center apexes
+    modal.sculptRadius = 0.25;
+    fireCanvas('pointerdown', toClient(0.3, 0.55));
+    fireCanvas('pointermove', toClient(0.5, 0.58));
+    fireCanvas('pointermove', toClient(0.7, 0.56));
+    fireCanvas('pointerup', toClient(0.7, 0.56));
+
+    expect(modal.undoStack.length).toBe(1);
+    expect(modal.points[2].y).toBeGreaterThan(0.4);
+    const sculptedY = modal.points[2].y;
+
+    // One Ctrl+Z restores the entire stroke
+    modal.undo();
+    expect(modal.points[2].y).toBeCloseTo(0.4, 3);
+
+    // One Ctrl+Y reapplies the sculpted stroke
+    modal.redo();
+    expect(modal.points[2].y).toBeCloseTo(sculptedY, 3);
+
+    modal.close();
+  });
 });

@@ -4492,6 +4492,7 @@ export class PropertyInspector {
       }
     );
 
+    templateWrapper.dataset.guideTarget = 'nested-template-select';
     templateWrapper.appendChild(templateHeaderRow);
     templateWrapper.appendChild(templateSelect);
     container.appendChild(templateWrapper);
@@ -5375,6 +5376,7 @@ export class PropertyInspector {
 
     // 1. Child Shells Tabs Bar
     const tabsWrapper = document.createElement('div');
+    tabsWrapper.dataset.guideTarget = 'second-burst-tabs';
     tabsWrapper.style.display = 'flex';
     tabsWrapper.style.gap = '4px';
     tabsWrapper.style.alignItems = 'center';

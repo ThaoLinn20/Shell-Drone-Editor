@@ -87,7 +87,10 @@ export class PatternRegistry {
   _normalizePatternRecord(raw) {
     const slug = toPatternSlug(raw?.slug || raw?.name);
     const nowIso = new Date().toISOString();
-    const cleanPoints = sanitizeWavePoints(raw?.points);
+    const cleanPoints = sanitizeWavePoints(
+      raw?.points,
+      { preserveOrder: true }
+    );
     const defaultShellCount = Number.isFinite(Number(raw?.defaultShellCount))
       ? Math.max(2, Math.round(Number(raw.defaultShellCount)))
       : Math.max(2, cleanPoints.length);

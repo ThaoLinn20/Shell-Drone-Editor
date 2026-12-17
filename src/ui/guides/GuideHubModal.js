@@ -13,18 +13,10 @@ export const GUIDE_TAGS = {
     label: () => t('editor.guideHub.tagAll') || 'All',
     order: 0
   },
-  important: {
-    id: 'important',
-    label: () => t('editor.guideHub.tagImportant') || 'Important',
-    order: 1,
-    bg: 'rgba(245, 158, 11, 0.18)',
-    color: '#fbbf24',
-    border: 'rgba(245, 158, 11, 0.45)'
-  },
   basic: {
     id: 'basic',
     label: () => t('editor.guideHub.tagBasic') || 'Basic',
-    order: 2,
+    order: 1,
     bg: 'rgba(16, 185, 129, 0.16)',
     color: '#34d399',
     border: 'rgba(16, 185, 129, 0.4)'
@@ -52,6 +44,14 @@ export const GUIDE_TAGS = {
     bg: 'rgba(236, 72, 153, 0.16)',
     color: '#f472b6',
     border: 'rgba(236, 72, 153, 0.4)'
+  },
+  advanced: {
+    id: 'advanced',
+    label: () => t('editor.guideHub.tagAdvanced') || 'Advanced',
+    order: 6,
+    bg: 'rgba(168, 85, 247, 0.16)',
+    color: '#c084fc',
+    border: 'rgba(168, 85, 247, 0.42)'
   }
 };
 
@@ -111,13 +111,13 @@ export class GuideHubModal {
         id: 'quick_start',
         title: () =>
           t('editor.guideHub.quickStartTitle') ||
-          'Quick Start Onboarding',
+          'Watch a Sample Show',
         desc: () =>
           t('editor.guideHub.quickStartDesc') ||
-          'Download sample shows from Google Drive, select your folder, import a script, and start playback.',
+          'Download ready-made shows, load your scripts folder, and play your first 3D fireworks display.',
         badge: () =>
           t('editor.guideHub.quickStartBadge') || '4 steps',
-        tags: ['important', 'basic'],
+        tags: ['basic'],
         actionLabel: () =>
           t('editor.guideHub.startBtn') || 'Start Guide',
         variant: 'primary',
@@ -131,13 +131,13 @@ export class GuideHubModal {
         id: 'reuse_blocks',
         title: () =>
           t('editor.guideHub.reuseBlocksTitle') ||
-          'Export and Reuse Block Clusters',
+          'Save and Reuse Firework Groups',
         desc: () =>
           t('editor.guideHub.reuseBlocksDesc') ||
-          'Add 2 blocks with Add Sequence, select multiple blocks, export them via Block Context Menu, and add them back via Empty Space Context Menu.',
+          'Export a group of timeline blocks as a template and drop it into any show.',
         badge: () =>
           t('editor.guideHub.reuseBlocksBadge') || '5 steps',
-        tags: ['important', 'basic'],
+        tags: ['basic'],
         actionLabel: () =>
           t('editor.guideHub.startBtn') || 'Start Guide',
         variant: 'primary',
@@ -153,13 +153,13 @@ export class GuideHubModal {
         id: 'create_and_export_script',
         title: () =>
           t('editor.guideHub.createScriptTitle') ||
-          'Create, Save, and Export a Script',
+          'Create and Export Your Own Show',
         desc: () =>
           t('editor.guideHub.createScriptDesc') ||
-          'Create a blank script with New, add sequences from toolbar and right-click menu, preview with Space, save with Ctrl+S, and export.',
+          'Start a blank script, add firework sequences, preview playback, and save or export your file.',
         badge: () =>
           t('editor.guideHub.createScriptBadge') || '7 steps',
-        tags: ['important', 'basic'],
+        tags: ['basic'],
         actionLabel: () =>
           t('editor.guideHub.startBtn') || 'Start Guide',
         variant: 'primary',
@@ -173,13 +173,13 @@ export class GuideHubModal {
         id: 'timeline_controls',
         title: () =>
           t('editor.guideHub.timelineControlsTitle') ||
-          'Timeline Editing and Mouse Controls',
+          'Move, Resize, and Copy Blocks',
         desc: () =>
           t('editor.guideHub.timelineControlsDesc') ||
-          'Practice dragging and resizing blocks, Alt-drag to stretch spacing, picking Anchor Head on the Ruler, Copy and Paste, and using left-click versus right-click menus.',
+          'Master dragging, resizing, stretching spacing, copying, and placing Anchor Head on the timeline.',
         badge: () =>
           t('editor.guideHub.timelineControlsBadge') || '7 steps',
-        tags: ['important', 'basic'],
+        tags: ['basic'],
         actionLabel: () =>
           t('editor.guideHub.startBtn') || 'Start Guide',
         variant: 'primary',
@@ -196,10 +196,10 @@ export class GuideHubModal {
         id: 'audio_and_beats',
         title: () =>
           t('editor.guideHub.audioBeatsTitle') ||
-          'Import Audio and Tap Beats',
+          'Add Music and Sync Beats',
         desc: () =>
           t('editor.guideHub.audioBeatsDesc') ||
-          'Import an MP3 or WAV track, try Auto Detect Beats and Clear All Beats, then tap B live along with the music.',
+          'Import an MP3 or WAV track, detect or tap Beat markers live, and remove unwanted beats.',
         badge: () =>
           t('editor.guideHub.audioBeatsBadge') || '11 steps',
         tags: ['audio'],
@@ -216,10 +216,10 @@ export class GuideHubModal {
         id: 'welcome_guide',
         title: () =>
           t('editor.guideHub.welcomeGuideTitle') ||
-          'First Steps with Guide Hub',
+          'How to Use Guide Hub',
         desc: () =>
           t('editor.guideHub.welcomeGuideDesc') ||
-          'Open the Guide Hub from the toolbar, choose a walkthrough that matches your goal, and follow each step.',
+          'Learn how to open, search, and pick the right interactive tutorial for your goal.',
         badge: () =>
           t('editor.guideHub.welcomeGuideBadge') || '2 steps',
         tags: ['intro'],
@@ -236,10 +236,10 @@ export class GuideHubModal {
         id: 'timeline_tour',
         title: () =>
           t('editor.guideHub.timelineTourTitle') ||
-          'Timeline Editor Tour',
+          'Timeline Interface Overview',
         desc: () =>
           t('editor.guideHub.timelineTourDesc') ||
-          'Learn how to use the Toolbar, Tracks Area, Ruler, Anchor Head, Tap Beat, and Event Blocks.',
+          'Get a quick 1-minute overview of the toolbar, tracks, ruler, Playhead, and event blocks.',
         badge: () =>
           t('editor.guideHub.timelineTourBadge') || '6 steps',
         tags: ['intro'],
@@ -255,10 +255,11 @@ export class GuideHubModal {
       {
         id: 'inspector_tour',
         title: () =>
-          t('editor.guideHub.inspectorTourDesc') ? t('editor.guideHub.inspectorTourTitle') : 'Property Inspector Guide',
+          t('editor.guideHub.inspectorTourTitle') ||
+          'Property Inspector Overview',
         desc: () =>
           t('editor.guideHub.inspectorTourDesc') ||
-          'Explore event parameters, firework Shapes, Dynamics, Active Effects, and Pattern Offsets.',
+          'See where to adjust firework type, shape, colors, sound, and stage placement for any selected block.',
         badge: () =>
           t('editor.guideHub.inspectorTourBadge') || '4 steps',
         tags: ['intro'],
@@ -275,13 +276,13 @@ export class GuideHubModal {
         id: 'shortcut_reference',
         title: () =>
           t('editor.guideHub.shortcuts.guideTitle') ||
-          'System Controls and Keyboard Shortcuts',
+          'Keyboard Shortcuts and Camera Controls',
         desc: () =>
           t('editor.guideHub.shortcuts.guideDesc') ||
-          'Quick reference guide for timeline playback, block editing, and 3D camera navigation.',
+          'Quick reference for timeline hotkeys, block selection, and 3D camera movement.',
         badge: () =>
           t('editor.guideHub.shortcuts.guideBadge') || 'Reference',
-        tags: ['important', 'basic'],
+        tags: ['basic'],
         actionLabel: () =>
           t('editor.guideHub.shortcuts.openBtn') || 'Open Reference',
         variant: 'accent',
@@ -298,7 +299,7 @@ export class GuideHubModal {
         badge: () =>
           t(`editor.guideHub.${cfg.i18nKey}GuideBadge`) ||
           `${cfg.steps.length} steps`,
-        tags: ['custom_sequence'],
+        tags: Array.isArray(cfg.tags) ? cfg.tags : ['custom_sequence'],
         actionLabel: () =>
           t('editor.guideHub.startBtn') || 'Start Guide',
         variant: 'primary',
@@ -310,7 +311,27 @@ export class GuideHubModal {
             this.timelineEditor.startInspectorGuide(cfg.id);
           }
         }
-      }))
+      })),
+      {
+        id: 'wave_curve_studio',
+        title: () =>
+          t('editor.guideHub.waveCurveStudioTitle') ||
+          'Design Curved Flight Paths with Wave Curve',
+        desc: () =>
+          t('editor.guideHub.waveCurveStudioDesc') ||
+          'Sketch or sculpt smooth burst curves, choose a ground Launch Rack formation, and preview 3D trajectories.',
+        badge: () =>
+          t('editor.guideHub.waveCurveStudioBadge') || '6 steps',
+        tags: ['advanced'],
+        actionLabel: () =>
+          t('editor.guideHub.startBtn') || 'Start Guide',
+        variant: 'primary',
+        execute: () => {
+          if (this.timelineEditor && this.timelineEditor.waveCurveGuide) {
+            this.timelineEditor.waveCurveGuide.start();
+          }
+        }
+      }
     ];
   }
 
@@ -329,9 +350,9 @@ export class GuideHubModal {
       ...this.customGuides
     ];
     return combined.sort((a, b) => {
-      const aImp = Array.isArray(a.tags) && a.tags.includes('important') ? 0 : 1;
-      const bImp = Array.isArray(b.tags) && b.tags.includes('important') ? 0 : 1;
-      return aImp - bImp;
+      const aBasic = Array.isArray(a.tags) && a.tags.includes('basic') ? 0 : 1;
+      const bBasic = Array.isArray(b.tags) && b.tags.includes('basic') ? 0 : 1;
+      return aBasic - bBasic;
     });
   }
 

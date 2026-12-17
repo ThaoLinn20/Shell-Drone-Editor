@@ -78,6 +78,8 @@ describe('InspectorSectionStateMachine across all 5 custom_sequence guides', () 
           expect(machine.currentStep).toBe(step.id);
           expect(machine.hasTriggeredPreview).toBe(true);
           machine.nextStep();
+        } else {
+          machine.nextStep();
         }
       }
 
@@ -323,7 +325,7 @@ describe('InspectorSectionGuideFlow integration with TimelineEditor & PropertyIn
     // Preview removes dark backdrop so user watches 3D sky and advances manually with Next/Finish
     expect(mockDirector.previewEvents).toHaveBeenCalledTimes(1);
     expect(flow.stateMachine.currentStep).toBe('preview');
-    expect(flow.spotlight.highlightBox.style.boxShadow).toContain('rgba(0, 0, 0, 0)');
+    expect(flow.spotlight.highlightBox.style.boxShadow).not.toContain('9999px');
     expect(flow.spotlight.highlightBox.style.boxShadow).not.toContain('0.55');
 
     flow.stateMachine.nextStep();
@@ -402,11 +404,12 @@ describe('InspectorSectionGuideFlow integration with TimelineEditor & PropertyIn
     }
 
     const finalActions = coreFlow.getStepActions();
-    // Expect Next Guide + Previous + Finish
+    // Expect Previous + Finish + Next Guide (far right)
     expect(finalActions.length).toBe(3);
-    expect(finalActions[0].label).toBe('Next Guide');
+    const nextGuideAction = finalActions[finalActions.length - 1];
+    expect(nextGuideAction.label).toBe('Next Guide');
 
-    finalActions[0].onClick();
+    nextGuideAction.onClick();
     expect(coreFlow.stateMachine.currentStep).toBe(
       INSPECTOR_GUIDE_STATUS.COMPLETED
     );

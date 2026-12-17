@@ -279,6 +279,7 @@ export class WaveCurveEditor {
       title: t('editor.inspector.waveCurve.expandStudio') || 'Expand Studio',
       onClick: () => this.openModal()
     });
+    expandBtn.className = `${expandBtn.className || ''} wave-curve-expand-btn`.trim();
 
     iconGroup.appendChild(addBtn);
     iconGroup.appendChild(removeBtn);
