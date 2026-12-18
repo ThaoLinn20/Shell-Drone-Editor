@@ -8,6 +8,7 @@ export class LaunchBarge {
     this.group = new THREE.Group();
     this.group.name = 'LaunchBargeGroup';
     this.time = 0;
+    this.isFrozen = false;
     this.eventBus = options.eventBus || globalEventBus;
     this.instancedMeshes = [];
     this.beacons = [];
@@ -807,7 +808,70 @@ export class LaunchBarge {
     });
   }
 
-  update(deltaTime) {
+  setFrozen(frozen) {
+    this.isFrozen = Boolean(frozen);
+  }
+
+  clearEffects() {
+    if (Array.isArray(this.beacons)) {
+      let colorsReset = false;
+      for (let i = 0; i < this.beacons.length; i++) {
+        const b = this.beacons[i];
+        if (b) {
+          b.flashIntensity = 0.0;
+          if (this.beaconMesh) {
+            this.beaconMesh.setColorAt(
+              b.index,
+              this.idleColor
+            );
+            colorsReset = true;
+          }
+        }
+      }
+      if (colorsReset && this.beaconMesh?.instanceColor) {
+        this.beaconMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    if (Array.isArray(this.muzzlePool)) {
+      for (let i = 0; i < this.muzzlePool.length; i++) {
+        const item = this.muzzlePool[i];
+        if (!item) continue;
+        item.active = false;
+        item.life = 0;
+        if (item.mesh) {
+          item.mesh.visible = false;
+        }
+        if (item.mat) {
+          item.mat.opacity = 0.0;
+        }
+      }
+    }
+
+    if (Array.isArray(this.liftParticles)) {
+      this.liftParticles.length = 0;
+    }
+    if (this.liftGeometry) {
+      this.liftGeometry.setDrawRange(0, 0);
+      if (this.liftGeometry.attributes?.position) {
+        this.liftGeometry.attributes.position.needsUpdate = true;
+      }
+      if (this.liftGeometry.attributes?.color) {
+        this.liftGeometry.attributes.color.needsUpdate = true;
+      }
+      if (this.liftGeometry.attributes?.aSize) {
+        this.liftGeometry.attributes.aSize.needsUpdate = true;
+      }
+      if (this.liftGeometry.attributes?.aOpacity) {
+        this.liftGeometry.attributes.aOpacity.needsUpdate = true;
+      }
+    }
+  }
+
+  update(deltaTime, force = false) {
+    if (this.isFrozen && !force) {
+      return;
+    }
     this.time += deltaTime;
 
     const waveY = Math.sin(this.time * 1.5) * 0.08;

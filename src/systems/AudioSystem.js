@@ -69,6 +69,7 @@ export class AudioSystem {
 
     this._lastSmallBurstTime = 0;
     this._lastCrackleTime = 0;
+    this.replayMuted = false;
     this.eventSubscriptions = [];
 
     this.bindEvents();
@@ -418,8 +419,12 @@ export class AudioSystem {
     }
   }
 
+  setReplayMuted(muted) {
+    this.replayMuted = Boolean(muted);
+  }
+
   handlePreview(detail) {
-    if (!detail) return;
+    if (this.replayMuted || !detail) return;
     const { stage, profile } = detail;
     this.previewSound(stage, profile);
   }
@@ -452,6 +457,7 @@ export class AudioSystem {
   }
 
   handleLaunch(detail) {
+    if (this.replayMuted) return;
     const soundConfig = detail?.sound || {};
     const profile = soundConfig.launch || detail?.launchSound || 'standard';
     if (profile === 'silent' || soundConfig.noLaunchSound) {
@@ -488,6 +494,7 @@ export class AudioSystem {
 
   handleBurst(detail) {
     if (
+      this.replayMuted ||
       !detail ||
       detail.noBurstSound ||
       detail.noBurst ||
@@ -576,6 +583,7 @@ export class AudioSystem {
   }
 
   handleCrackle(detail) {
+    if (this.replayMuted) return;
     const soundConfig = detail?.sound || {};
     const profile = soundConfig.crackle || detail?.crackleSound || 'standard';
     if (profile === 'silent' || soundConfig.noCrackleSound) {

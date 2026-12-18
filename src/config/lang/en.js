@@ -215,6 +215,7 @@ export default {
       addSequenceMenu: "Add Sequence",
       groupBlockName: "Event Group",
       playBtnTooltip: "Play or pause script Space",
+      stopBtnTooltip: "Stop and return to anchor",
       followTooltip: "Toggle auto scroll following Playhead",
       addSequenceTooltip: "Add sequence event at Anchor Head time",
       importBtnTooltip: "Import show script from JSON file",

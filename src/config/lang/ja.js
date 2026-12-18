@@ -207,6 +207,7 @@ export default {
       addSequenceMenu: "イベント追加",
       groupBlockName: "イベントグループ",
       playBtnTooltip: "再生または一時停止 Space",
+      stopBtnTooltip: "停止してアンカー位置に戻る",
       followTooltip: "再生ヘッドへの自動追従を切り替え",
       addSequenceTooltip: "アンカーヘッドの位置に新しいシーケンスイベントを追加",
       importBtnTooltip: "JSON ファイルからショーシナリオをインポート",

@@ -103,6 +103,9 @@ export class TimelineEditor {
     this.autoSaveEnabled = localStorage.getItem('settings_auto_save_enabled') !== 'false';
     this.autoSaveTimer = null;
     this.activeAudioBlobUrls = [];
+    this.isFramePaused = false;
+    this._replayDebounceTimer = null;
+    this._anchorPreviewTimer = null;
 
     this.contextMenu = new TimelineContextMenu(this);
     this.showLibraryModal = new ShowLibraryModal(this);
@@ -278,6 +281,18 @@ export class TimelineEditor {
       this.setAnchorTime(0, true, 'rewind');
     });
     this.rewindBtn = rewindBtn;
+
+    const stopBtn = document.createElement('button');
+    stopBtn.className = 'timeline-icon-btn timeline-icon-btn-stop';
+    stopBtn.type = 'button';
+    stopBtn.title = t('editor.timelinePanel.stopBtnTooltip') ||
+      'Stop and return to anchor';
+    if (typeof stopBtn.setAttribute === 'function') {
+      stopBtn.setAttribute('aria-label', stopBtn.title);
+    }
+    stopBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
+    stopBtn.addEventListener('click', () => this.stopPlayback());
+    this.stopBtn = stopBtn;
 
     this.followBtn = document.createElement('button');
     this.followBtn.className = 'timeline-follow-icon-btn';
@@ -803,6 +818,7 @@ export class TimelineEditor {
     centerTransport.className = 'timeline-transport-center';
     centerTransport.appendChild(rewindBtn);
     centerTransport.appendChild(playBtn);
+    centerTransport.appendChild(stopBtn);
     centerTransport.appendChild(recordShowBtn);
 
     const rightActionsGroup = document.createElement('div');
@@ -887,18 +903,62 @@ export class TimelineEditor {
     this.ruler.style.width = '10000px';
     this.ruler.style.background = '#0f172a';
     this.ruler.style.borderBottom = '1px solid #555';
-    this.ruler.style.cursor = 'text'; // Indicate it's clickable
-    this.ruler.addEventListener('mousedown', (e) => {
+    this.ruler.style.cursor = 'ew-resize';
+    const resolveRulerTime = (clientX) => {
       const rect = this.ruler.getBoundingClientRect();
-      const time = Math.max(
+      return Math.max(
         0,
-        (e.clientX - rect.left) / this.pixelsPerSecond
+        (clientX - rect.left) / this.pixelsPerSecond
       );
+    };
+    this.ruler.addEventListener('mousedown', (e) => {
+      if (e.button !== undefined && e.button !== 0) {
+        return;
+      }
+      if (typeof e.preventDefault === 'function') {
+        e.preventDefault();
+      }
+      const startTime = resolveRulerTime(e.clientX);
       this.setAnchorTime(
-        time,
+        startTime,
         true,
         'ruler'
       );
+
+      let isScrubbing = true;
+      let didMove = false;
+      const onMouseMove = (moveEvent) => {
+        if (!isScrubbing) return;
+        didMove = true;
+        const moveTime = resolveRulerTime(moveEvent.clientX);
+        this.setAnchorTime(
+          moveTime,
+          true,
+          'ruler_drag'
+        );
+      };
+      const onMouseUp = (upEvent) => {
+        if (!isScrubbing) return;
+        isScrubbing = false;
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+        }
+        if (didMove) {
+          const endTime = resolveRulerTime(
+            upEvent && upEvent.clientX !== undefined ? upEvent.clientX : e.clientX
+          );
+          this.setAnchorTime(
+            endTime,
+            true,
+            'ruler'
+          );
+        }
+      };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+      }
     });
     this.ruler.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -1173,6 +1233,13 @@ export class TimelineEditor {
           this.saveHistoryState();
         } else {
           this.renderTracks();
+          if (this.isFramePaused) {
+            const hasNonAudio = Array.isArray(this.selectedEvents) &&
+              this.selectedEvents.some((ev) => ev && ev.type !== 'audio');
+            if (hasNonAudio || !this.selectedEvents || this.selectedEvents.length === 0) {
+              this.scheduleFrozenFrameReplay();
+            }
+          }
         }
       },
       presetOptions,
@@ -2505,6 +2572,9 @@ export class TimelineEditor {
       this.showDirector.pause();
       globalEventBus.emit('timeline:playback-paused');
     }
+    if (this.isFramePaused) {
+      this.setFramePaused(false);
+    }
 
     return this.showDirector.previewEvents(targets);
   }
@@ -2523,6 +2593,19 @@ export class TimelineEditor {
     this.followBtn.style.color = isOn ? '#34d399' : '#94a3b8';
   }
 
+  setFramePaused(paused) {
+    const nextPaused = Boolean(paused);
+    this.isFramePaused = nextPaused;
+    globalEventBus.emit(
+      'timeline:frame-pause-changed',
+      {
+        paused: this.isFramePaused,
+        time: this.showDirector ? this.showDirector.elapsedTime : 0
+      }
+    );
+    this._updatePlayButtonIcon();
+  }
+
   _updatePlayButtonIcon() {
     if (!this.playBtn) return;
     const isPlaying = Boolean(this.showDirector?.isPlaying);
@@ -2530,27 +2613,83 @@ export class TimelineEditor {
       ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
       : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
     if (this.playBtn.classList) {
-      if (isPlaying) {
-        this.playBtn.classList.add('is-playing');
-      } else {
-        this.playBtn.classList.remove('is-playing');
-      }
+      this.playBtn.classList.toggle('is-playing', isPlaying);
+      this.playBtn.classList.toggle('is-frame-paused', this.isFramePaused && !isPlaying);
+    }
+    if (this.stopBtn && this.stopBtn.classList) {
+      this.stopBtn.classList.toggle('is-active', this.isFramePaused);
     }
   }
 
   togglePlay() {
     if (this.showDirector.isPlaying) {
       this.showDirector.pause();
-      if (this.showDirector.fireworkSystem && this.showDirector.fireworkSystem.burstAll) {
-        this.showDirector.fireworkSystem.burstAll();
-      }
+      this.setFramePaused(true);
       globalEventBus.emit('timeline:playback-paused');
     } else {
-      this.seek(this.anchorTime);
-      this.showDirector.play();
+      if (this.isFramePaused) {
+        this.setFramePaused(false);
+        this.showDirector.play();
+      } else {
+        this.seek(this.anchorTime);
+        this.showDirector.play();
+      }
       globalEventBus.emit('timeline:playback-started');
     }
     this._updatePlayButtonIcon();
+  }
+
+  stopPlayback() {
+    if (this._replayDebounceTimer) {
+      clearTimeout(this._replayDebounceTimer);
+      this._replayDebounceTimer = null;
+    }
+    if (this._anchorPreviewTimer) {
+      clearTimeout(this._anchorPreviewTimer);
+      this._anchorPreviewTimer = null;
+    }
+    if (this.showDirector && typeof this.showDirector.pause === 'function') {
+      this.showDirector.pause();
+    }
+    this.setFramePaused(false);
+    this.seek(this.anchorTime);
+    this._updatePlayButtonIcon();
+    globalEventBus.emit('timeline:playback-paused');
+  }
+
+  replayFrozenFrameNow() {
+    if (!this.isFramePaused || !this.showDirector || this.showDirector.isPlaying) {
+      return false;
+    }
+    if (typeof this.showDirector.replayToTime !== 'function') {
+      return false;
+    }
+    this.sequences = this.sequences.filter((s) => !s._deleted);
+    const targetTime = this.showDirector.elapsedTime;
+    return this.showDirector.replayToTime(
+      targetTime,
+      {
+        scriptConfig: this.getFlattenedSequences()
+      }
+    );
+  }
+
+  scheduleFrozenFrameReplay(immediate = false) {
+    if (!this.isFramePaused || !this.showDirector || this.showDirector.isPlaying) {
+      return;
+    }
+    if (this._replayDebounceTimer) {
+      clearTimeout(this._replayDebounceTimer);
+      this._replayDebounceTimer = null;
+    }
+    if (immediate) {
+      this.replayFrozenFrameNow();
+      return;
+    }
+    this._replayDebounceTimer = setTimeout(() => {
+      this._replayDebounceTimer = null;
+      this.replayFrozenFrameNow();
+    }, 60);
   }
 
   getFlattenedSequences() {
@@ -2590,6 +2729,7 @@ export class TimelineEditor {
       this.anchorHead.style.left =
         (clampedTime * this.pixelsPerSecond) + 'px';
     }
+    this.updateAnchorActiveBlocksHighlight(clampedTime);
     globalEventBus.emit(
       'timeline:anchor-changed',
       {
@@ -2599,7 +2739,24 @@ export class TimelineEditor {
       }
     );
     if (shouldSeek) {
-      this.seek(clampedTime);
+      if (source === 'ruler_drag') {
+        if (this.playhead) {
+          this.playhead.style.left = (clampedTime * this.pixelsPerSecond) + 'px';
+        }
+        this.scheduleAnchorPreview(clampedTime);
+      } else {
+        if (this._anchorPreviewTimer) {
+          clearTimeout(this._anchorPreviewTimer);
+          this._anchorPreviewTimer = null;
+        }
+        const wasPlaying = Boolean(this.showDirector?.isPlaying);
+        this.previewAnchorFrame(
+          clampedTime,
+          {
+            preservePlaying: wasPlaying
+          }
+        );
+      }
       let matchedBeat = null;
       let matchedSeq = null;
       let minDiff = 0.4;
@@ -2638,6 +2795,108 @@ export class TimelineEditor {
     }
   }
 
+  previewAnchorFrame(time, { preservePlaying = false } = {}) {
+    const clampedTime = Math.max(0, Number(time) || 0);
+    if (this._replayDebounceTimer) {
+      clearTimeout(this._replayDebounceTimer);
+      this._replayDebounceTimer = null;
+    }
+    this.autoScrollEnabled = true;
+    this._updateFollowButtonUI();
+
+    this.sequences = this.sequences.filter((s) => !s._deleted);
+    const flattened = this.getFlattenedSequences();
+
+    if (
+      this.showDirector &&
+      !Array.isArray(this.showDirector.scriptConfig) &&
+      typeof this.showDirector.loadScript === 'function'
+    ) {
+      this.showDirector.loadScript(flattened);
+    }
+
+    if (
+      this.showDirector &&
+      typeof this.showDirector.replayToTime === 'function'
+    ) {
+      this.showDirector.replayToTime(
+        clampedTime,
+        {
+          scriptConfig: flattened
+        }
+      );
+    } else if (this.showDirector && typeof this.showDirector.seek === 'function') {
+      this.showDirector.seek(clampedTime);
+    }
+
+    if (this.playhead) {
+      this.playhead.style.left = (clampedTime * this.pixelsPerSecond) + 'px';
+    }
+
+    if (preservePlaying && this.showDirector && typeof this.showDirector.play === 'function') {
+      this.setFramePaused(false);
+      this.showDirector.play();
+    } else if (clampedTime > 0) {
+      this.setFramePaused(true);
+    } else {
+      this.setFramePaused(false);
+    }
+  }
+
+  scheduleAnchorPreview(time) {
+    if (this._anchorPreviewTimer) {
+      clearTimeout(this._anchorPreviewTimer);
+      this._anchorPreviewTimer = null;
+    }
+    const wasPlaying = Boolean(this.showDirector?.isPlaying);
+    this._anchorPreviewTimer = setTimeout(() => {
+      this._anchorPreviewTimer = null;
+      this.previewAnchorFrame(
+        time,
+        {
+          preservePlaying: wasPlaying
+        }
+      );
+    }, 45);
+  }
+
+  updateAnchorActiveBlocksHighlight(time = this.anchorTime) {
+    if (!this.blockDomMap || typeof this.blockDomMap.forEach !== 'function') {
+      return;
+    }
+    const tAnchor = Math.max(0, Number(time) || 0);
+    this.blockDomMap.forEach((blockEl, seq) => {
+      if (!blockEl || !seq || seq._deleted || seq.type === 'audio' || seq.type === 'droneshow') {
+        return;
+      }
+      const start = seq.time || 0;
+      const isFirework = isFireworkLifecycleEvent(seq);
+      let span = 0;
+      if (isFirework) {
+        span = getFireworkLifespan(seq).totalVisualDuration || 0;
+      } else if (seq.type === 'group' && Array.isArray(seq.children)) {
+        for (let i = 0; i < seq.children.length; i++) {
+          const child = seq.children[i];
+          if (!child || child._deleted) continue;
+          const childStartOffset = child.timeOffset || 0;
+          const childSpan = isFireworkLifecycleEvent(child)
+            ? (getFireworkLifespan(child).totalVisualDuration || 0)
+            : (child.duration || 0);
+          span = Math.max(span, childStartOffset + childSpan);
+        }
+      } else {
+        span = seq.duration || 0;
+      }
+      const isActive = tAnchor >= start - 1e-6 && tAnchor <= start + span + 1e-6;
+      if (blockEl.classList && typeof blockEl.classList.toggle === 'function') {
+        blockEl.classList.toggle('is-active-at-anchor', isActive);
+      }
+      if (blockEl.dataset) {
+        blockEl.dataset.activeAtAnchor = isActive ? 'true' : 'false';
+      }
+    });
+  }
+
   triggerJsonImport() {
     if (this.mediaFileInput) {
       this.mediaFileInput.accept = '.json';
@@ -2646,6 +2905,17 @@ export class TimelineEditor {
   }
 
   seek(time) {
+    if (this._replayDebounceTimer) {
+      clearTimeout(this._replayDebounceTimer);
+      this._replayDebounceTimer = null;
+    }
+    if (this._anchorPreviewTimer) {
+      clearTimeout(this._anchorPreviewTimer);
+      this._anchorPreviewTimer = null;
+    }
+    if (this.isFramePaused) {
+      this.setFramePaused(false);
+    }
     this.autoScrollEnabled = true;
     this._updateFollowButtonUI();
 
@@ -3585,6 +3855,7 @@ export class TimelineEditor {
       this.initMarqueeBox();
     }
     this.tracksArea.appendChild(this.marqueeBox);
+    this.updateAnchorActiveBlocksHighlight(this.anchorTime);
   }
 
   onDrag(e) {
@@ -4669,7 +4940,11 @@ export class TimelineEditor {
     const currentTime = this.showDirector.elapsedTime;
     this.renderTracks();
     this.showDirector.loadScript(this.getFlattenedSequences());
-    this.showDirector.seek(currentTime);
+    if (this.isFramePaused) {
+      this.replayFrozenFrameNow();
+    } else {
+      this.showDirector.seek(currentTime);
+    }
     this.playhead.style.left = (currentTime * this.pixelsPerSecond) + 'px';
     this.setSaveStatus('unsaved');
     this.triggerAutoSave();
@@ -4696,7 +4971,11 @@ export class TimelineEditor {
     const currentTime = this.showDirector.elapsedTime;
     this.renderTracks();
     this.showDirector.loadScript(this.getFlattenedSequences());
-    this.showDirector.seek(currentTime);
+    if (this.isFramePaused) {
+      this.replayFrozenFrameNow();
+    } else {
+      this.showDirector.seek(currentTime);
+    }
     this.playhead.style.left = (currentTime * this.pixelsPerSecond) + 'px';
     this.setSaveStatus('unsaved');
     this.triggerAutoSave();

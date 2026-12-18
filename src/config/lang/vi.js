@@ -215,6 +215,7 @@ export default {
       addSequenceMenu: "Thêm sự kiện",
       groupBlockName: "Nhóm sự kiện",
       playBtnTooltip: "Phát hoặc tạm dừng kịch bản Space",
+      stopBtnTooltip: "Dừng và quay về vị trí neo",
       followTooltip: "Bật hoặc tắt tự động cuộn theo Playhead",
       addSequenceTooltip: "Thêm chuỗi sự kiện mới tại vị trí Anchor Head",
       importBtnTooltip: "Nhập kịch bản trình diễn từ file JSON",

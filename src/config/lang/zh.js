@@ -207,6 +207,7 @@ export default {
       addSequenceMenu: "添加动作",
       groupBlockName: "事件编组",
       playBtnTooltip: "播放或暂停剧本 Space",
+      stopBtnTooltip: "停止并返回锚点位置",
       followTooltip: "切换时间轴自动跟随播放头",
       addSequenceTooltip: "在时间锚点处添加新序列事件",
       importBtnTooltip: "从 JSON 文件导入剧本",

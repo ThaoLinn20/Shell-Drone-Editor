@@ -84,6 +84,17 @@ cameraManager.movementSystem = movementSystem;
 
 const fireworkSequencer = new FireworkSequencer(fireworkSystem, cometSystem);
 const showDirector = new ShowDirector(fireworkSequencer, fireworkSystem);
+showDirector.setSimulationSystems({
+  trailSystem,
+  smokeSystem,
+  skyLightReactionSystem,
+  audioSystem,
+  launchBarge: sceneManager.launchBarge
+});
+let timelineFramePaused = false;
+globalEventBus.on('timeline:frame-pause-changed', (detail) => {
+  timelineFramePaused = Boolean(detail && detail.paused);
+});
 const hotkeyManager = new HotkeyManager();
 const timelineEditor = new TimelineEditor(showDirector, hotkeyManager);
 const presetCaptureService = new PresetCaptureService({
@@ -155,6 +166,11 @@ function animate() {
 
   clock.update();
   performanceMonitor.update(clock.deltaTime);
+  const isCaptureOrRecord =
+    presetCaptureService.isCapturing || fullShowRecordingService.isRecording;
+  if (sceneManager.launchBarge && typeof sceneManager.launchBarge.setFrozen === 'function') {
+    sceneManager.launchBarge.setFrozen(timelineFramePaused && !isCaptureOrRecord);
+  }
   sceneManager.update(
     clock.deltaTime,
     cameraManager.instance.position,
@@ -163,7 +179,7 @@ function animate() {
   
   // Systems update
   if (
-    (!inputSystem.isPaused() || presetCaptureService.isCapturing || fullShowRecordingService.isRecording) &&
+    ((!inputSystem.isPaused() && !timelineFramePaused) || isCaptureOrRecord) &&
     !fullShowRecordingService.isPaused
   ) {
     movementSystem.update(clock.deltaTime);
@@ -174,6 +190,10 @@ function animate() {
     trailSystem.update(clock.deltaTime);
     skyLightReactionSystem.update(clock.deltaTime);
     smokeSystem.update(clock.deltaTime);
+  } else if (timelineFramePaused && !isCaptureOrRecord) {
+    if (!inputSystem.isPaused()) {
+      movementSystem.update(clock.deltaTime);
+    }
   } else {
     skyLightReactionSystem.update(clock.deltaTime);
     smokeSystem.update(clock.deltaTime);
