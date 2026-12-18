@@ -174,9 +174,6 @@ function animate() {
     trailSystem.update(clock.deltaTime);
     skyLightReactionSystem.update(clock.deltaTime);
     smokeSystem.update(clock.deltaTime);
-  } else {
-    skyLightReactionSystem.update(clock.deltaTime);
-    smokeSystem.update(clock.deltaTime);
   }
 
   // Update acoustic shockwave camera impulse
