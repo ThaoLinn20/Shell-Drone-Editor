@@ -5,8 +5,17 @@ import {
 } from '../ModalShell.js';
 import { patternRegistry } from '../../core/PatternRegistry.js';
 import { evaluateWaveCurve } from '../../utils/SplineMath.js';
-import { createIconButton } from '../IconHelper.js';
+import {
+  createIconButton,
+  createStarToggleButton
+} from '../IconHelper.js';
 import { showToast } from '../../utils/Toast.js';
+import { editorConfig } from '../../config/editor.js';
+import {
+  isItemStarred,
+  toggleItemStar,
+  sortWithStarredFirst
+} from '../../utils/itemFavorites.js';
 
 export class PatternLibraryModal {
   /**
@@ -17,6 +26,7 @@ export class PatternLibraryModal {
     this.onApply = typeof options.onApply === 'function' ? options.onApply : () => {};
     this.isVisible = false;
     this.searchQuery = '';
+    this.selectedFilter = 'all'; // 'all' | 'favorites'
     this.matchShellCount = false;
     this.editingSlug = null;
 
@@ -85,6 +95,49 @@ export class PatternLibraryModal {
       this.renderGrid();
     });
     toolbar.appendChild(this.searchInput);
+
+    // Filter toggle (All / Favorites)
+    const filterToggle = document.createElement('div');
+    filterToggle.className = 'pattern-library-filter-toggle';
+    filterToggle.style.display = 'flex';
+    filterToggle.style.background = 'rgba(0, 0, 0, 0.3)';
+    filterToggle.style.borderRadius = '5px';
+    filterToggle.style.padding = '2px';
+    filterToggle.style.border = '1px solid rgba(255, 255, 255, 0.1)';
+
+    const filterOpts = [
+      { key: 'all', label: t('editor.presetHub.sources.all') || 'All' },
+      { key: 'favorites', label: t('editor.inspector.favorites') || 'Favorites' }
+    ];
+    this.filterButtons = [];
+    filterOpts.forEach((opt) => {
+      const fBtn = document.createElement('button');
+      fBtn.type = 'button';
+      fBtn.dataset.filterKey = opt.key;
+      fBtn.textContent = opt.label;
+      fBtn.style.padding = '4px 10px';
+      fBtn.style.fontSize = '11px';
+      fBtn.style.fontWeight = '500';
+      fBtn.style.cursor = 'pointer';
+      fBtn.style.borderRadius = '3px';
+      fBtn.style.border = 'none';
+      fBtn.style.transition = 'all 0.15s ease';
+      fBtn.style.background = opt.key === this.selectedFilter ? '#00bcd4' : 'transparent';
+      fBtn.style.color = opt.key === this.selectedFilter ? '#000' : '#94a3b8';
+
+      fBtn.addEventListener('click', () => {
+        this.selectedFilter = opt.key;
+        this.filterButtons.forEach((b) => {
+          b.el.style.background = b.key === this.selectedFilter ? '#00bcd4' : 'transparent';
+          b.el.style.color = b.key === this.selectedFilter ? '#000' : '#94a3b8';
+        });
+        this.renderGrid();
+      });
+
+      this.filterButtons.push({ key: opt.key, el: fBtn });
+      filterToggle.appendChild(fBtn);
+    });
+    toolbar.appendChild(filterToggle);
 
     // Count badge
     this.countBadge = document.createElement('span');
@@ -216,17 +269,27 @@ export class PatternLibraryModal {
   renderGrid() {
     this.gridContainer.innerHTML = '';
     const allPatterns = patternRegistry.getAllPatterns();
-    const filtered = this.searchQuery
-      ? allPatterns.filter((p) => (
-        p.name.toLowerCase().includes(this.searchQuery) ||
-        p.slug.toLowerCase().includes(this.searchQuery)
-      ))
-      : allPatterns;
+    const filtered = allPatterns.filter((p) => {
+      if (this.selectedFilter === 'favorites' && !isItemStarred('sweepPattern', p.slug)) {
+        return false;
+      }
+      if (this.searchQuery) {
+        return (
+          p.name.toLowerCase().includes(this.searchQuery) ||
+          p.slug.toLowerCase().includes(this.searchQuery)
+        );
+      }
+      return true;
+    });
+
+    const orderedPatterns = sortWithStarredFirst(filtered, 'sweepPattern', {
+      getKey: (p) => p.slug
+    });
 
     const countLabel = t('editor.patternLibrary.countLabel') || 'Saved patterns';
-    this.countBadge.textContent = `${countLabel}: ${filtered.length}`;
+    this.countBadge.textContent = `${countLabel}: ${orderedPatterns.length}`;
 
-    if (filtered.length === 0) {
+    if (orderedPatterns.length === 0) {
       const emptyState = document.createElement('div');
       emptyState.className = 'pattern-library-empty';
       emptyState.style.textAlign = 'center';
@@ -246,7 +309,7 @@ export class PatternLibraryModal {
     grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(220px, 1fr))';
     grid.style.gap = '14px';
 
-    for (const pattern of filtered) {
+    for (const pattern of orderedPatterns) {
       const card = document.createElement('div');
       card.className = 'pattern-library-card';
       card.dataset.slug = pattern.slug;
@@ -366,6 +429,23 @@ export class PatternLibraryModal {
       applyBtn.style.height = '26px';
       applyBtn.style.fontSize = '11px';
 
+      const starBtn = createStarToggleButton({
+        starred: isItemStarred('sweepPattern', pattern.slug),
+        size: 13,
+        btnSize: 26,
+        starColor: editorConfig?.favorites?.starColor || '#fbbf24',
+        mutedColor: editorConfig?.favorites?.starMutedColor || '#64748b',
+        pinTitle: t('editor.inspector.pinFavorite') || 'Pin favorite',
+        unpinTitle: t('editor.inspector.unpinFavorite') || 'Unpin favorite',
+        onToggle: () => {
+          const next = toggleItemStar('sweepPattern', pattern.slug);
+          if (this.selectedFilter === 'favorites') {
+            this.renderGrid();
+          }
+          return next;
+        }
+      });
+
       const deleteBtn = createIconButton({
         icon: 'trash',
         iconSize: 13,
@@ -380,6 +460,7 @@ export class PatternLibraryModal {
       });
 
       actionRow.appendChild(applyBtn);
+      actionRow.appendChild(starBtn);
       actionRow.appendChild(deleteBtn);
       info.appendChild(actionRow);
 

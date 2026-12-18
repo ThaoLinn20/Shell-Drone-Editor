@@ -164,4 +164,49 @@ describe('PatternLibraryModal', () => {
 
     modal.destroy();
   });
+
+  it('supports starring sweep patterns, sorting starred first, and filtering Favorites', async () => {
+    const store = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v))
+    });
+
+    await patternRegistry.savePattern({
+      name: 'Low Wave',
+      points: [
+        { x: 0.0, y: 0.2 },
+        { x: 0.5, y: 0.45 },
+        { x: 1.0, y: 0.2 }
+      ],
+      defaultShellCount: 6
+    });
+
+    const modal = new PatternLibraryModal({ onApply: vi.fn() });
+    await modal.show();
+
+    let cards = modal.gridContainer.querySelectorAll('.pattern-library-card');
+    expect(cards.map((c) => c.dataset.slug)).toEqual(['low_wave', 'high_crown']);
+
+    // Star the second pattern ('high_crown')
+    const starBtn = cards[1].querySelector('.item-star-toggle-btn');
+    expect(starBtn).not.toBeNull();
+    starBtn.click();
+    expect(starBtn.dataset.starred).toBe('true');
+
+    // Switch to Favorites filter: only 'high_crown' appears
+    const favFilterBtn = modal.filterButtons.find((b) => b.key === 'favorites');
+    expect(favFilterBtn).toBeDefined();
+    favFilterBtn.el.click();
+    cards = modal.gridContainer.querySelectorAll('.pattern-library-card');
+    expect(cards.map((c) => c.dataset.slug)).toEqual(['high_crown']);
+
+    // Back to All filter: 'high_crown' is now sorted ahead of 'low_wave'
+    const allFilterBtn = modal.filterButtons.find((b) => b.key === 'all');
+    allFilterBtn.el.click();
+    cards = modal.gridContainer.querySelectorAll('.pattern-library-card');
+    expect(cards.map((c) => c.dataset.slug)).toEqual(['high_crown', 'low_wave']);
+
+    modal.destroy();
+  });
 });

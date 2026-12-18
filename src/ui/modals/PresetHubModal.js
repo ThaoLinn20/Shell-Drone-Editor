@@ -125,7 +125,8 @@ export class PresetHubModal {
     const sources = [
       { key: 'all', label: t('editor.presetHub.sources.all') || 'All' },
       { key: 'builtin', label: t('editor.presetHub.sources.builtin') || 'Built-in' },
-      { key: 'custom', label: t('editor.presetHub.sources.custom') || 'Custom' }
+      { key: 'custom', label: t('editor.presetHub.sources.custom') || 'Custom' },
+      { key: 'favorites', label: t('editor.inspector.favorites') || 'Favorites' }
     ];
 
     this.sourceButtons = [];
@@ -466,9 +467,11 @@ export class PresetHubModal {
     const allPresets = presetRegistry.getAllPresets();
 
     const filtered = allPresets.filter((preset) => {
+      const favKey = preset?.slug || preset?.id || preset?.key || '';
       // Source filter
       if (this.selectedSource === 'builtin' && !preset.isBuiltin) return false;
       if (this.selectedSource === 'custom' && !preset.isCustom) return false;
+      if (this.selectedSource === 'favorites' && !isItemStarred('preset', favKey)) return false;
 
       // Category filter
       if (this.selectedCategory !== 'all' && preset.category !== this.selectedCategory) {
@@ -500,7 +503,7 @@ export class PresetHubModal {
     }
 
     const orderedPresets = sortWithStarredFirst(filtered, 'preset', {
-      getKey: (p) => p.key
+      getKey: (p) => p?.slug || p?.id || p?.key || ''
     });
 
     for (const preset of orderedPresets) {
@@ -514,8 +517,10 @@ export class PresetHubModal {
     const isSingleColumn = effectiveCols === 1;
     const isDenseGrid = effectiveCols >= 8;
 
+    const favKey = preset?.slug || preset?.id || preset?.key || '';
     const card = document.createElement('div');
     card.className = 'preset-card';
+    card.dataset.presetKey = favKey;
     card.style.background = 'rgba(20, 28, 42, 0.75)';
     card.style.border = '1px solid rgba(255, 255, 255, 0.08)';
     card.style.borderRadius = '8px';
@@ -850,14 +855,21 @@ export class PresetHubModal {
     };
 
     const starBtn = createStarToggleButton({
-      starred: isItemStarred('preset', preset.key),
+      starred: isItemStarred('preset', preset?.slug || preset?.id || preset?.key || ''),
       size: iconSize,
       btnSize: parseInt(btnSize, 10) || 26,
       starColor: editorConfig?.favorites?.starColor || '#fbbf24',
       mutedColor: editorConfig?.favorites?.starMutedColor || '#64748b',
       pinTitle: t('editor.inspector.pinFavorite') || 'Pin favorite',
       unpinTitle: t('editor.inspector.unpinFavorite') || 'Unpin favorite',
-      onToggle: () => toggleItemStar('preset', preset.key)
+      onToggle: () => {
+        const key = preset?.slug || preset?.id || preset?.key || '';
+        const next = toggleItemStar('preset', key);
+        if (this.selectedSource === 'favorites') {
+          this.renderGrid();
+        }
+        return next;
+      }
     });
     iconGroup.appendChild(starBtn);
 

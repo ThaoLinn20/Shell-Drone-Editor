@@ -387,4 +387,30 @@ describe('PresetHubModal Component', () => {
     const denseFilteredCard = modal.createPresetCard(customPreset);
     expect(denseFilteredCard.querySelector('.preset-card-custom-dot')).toBeNull();
   });
+
+  it('pins and filters favorite presets synced by preset slug', () => {
+    modal.selectedCategory = 'all';
+    modal.selectedSource = 'all';
+    modal.renderGrid();
+
+    const cards = modal.gridContainer.querySelectorAll('.preset-card');
+    expect(cards.length).toBeGreaterThan(1);
+    const secondCard = cards[1];
+    const targetKey = secondCard.dataset.presetKey;
+    expect(targetKey).toBeTruthy();
+
+    const starBtn = secondCard.querySelector('.item-star-toggle-btn');
+    expect(starBtn).not.toBeNull();
+    starBtn.click();
+    expect(starBtn.dataset.starred).toBe('true');
+
+    // Switch to Favorites source tab: only starred card(s) remain visible
+    const favSourceBtn = modal.sourceButtons.find((b) => b.key === 'favorites');
+    expect(favSourceBtn).toBeDefined();
+    favSourceBtn.el.click();
+
+    const favCards = modal.gridContainer.querySelectorAll('.preset-card');
+    expect(favCards.length).toBe(1);
+    expect(favCards[0].dataset.presetKey).toBe(targetKey);
+  });
 });
