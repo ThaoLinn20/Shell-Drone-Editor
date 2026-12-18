@@ -25,6 +25,7 @@ import { loadAndApplySettings } from './config/settings.js';
 import { initUpdateNotifier } from './ui/UpdateNotifier.js';
 import { PresetCaptureService } from './core/PresetCaptureService.js';
 import { FullShowRecordingService } from './core/FullShowRecordingService.js';
+import { EnvironmentWindRadar } from './ui/EnvironmentWindRadar.js';
 
 // Initialize Core ECS Boilerplate
 const clock = new Clock();
@@ -109,6 +110,13 @@ timelineEditor.fullShowRecordingService = fullShowRecordingService;
 
 // The show script loading is now handled in InputSystem
 
+const windRadar = new EnvironmentWindRadar({
+  camera: cameraManager.instance,
+  smokeSystem,
+  enabled: renderingConfig.camera?.showWindRadar ?? true,
+  settingsOpen: inputSystem.isSettingsOpen()
+});
+
 // Expose to input system or global for triggering
 inputSystem.showDirector = showDirector;
 inputSystem.timelineEditor = timelineEditor;
@@ -116,6 +124,7 @@ if (inputSystem.settingsContext) {
   inputSystem.settingsContext.timelineEditor = timelineEditor;
   inputSystem.settingsContext.cameraManager = cameraManager;
   inputSystem.settingsContext.movementSystem = movementSystem;
+  inputSystem.settingsContext.windRadar = windRadar;
 }
 
 renderer.instance.domElement.addEventListener('click', () => {
@@ -130,13 +139,16 @@ renderer.instance.domElement.addEventListener('click', () => {
   }
 });
 
+let hudHidden = false;
 hotkeyManager.register('global', 'shift+y', () => {
+  hudHidden = !hudHidden;
   if (performanceMonitor.overlay) {
-    performanceMonitor.overlay.style.display = performanceMonitor.overlay.style.display === 'none' ? '' : 'none';
+    performanceMonitor.overlay.style.display = hudHidden ? 'none' : '';
   }
   if (inputSystem.statusOverlay) {
-    inputSystem.statusOverlay.style.display = inputSystem.statusOverlay.style.display === 'none' ? '' : 'none';
+    inputSystem.statusOverlay.style.display = hudHidden ? 'none' : '';
   }
+  windRadar.setHudHidden(hudHidden);
 });
 
 hotkeyManager.register('global', 'shift+r', () => {
@@ -155,6 +167,7 @@ function animate() {
 
   clock.update();
   performanceMonitor.update(clock.deltaTime);
+  windRadar.update();
   sceneManager.update(
     clock.deltaTime,
     cameraManager.instance.position,

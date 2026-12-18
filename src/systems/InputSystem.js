@@ -198,6 +198,12 @@ export class InputSystem {
       if (this.moveModeHints && this.moveModeHintsEnabled) {
         this.moveModeHints.style.display = 'block';
       }
+      if (typeof document !== 'undefined' && document.body?.classList) {
+        document.body.classList.toggle(
+          'move-hints-visible',
+          Boolean(this.moveModeHintsEnabled)
+        );
+      }
       this.status.looking = false;
       this.updateStatusOverlay();
     });
@@ -205,6 +211,9 @@ export class InputSystem {
       this.instructions.style.display = this.paused ? 'none' : '';
       if (this.moveModeHints) {
         this.moveModeHints.style.display = 'none';
+      }
+      if (typeof document !== 'undefined' && document.body?.classList) {
+        document.body.classList.remove('move-hints-visible');
       }
       this.status.moving = false;
       this.status.direction = 'idle';
@@ -230,6 +239,12 @@ export class InputSystem {
 
   setMoveModeHintsEnabled(enabled) {
     this.moveModeHintsEnabled = Boolean(enabled);
+    if (typeof document !== 'undefined' && document.body?.classList) {
+      document.body.classList.toggle(
+        'move-hints-visible',
+        Boolean(this.controls?.isLocked && this.moveModeHintsEnabled)
+      );
+    }
     if (!this.moveModeHints) {
       return;
     }
@@ -1233,6 +1248,17 @@ export class InputSystem {
       // Ignore storage errors
     }
     this.updateDockSideUI();
+    this._syncSettingsBodyClasses();
+  }
+
+  _syncSettingsBodyClasses() {
+    if (typeof document === 'undefined' || !document.body?.classList) {
+      return;
+    }
+    document.body.classList.toggle(
+      'settings-drawer-open-left',
+      Boolean(this.settingsOpen && this.settingsDockSide === 'left')
+    );
   }
 
   toggleSettingsDockSide() {
@@ -1371,6 +1397,14 @@ export class InputSystem {
     }
     this.pauseOverlay.setAttribute('aria-hidden', 'false');
     this.pauseOverlay.classList.add('is-open');
+    this._syncSettingsBodyClasses();
+    globalEventBus.emit(
+      'settings:visibility-changed',
+      {
+        open: true,
+        dockSide: this.settingsDockSide
+      }
+    );
   }
 
   hidePauseMenu() {
@@ -1387,6 +1421,14 @@ export class InputSystem {
     }
     this.pauseOverlay.classList.remove('is-open');
     this.pauseOverlay.setAttribute('aria-hidden', 'true');
+    this._syncSettingsBodyClasses();
+    globalEventBus.emit(
+      'settings:visibility-changed',
+      {
+        open: false,
+        dockSide: this.settingsDockSide
+      }
+    );
   }
 
   updateStatusOverlay() {

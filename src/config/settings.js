@@ -349,6 +349,30 @@ export const SETTINGS_DEFINITION = [
     }
   },
   {
+    key: 'show_wind_radar',
+    label: 'Show Position & Wind Radar',
+    type: 'checkbox',
+    category: 'workspace',
+    subgroup: 'camera_view',
+    default: true,
+    apply(
+      value,
+      context
+    ) {
+      const enabled = Boolean(value);
+      if (renderingConfig.camera) {
+        renderingConfig.camera.showWindRadar = enabled;
+      }
+      if (
+        context &&
+        context.windRadar &&
+        typeof context.windRadar.setEnabled === 'function'
+      ) {
+        context.windRadar.setEnabled(enabled);
+      }
+    }
+  },
+  {
     key: 'lake_mirror_reflection',
     label: 'Lake Mirror Reflection',
     type: 'checkbox',
