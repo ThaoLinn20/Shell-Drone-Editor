@@ -348,4 +348,41 @@ describe('ActiveEffectsTimeline and Effect Timings', () => {
       expect(BurstEffectProcessor.isEffectActive(legacyParticle, 'crackle')).toBe(true);
     });
   });
+
+  describe('Active Effects Star Pinning', () => {
+    it('sorts starred active effects to the top of showAddEffectMenu', async () => {
+      const store = new Map();
+      vi.stubGlobal('localStorage', {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+      });
+
+      const { toggleItemStar } = await import('../../src/utils/itemFavorites.js');
+      toggleItemStar('activeEffect', 'crackle');
+
+      const timeline = new ActiveEffectsTimeline(mockContainer, {
+        getDuration: () => 2.0,
+        getEffects: () => [],
+        onChange: onChangeMock,
+        availableEffectTags: [
+          { key: 'strobe', labelKey: 'strobe' },
+          { key: 'ghost', labelKey: 'ghost' },
+          { key: 'crackle', labelKey: 'crackle' }
+        ]
+      });
+
+      const fakeAnchor = createMockElement('button');
+      timeline.showAddEffectMenu(fakeAnchor);
+
+      const menu = document.body.children.find(
+        (c) => c.className === 'active-effects-add-menu'
+      );
+      expect(menu).toBeDefined();
+      const rowKeys = menu.children
+        .filter((c) => c.className === 'active-effects-menu-item')
+        .map((c) => c.dataset.effectKey);
+      expect(rowKeys).toEqual(['crackle', 'strobe', 'ghost']);
+      timeline.destroy();
+    });
+  });
 });

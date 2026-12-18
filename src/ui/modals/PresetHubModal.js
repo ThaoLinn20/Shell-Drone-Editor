@@ -13,6 +13,13 @@ import {
   deepCloneJson
 } from '../../utils/presetComposition.js';
 import { slugifyPresetName } from '../../utils/presetSlug.js';
+import { editorConfig } from '../../config/editor.js';
+import {
+  isItemStarred,
+  toggleItemStar,
+  sortWithStarredFirst
+} from '../../utils/itemFavorites.js';
+import { createStarToggleButton } from '../IconHelper.js';
 
 export class PresetHubModal {
   constructor(options = {}) {
@@ -492,7 +499,11 @@ export class PresetHubModal {
       return;
     }
 
-    for (const preset of filtered) {
+    const orderedPresets = sortWithStarredFirst(filtered, 'preset', {
+      getKey: (p) => p.key
+    });
+
+    for (const preset of orderedPresets) {
       const card = this.createPresetCard(preset);
       this.gridContainer.appendChild(card);
     }
@@ -837,6 +848,18 @@ export class PresetHubModal {
       });
       return btn;
     };
+
+    const starBtn = createStarToggleButton({
+      starred: isItemStarred('preset', preset.key),
+      size: iconSize,
+      btnSize: parseInt(btnSize, 10) || 26,
+      starColor: editorConfig?.favorites?.starColor || '#fbbf24',
+      mutedColor: editorConfig?.favorites?.starMutedColor || '#64748b',
+      pinTitle: t('editor.inspector.pinFavorite') || 'Pin favorite',
+      unpinTitle: t('editor.inspector.unpinFavorite') || 'Unpin favorite',
+      onToggle: () => toggleItemStar('preset', preset.key)
+    });
+    iconGroup.appendChild(starBtn);
 
     const editBtn = createCardIconBtn({
       svg: `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,

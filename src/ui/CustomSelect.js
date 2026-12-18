@@ -1,3 +1,13 @@
+import { t } from '../config/lang/i18n.js';
+import { editorConfig } from '../config/editor.js';
+import {
+  getStarredSet,
+  isItemStarred,
+  toggleItemStar,
+  sortWithStarredFirst
+} from '../utils/itemFavorites.js';
+import { createStarToggleButton } from './IconHelper.js';
+
 export class CustomSelect {
   constructor({
     options = [],
@@ -8,7 +18,10 @@ export class CustomSelect {
     className = 'inspector-input',
     onChange = () => {},
     enableSearch = true,
-    groups = null
+    groups = null,
+    favoriteNamespace = null,
+    pinnedFirstKeys = [],
+    onFavoriteToggle = null
   }) {
     this.options = options;
     this.currentValue = value;
@@ -18,6 +31,10 @@ export class CustomSelect {
     this.className = className;
     this.onChange = onChange;
     this.enableSearch = enableSearch;
+    this.favoriteNamespace = favoriteNamespace || null;
+    this.pinnedFirstKeys = Array.isArray(pinnedFirstKeys) ? pinnedFirstKeys : [];
+    this.onFavoriteToggle = typeof onFavoriteToggle === 'function' ? onFavoriteToggle : null;
+    this._openStarSnapshot = null;
     this.isOpen = false;
     this.activeGroupTab = 'all';
 
@@ -305,13 +322,50 @@ export class CustomSelect {
       return;
     }
 
+    const starSnapshot = this.favoriteNamespace
+      ? (this._openStarSnapshot || getStarredSet(this.favoriteNamespace))
+      : null;
+
+    const ordered = starSnapshot
+      ? sortWithStarredFirst(filtered, this.favoriteNamespace, {
+        getKey: (opt) => (typeof opt === 'string' ? opt : opt.value),
+        pinnedFirstKeys: this.pinnedFirstKeys,
+        starredSet: starSnapshot
+      })
+      : filtered;
+
+    const pinnedSet = new Set(this.pinnedFirstKeys);
     let currentGroup = null;
-    filtered.forEach(opt => {
+    let renderedFavHeader = false;
+    ordered.forEach((opt) => {
       const optVal = typeof opt === 'string' ? opt : opt.value;
       const optLabel = typeof opt === 'string' ? opt : (opt.label || opt.value);
       const optGroup = typeof opt === 'object' && opt !== null ? opt.group : null;
+      const isPinnedSpecial = pinnedSet.has(optVal) || optVal === '';
+      const isStarredOnOpen = Boolean(starSnapshot && !isPinnedSpecial && starSnapshot.has(String(optVal)));
 
-      if (
+      if (isStarredOnOpen && !renderedFavHeader) {
+        renderedFavHeader = true;
+        const favHeader = document.createElement('div');
+        favHeader.className = 'custom-select-group-header custom-select-favorites-header';
+        favHeader.dataset.group = 'favorites';
+        favHeader.textContent = t('editor.inspector.favorites') || 'Favorites';
+        favHeader.style.cssText = `
+          padding: 6px 10px 4px 10px;
+          font-size: 10px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: ${editorConfig?.favorites?.starColor || '#fbbf24'};
+          border-bottom: 1px solid rgba(251, 191, 36, 0.25);
+          margin-top: 4px;
+          margin-bottom: 2px;
+          pointer-events: none;
+          user-select: none;
+        `;
+        this.optionsList.appendChild(favHeader);
+      } else if (
+        !isStarredOnOpen &&
         this.hasGroups &&
         (!this.activeGroupTab || this.activeGroupTab === 'all') &&
         optGroup &&
@@ -338,6 +392,20 @@ export class CustomSelect {
           user-select: none;
         `;
         this.optionsList.appendChild(header);
+      } else if (
+        !isStarredOnOpen &&
+        renderedFavHeader &&
+        !this.hasGroups &&
+        currentGroup !== 'default'
+      ) {
+        currentGroup = 'default';
+        const divider = document.createElement('div');
+        divider.style.cssText = `
+          height: 1px;
+          background: rgba(148, 163, 184, 0.16);
+          margin: 4px 6px;
+        `;
+        this.optionsList.appendChild(divider);
       }
 
       const item = document.createElement('div');
@@ -347,7 +415,7 @@ export class CustomSelect {
         item.dataset.group = optGroup;
       }
       item.style.cssText = `
-        padding: 6px 10px;
+        padding: 5px 10px;
         font-size: 12px;
         color: ${optVal === this.currentValue ? '#38bdf8' : '#e2e8f0'};
         background: ${optVal === this.currentValue ? '#1e293b' : 'transparent'};
@@ -362,14 +430,48 @@ export class CustomSelect {
 
       const labelSpan = document.createElement('span');
       labelSpan.textContent = optLabel;
+      labelSpan.style.flex = '1';
+      labelSpan.style.overflow = 'hidden';
+      labelSpan.style.textOverflow = 'ellipsis';
+      labelSpan.style.whiteSpace = 'nowrap';
       item.appendChild(labelSpan);
+
+      const rightControls = document.createElement('div');
+      rightControls.style.display = 'inline-flex';
+      rightControls.style.alignItems = 'center';
+      rightControls.style.gap = '4px';
+      rightControls.style.flexShrink = '0';
 
       if (optVal === this.currentValue) {
         const check = document.createElement('span');
         check.textContent = '✓';
         check.style.fontSize = '11px';
         check.style.color = '#38bdf8';
-        item.appendChild(check);
+        rightControls.appendChild(check);
+      }
+
+      if (this.favoriteNamespace && !isPinnedSpecial) {
+        const starBtn = createStarToggleButton({
+          starred: isItemStarred(this.favoriteNamespace, optVal),
+          size: 12,
+          btnSize: 22,
+          starColor: editorConfig?.favorites?.starColor || '#fbbf24',
+          mutedColor: editorConfig?.favorites?.starMutedColor || '#64748b',
+          pinTitle: t('editor.inspector.pinFavorite') || 'Pin favorite',
+          unpinTitle: t('editor.inspector.unpinFavorite') || 'Unpin favorite',
+          onToggle: () => {
+            const next = toggleItemStar(this.favoriteNamespace, optVal);
+            if (this.onFavoriteToggle) {
+              this.onFavoriteToggle(optVal, next);
+            }
+            return next;
+          }
+        });
+        rightControls.appendChild(starBtn);
+      }
+
+      if (rightControls.children.length > 0) {
+        item.appendChild(rightControls);
       }
 
       item.addEventListener('mouseenter', () => {
@@ -497,8 +599,14 @@ export class CustomSelect {
 
     if (this.searchInput) {
       this.searchInput.value = '';
-      this._renderOptionList('');
       setTimeout(() => this.searchInput.focus(), 30);
+    }
+
+    if (this.favoriteNamespace) {
+      this._openStarSnapshot = getStarredSet(this.favoriteNamespace);
+      this._renderOptionList('');
+    } else if (this.searchInput) {
+      this._renderOptionList('');
     }
   }
 

@@ -1,6 +1,16 @@
 import { t } from '../config/lang/i18n.js';
 import en from '../config/lang/en.js';
-import { createSvgIcon, createIconButton } from './IconHelper.js';
+import { editorConfig } from '../config/editor.js';
+import {
+  isItemStarred,
+  toggleItemStar,
+  sortWithStarredFirst
+} from '../utils/itemFavorites.js';
+import {
+  createSvgIcon,
+  createIconButton,
+  createStarToggleButton
+} from './IconHelper.js';
 
 export { createSvgIcon, createIconButton };
 
@@ -48,6 +58,7 @@ export class ActiveEffectsTimeline {
 
     this.expandedModal = null;
     this.activeDrag = null;
+    this._addMenuCleanup = null;
     this.effects = this.loadEffects();
 
     this.onWindowMouseMove = this.onMouseMove.bind(this);
@@ -62,6 +73,10 @@ export class ActiveEffectsTimeline {
   destroy() {
     window.removeEventListener('mousemove', this.onWindowMouseMove);
     window.removeEventListener('mouseup', this.onWindowMouseUp);
+    if (typeof this._addMenuCleanup === 'function') {
+      this._addMenuCleanup();
+      this._addMenuCleanup = null;
+    }
     this.closeExpandedModal();
   }
 
@@ -581,6 +596,10 @@ export class ActiveEffectsTimeline {
   }
 
   showAddEffectMenu(anchorBtn) {
+    if (typeof this._addMenuCleanup === 'function') {
+      this._addMenuCleanup();
+      this._addMenuCleanup = null;
+    }
     const existingMenu = document.querySelector('.active-effects-add-menu');
     if (existingMenu) existingMenu.remove();
 
@@ -604,21 +623,50 @@ export class ActiveEffectsTimeline {
     menu.style.overflowY = 'auto';
     menu.style.zIndex = '3000';
 
-    available.forEach((tag) => {
+    const orderedAvailable = sortWithStarredFirst(
+      available,
+      'activeEffect',
+      { getKey: (tag) => tag.key }
+    );
+
+    let sawStarred = false;
+    let addedDivider = false;
+    orderedAvailable.forEach((tag) => {
+      const isStarred = isItemStarred('activeEffect', tag.key);
+      if (isStarred) {
+        sawStarred = true;
+      } else if (sawStarred && !addedDivider) {
+        addedDivider = true;
+        const divider = document.createElement('div');
+        divider.style.height = '1px';
+        divider.style.background = 'rgba(251, 191, 36, 0.22)';
+        divider.style.margin = '4px 8px';
+        menu.appendChild(divider);
+      }
+
       const count = this.effects.filter((e) => (e.type || e.key) === tag.key).length;
       const item = document.createElement('div');
-      item.style.padding = '6px 12px';
+      item.className = 'active-effects-menu-item';
+      item.dataset.effectKey = tag.key;
+      item.style.padding = '4px 8px 4px 12px';
       item.style.fontSize = '11px';
       item.style.color = '#fff';
       item.style.cursor = 'pointer';
       item.style.display = 'flex';
       item.style.alignItems = 'center';
       item.style.justifyContent = 'space-between';
-      item.style.gap = '8px';
+      item.style.gap = '6px';
 
       const nameSpan = document.createElement('span');
       nameSpan.textContent = this.getEffectLabel(tag.key);
+      nameSpan.style.flex = '1';
       item.appendChild(nameSpan);
+
+      const rightControls = document.createElement('div');
+      rightControls.style.display = 'inline-flex';
+      rightControls.style.alignItems = 'center';
+      rightControls.style.gap = '4px';
+      rightControls.style.flexShrink = '0';
 
       if (count > 0) {
         const badge = document.createElement('span');
@@ -628,8 +676,21 @@ export class ActiveEffectsTimeline {
         badge.style.background = 'rgba(56, 189, 248, 0.2)';
         badge.style.color = '#38bdf8';
         badge.textContent = `${count}`;
-        item.appendChild(badge);
+        rightControls.appendChild(badge);
       }
+
+      const starBtn = createStarToggleButton({
+        starred: isStarred,
+        size: 11,
+        btnSize: 22,
+        starColor: editorConfig?.favorites?.starColor || '#fbbf24',
+        mutedColor: editorConfig?.favorites?.starMutedColor || '#64748b',
+        pinTitle: t('editor.inspector.pinFavorite') || 'Pin favorite',
+        unpinTitle: t('editor.inspector.unpinFavorite') || 'Unpin favorite',
+        onToggle: () => toggleItemStar('activeEffect', tag.key)
+      });
+      rightControls.appendChild(starBtn);
+      item.appendChild(rightControls);
 
       item.addEventListener('mouseenter', () => {
         item.style.background = 'rgba(0, 229, 255, 0.15)';
@@ -650,12 +711,28 @@ export class ActiveEffectsTimeline {
 
     const closeHandler = (e) => {
       if (!menu.contains(e.target) && e.target !== anchorBtn) {
+        cleanupMenu();
+      }
+    };
+    let timerId = null;
+    const cleanupMenu = () => {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (menu && typeof menu.remove === 'function') {
         menu.remove();
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
         document.removeEventListener('click', closeHandler);
       }
     };
-    setTimeout(() => {
-      document.addEventListener('click', closeHandler);
+    this._addMenuCleanup = cleanupMenu;
+    timerId = setTimeout(() => {
+      timerId = null;
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', closeHandler);
+      }
     }, 10);
 
     document.body.appendChild(menu);

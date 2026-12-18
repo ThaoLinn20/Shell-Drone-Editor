@@ -1272,7 +1272,21 @@ export class PropertyInspector {
     label.className = 'inspector-label';
     label.textContent = t(`editor.inspector.fields.${field.labelKey}`);
     this.attachLabelTooltip(label, field.labelKey || field.name);
-    parent.appendChild(label);
+
+    let presetHeaderRow = null;
+    if (field.name === 'preset') {
+      presetHeaderRow = document.createElement('div');
+      presetHeaderRow.className = 'inspector-preset-label-row';
+      presetHeaderRow.style.display = 'flex';
+      presetHeaderRow.style.alignItems = 'center';
+      presetHeaderRow.style.gap = '4px';
+      presetHeaderRow.style.marginBottom = '4px';
+      label.style.marginBottom = '0';
+      presetHeaderRow.appendChild(label);
+      parent.appendChild(presetHeaderRow);
+    } else {
+      parent.appendChild(label);
+    }
 
     if (field.name === 'time' && isBatch) {
       const input = document.createElement('input');
@@ -1604,6 +1618,8 @@ export class PropertyInspector {
         category: previewCategory,
         fieldName: field.name,
         groups: customSelectGroups,
+        favoriteNamespace: field.name === 'preset' ? 'preset' : null,
+        pinnedFirstKeys: field.name === 'preset' ? ['random'] : [],
         onChange: (val) => handleValueChange(val)
       });
       input = customSelect.element;
@@ -1654,10 +1670,9 @@ export class PropertyInspector {
           globalEventBus.emit('preset-hub:open');
         });
 
-        label.style.display = 'flex';
-        label.style.alignItems = 'center';
-        label.appendChild(autoCaptureBtn);
-        label.appendChild(hubBtn);
+        const actionsHost = presetHeaderRow || parent;
+        actionsHost.appendChild(autoCaptureBtn);
+        actionsHost.appendChild(hubBtn);
       }
     } else {
       input = document.createElement('input');
@@ -3252,17 +3267,17 @@ export class PropertyInspector {
 
     const subBatchUpdate = typeof onMutate === 'function'
       ? (key, val) => {
-          onMutate((st) => {
-            if (val === null || val === undefined) {
-              delete st[key];
-              if (key === 'tadpoleColor') {
-                delete st.tadpoleFlurryColor;
-              }
-            } else {
-              st[key] = val;
+        onMutate((st) => {
+          if (val === null || val === undefined) {
+            delete st[key];
+            if (key === 'tadpoleColor') {
+              delete st.tadpoleFlurryColor;
             }
-          });
-        }
+          } else {
+            st[key] = val;
+          }
+        });
+      }
       : null;
 
     this.renderCascadeWaveControls(
@@ -4969,8 +4984,8 @@ export class PropertyInspector {
         const stageMul = (stage.starLifeMultiplier !== undefined && !isNaN(Number(stage.starLifeMultiplier)))
           ? Math.max(0.01, Number(stage.starLifeMultiplier))
           : ((event.starLifeMultiplier !== undefined && !isNaN(Number(event.starLifeMultiplier)))
-              ? Math.max(0.01, Number(event.starLifeMultiplier))
-              : 1.0);
+            ? Math.max(0.01, Number(event.starLifeMultiplier))
+            : 1.0);
         const stageScale = (stage.scale !== undefined && !isNaN(Number(stage.scale)))
           ? Number(stage.scale)
           : 1.0;
@@ -5698,6 +5713,8 @@ export class PropertyInspector {
         value: activeChild.preset || 'custom',
         category: PREVIEW_CATEGORIES.PRESET,
         fieldName: 'preset',
+        favoriteNamespace: 'preset',
+        pinnedFirstKeys: ['custom'],
         onChange: (val) => {
           this.mutateBatchSecondBurstChild((child) => {
             child.preset = val;
@@ -5725,8 +5742,8 @@ export class PropertyInspector {
         const childMul = (activeChild.starLifeMultiplier !== undefined && !isNaN(Number(activeChild.starLifeMultiplier)))
           ? Math.max(0.01, Number(activeChild.starLifeMultiplier))
           : ((event.starLifeMultiplier !== undefined && !isNaN(Number(event.starLifeMultiplier)))
-              ? Math.max(0.01, Number(event.starLifeMultiplier))
-              : 1.0);
+            ? Math.max(0.01, Number(event.starLifeMultiplier))
+            : 1.0);
         return Math.max(
           0.5,
           Math.round(childBaseLife * childMul * 10) / 10

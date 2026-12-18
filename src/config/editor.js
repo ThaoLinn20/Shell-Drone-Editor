@@ -28,6 +28,11 @@ export const editorConfig = {
     tooltipHoverDelayMs: 280,
     tooltipOffsetPx: 10
   },
+  favorites: {
+    storageKey: 'fdshow_item_pins_v1',
+    starColor: '#fbbf24',
+    starMutedColor: '#64748b'
+  },
   colorMap: Object.fromEntries(
     CANONICAL_COLOR_PALETTE.map((entry) => [entry.key, entry.hex])
   )

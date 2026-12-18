@@ -88,6 +88,15 @@ export function createSvgIcon(type, size = 14) {
       svg.innerHTML = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>' +
         '<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>';
       break;
+    case 'star':
+      svg.innerHTML = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>';
+      break;
+    case 'star-filled':
+      if (svg.setAttribute) {
+        svg.setAttribute('fill', 'currentColor');
+      }
+      svg.innerHTML = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>';
+      break;
     default:
       break;
   }
@@ -161,6 +170,94 @@ export function createIconButton(options = {}) {
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     onClick(e);
+  });
+
+  return btn;
+}
+
+/**
+ * Creates a flat borderless star toggle button shared across dropdowns and cards.
+ * @param {Object} options
+ * @param {boolean} options.starred
+ * @param {number} [options.size=12]
+ * @param {string} [options.starColor='#fbbf24']
+ * @param {string} [options.mutedColor='#64748b']
+ * @param {string} [options.pinTitle='Pin favorite']
+ * @param {string} [options.unpinTitle='Unpin favorite']
+ * @param {Function} options.onToggle
+ * @returns {HTMLButtonElement}
+ */
+export function createStarToggleButton(options = {}) {
+  const {
+    starred = false,
+    size = 12,
+    btnSize = 22,
+    starColor = '#fbbf24',
+    mutedColor = '#64748b',
+    pinTitle = 'Pin favorite',
+    unpinTitle = 'Unpin favorite',
+    onToggle = () => false
+  } = options;
+
+  let currentStarred = Boolean(starred);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'item-star-toggle-btn';
+  btn.style.width = `${btnSize}px`;
+  btn.style.height = `${btnSize}px`;
+  btn.style.padding = '0';
+  btn.style.margin = '0';
+  btn.style.background = 'transparent';
+  btn.style.border = 'none';
+  btn.style.borderRadius = '3px';
+  btn.style.cursor = 'pointer';
+  btn.style.display = 'inline-flex';
+  btn.style.alignItems = 'center';
+  btn.style.justifyContent = 'center';
+  btn.style.flexShrink = '0';
+  btn.style.transition = 'background-color 160ms ease, color 160ms ease, opacity 160ms ease';
+
+  const applyVisual = () => {
+    btn.innerHTML = '';
+    if (Array.isArray(btn.children)) {
+      btn.children = [];
+    }
+    btn.appendChild(createSvgIcon(currentStarred ? 'star-filled' : 'star', size));
+    btn.style.color = currentStarred ? starColor : mutedColor;
+    btn.style.opacity = currentStarred ? '1' : '0.45';
+    const label = currentStarred ? unpinTitle : pinTitle;
+    btn.title = label;
+    if (typeof btn.setAttribute === 'function') {
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-pressed', currentStarred ? 'true' : 'false');
+    }
+    if (btn.dataset) {
+      btn.dataset.starred = currentStarred ? 'true' : 'false';
+    }
+  };
+
+  applyVisual();
+
+  btn.addEventListener('mouseenter', () => {
+    btn.style.background = 'rgba(255, 255, 255, 0.08)';
+    btn.style.opacity = '1';
+    if (!currentStarred) {
+      btn.style.color = '#cbd5e1';
+    }
+  });
+
+  btn.addEventListener('mouseleave', () => {
+    btn.style.background = 'transparent';
+    btn.style.opacity = currentStarred ? '1' : '0.45';
+    btn.style.color = currentStarred ? starColor : mutedColor;
+  });
+
+  btn.addEventListener('click', (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    const nextState = onToggle();
+    currentStarred = typeof nextState === 'boolean' ? nextState : !currentStarred;
+    applyVisual();
   });
 
   return btn;

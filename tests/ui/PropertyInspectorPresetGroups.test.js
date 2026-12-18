@@ -72,7 +72,7 @@ describe('PropertyInspector Preset Groups (Shell vs Comet)', () => {
       },
       click: () => {
         if (el._listeners && el._listeners['click']) {
-          el._listeners['click'].forEach((cb) => cb({ stopPropagation: () => {} }));
+          el._listeners['click'].forEach((cb) => cb({ stopPropagation: () => { } }));
         }
       },
       querySelector: (selector) => {
@@ -112,7 +112,7 @@ describe('PropertyInspector Preset Groups (Shell vs Comet)', () => {
   beforeEach(async () => {
     vi.stubGlobal('localStorage', {
       getItem: () => null,
-      setItem: () => {}
+      setItem: () => { }
     });
 
     mockBody = createMockElement('body');
@@ -244,5 +244,29 @@ describe('PropertyInspector Preset Groups (Shell vs Comet)', () => {
 
     expect(event.preset).toBe('crysanthemum');
     expect(event.type).toBe('sequence');
+  });
+
+  it('keeps Save to Library and Library buttons outside the <label> element so clicking label whitespace never triggers Save', () => {
+    const event = {
+      type: 'sequence',
+      time: 1.0,
+      duration: 2.0,
+      count: 10,
+      preset: 'crysanthemum',
+      pattern: 'random'
+    };
+
+    inspector.show(event);
+
+    const headerRow = container.querySelector('.inspector-preset-label-row');
+    expect(headerRow).not.toBeNull();
+    const labelEl = headerRow.children.find((c) => c.tagName === 'LABEL');
+    const autoCaptureBtn = headerRow.querySelector('.preset-hub-auto-capture-btn');
+    const libraryBtn = headerRow.querySelector('.preset-hub-open-btn');
+
+    expect(labelEl).toBeDefined();
+    expect(autoCaptureBtn).not.toBeNull();
+    expect(libraryBtn).not.toBeNull();
+    expect(labelEl.children).toEqual([]);
   });
 });

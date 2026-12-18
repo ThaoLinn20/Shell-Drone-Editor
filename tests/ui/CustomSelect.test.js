@@ -38,6 +38,9 @@ describe('CustomSelect Component', () => {
         addEventListener: (event, cb) => {
           if (!listeners[event]) listeners[event] = [];
           listeners[event].push(cb);
+          if (!el._listeners) el._listeners = {};
+          if (!el._listeners[event]) el._listeners[event] = [];
+          el._listeners[event].push(cb);
         },
         contains: (target) => el === target || el.children.includes(target),
         querySelectorAll: (selector) => {
@@ -178,5 +181,70 @@ describe('CustomSelect Component', () => {
     const items = select.optionsList.querySelectorAll('.custom-select-item');
     expect(items.some((i) => i.dataset.value === 'comet_cluster')).toBe(true);
     expect(items.some((i) => i.dataset.value === 'crysanthemum')).toBe(false);
+  });
+
+  it('pins starred items on next menu open without jumping rows while open', () => {
+    const store = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v))
+    });
+
+    const onChange = vi.fn();
+    const select = new CustomSelect({
+      options: [
+        { value: 'random', label: 'Random', group: 'all' },
+        { value: 'alpha', label: 'Alpha', group: 'shell' },
+        { value: 'willow', label: 'Willow', group: 'shell' }
+      ],
+      value: 'alpha',
+      favoriteNamespace: 'preset',
+      pinnedFirstKeys: ['random'],
+      groups: [
+        { id: 'all', label: 'All' },
+        { id: 'shell', label: 'Shell' }
+      ],
+      onChange
+    });
+
+    select.open();
+    let renderedValues = select.optionsList
+      .querySelectorAll('.custom-select-item')
+      .map((i) => i.dataset.value);
+    expect(renderedValues).toEqual(['random', 'alpha', 'willow']);
+
+    // Find star button on 'willow' row and click it
+    const willowRow = select.optionsList
+      .querySelectorAll('.custom-select-item')
+      .find((i) => i.dataset.value === 'willow');
+    const rightControls = willowRow.children[willowRow.children.length - 1];
+    const starBtn = rightControls.children.find(
+      (btn) => btn.className === 'item-star-toggle-btn'
+    );
+    expect(starBtn).toBeDefined();
+    expect(starBtn.dataset.starred).toBe('false');
+
+    // Click star button while menu is open: updates star in-place, keeps row order stable, does NOT close or fire onChange
+    starBtn._listeners.click.forEach((fn) => fn({
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn()
+    }));
+    expect(starBtn.dataset.starred).toBe('true');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(select.isOpen).toBe(true);
+    expect(
+      select.optionsList.querySelectorAll('.custom-select-item').map((i) => i.dataset.value)
+    ).toEqual(['random', 'alpha', 'willow']);
+
+    // Reopening menu places 'willow' in Favorites right after pinned 'random'
+    select.close();
+    select.open();
+    expect(
+      select.optionsList.querySelectorAll('.custom-select-item').map((i) => i.dataset.value)
+    ).toEqual(['random', 'willow', 'alpha']);
+    const favHeader = select.optionsList.querySelector('.custom-select-favorites-header');
+    expect(favHeader).toBeDefined();
+    expect(favHeader.dataset.group).toBe('favorites');
+    select.destroy();
   });
 });
