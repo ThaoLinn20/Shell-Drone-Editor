@@ -52,6 +52,18 @@ export class InputSystem {
     this.moveModeHintsEnabled = initialShowHints === undefined ? true : Boolean(initialShowHints);
 
     this.paused = false;
+    this.settingsOpen = false;
+    this.settingsDockSide = 'left';
+    try {
+      const savedDock = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('settings_dock_side')
+        : null;
+      if (savedDock === 'right' || savedDock === 'left') {
+        this.settingsDockSide = savedDock;
+      }
+    } catch {
+      // Ignore storage errors
+    }
     this.selectedPresetKey = 'random';
     this.eventSubscriptions = [];
     
@@ -88,7 +100,7 @@ export class InputSystem {
     
     // Click to lock cursor
     domElement.addEventListener('click', () => {
-      if (!this.controls.isLocked && !this.paused) {
+      if (!this.controls.isLocked && !this.paused && !this.settingsOpen) {
         this.controls.lock();
       }
     });
@@ -107,14 +119,11 @@ export class InputSystem {
     document.addEventListener('keyup', (event) => this.onKeyUp(event));
 
     this.eventSubscriptions.push(
-      globalEventBus.on('settings:open', () => {
-        if (!this.paused) {
-          this.pause();
+      globalEventBus.on('settings:open', (payload) => {
+        if (payload && payload.forceOpen) {
+          this.openSettings();
         } else {
-          if (this.controls && this.controls.isLocked) {
-            this.controls.unlock();
-          }
-          this.showPauseMenu();
+          this.toggleSettings();
         }
       }),
 
@@ -200,6 +209,7 @@ export class InputSystem {
       this.status.moving = false;
       this.status.direction = 'idle';
       if (this.paused) {
+        this.settingsOpen = true;
         this.showPauseMenu();
       }
       this.updateStatusOverlay();
@@ -356,10 +366,50 @@ export class InputSystem {
   setupPauseMenu() {
     this.pauseOverlay = document.createElement('div');
     this.pauseOverlay.className = 'firework-pause-overlay';
-    this.pauseOverlay.style.display = 'none';
+    this.pauseOverlay.setAttribute('aria-hidden', 'true');
 
     const panel = document.createElement('div');
     panel.className = 'firework-pause-panel';
+    if (this.settingsDockSide === 'right') {
+      panel.classList.add('dock-right');
+    }
+    if ('inert' in panel) {
+      panel.inert = true;
+    }
+    this.settingsPanel = panel;
+
+    panel.addEventListener('click', (event) => {
+      event.stopPropagation();
+    });
+    panel.addEventListener('mouseenter', () => {
+      globalEventBus.emit('timeline:hover', true);
+    });
+    panel.addEventListener('mouseleave', () => {
+      globalEventBus.emit('timeline:hover', false);
+    });
+
+    const startPeek = (event) => {
+      const target = event.target;
+      if (
+        target &&
+        typeof target.matches === 'function' &&
+        target.matches('input[type="range"]')
+      ) {
+        panel.classList.add('is-peeking');
+      }
+    };
+    const endPeek = () => {
+      panel.classList.remove('is-peeking');
+    };
+    panel.addEventListener('pointerdown', startPeek);
+    panel.addEventListener('mousedown', startPeek);
+    this._endSettingsPeek = endPeek;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', endPeek);
+      window.addEventListener('pointercancel', endPeek);
+      window.addEventListener('mouseup', endPeek);
+      window.addEventListener('blur', endPeek);
+    }
 
     const header = document.createElement('div');
     header.className = 'settings-modal-header';
@@ -367,58 +417,193 @@ export class InputSystem {
     const headerText = document.createElement('div');
     headerText.className = 'settings-modal-header-text';
 
+    const titleRow = document.createElement('div');
+    titleRow.className = 'settings-title-row';
+
     const title = document.createElement('div');
     title.className = 'firework-pause-title';
     title.textContent = t('editor.settingsTitle') || 'Settings & Controls';
 
+    this.simStatusBadge = document.createElement('span');
+    this.simStatusBadge.className = 'settings-sim-status-badge';
+
+    titleRow.appendChild(title);
+    titleRow.appendChild(this.simStatusBadge);
+
     const description = document.createElement('div');
     description.className = 'firework-pause-description';
-    description.textContent = t('editor.settingsDescription') || 'Press ESC to resume. Adjust settings below:';
+    description.textContent = t('editor.settingsDescription')
+      || 'Adjust live graphics, fireworks, and stage controls.';
 
-    headerText.appendChild(title);
+    headerText.appendChild(titleRow);
     headerText.appendChild(description);
+
+    const headerActions = document.createElement('div');
+    headerActions.className = 'settings-header-actions';
+
+    this.pauseToggleBtn = document.createElement('button');
+    this.pauseToggleBtn.type = 'button';
+    this.pauseToggleBtn.className = 'settings-header-icon-btn';
+    this.pauseToggleBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.toggleSimulationPause();
+    });
+
+    this.dockSideBtn = document.createElement('button');
+    this.dockSideBtn.type = 'button';
+    this.dockSideBtn.className = 'settings-header-icon-btn';
+    this.dockSideBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.toggleSettingsDockSide();
+    });
+
+    this.timelineButton = document.createElement('button');
+    this.timelineButton.type = 'button';
+    this.timelineButton.className = 'settings-header-icon-btn';
+    const timelineLabel = t('editor.settingsTimeline') || 'Timeline Ctrl+T';
+    this.timelineButton.title = timelineLabel;
+    this.timelineButton.setAttribute('aria-label', timelineLabel);
+    this.timelineButton.innerHTML = [
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"',
+      ' stroke="currentColor" stroke-width="2" stroke-linecap="round"',
+      ' stroke-linejoin="round">',
+      '<rect x="3" y="4" width="18" height="16" rx="2"></rect>',
+      '<line x1="3" y1="10" x2="21" y2="10"></line>',
+      '<line x1="9" y1="15" x2="17" y2="15"></line>',
+      '</svg>'
+    ].join('');
+    this.timelineButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (this.timelineEditor) {
+        this.timelineEditor.toggle();
+      }
+    });
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'settings-close-btn';
-    closeBtn.textContent = '✕';
-    closeBtn.setAttribute(
-      'aria-label',
-      'Close'
-    );
-    closeBtn.addEventListener('click', () => this.resume());
+    closeBtn.className = 'settings-header-icon-btn settings-close-icon-btn';
+    const closeLabel = t('editor.settingsClose') || 'Close Settings';
+    closeBtn.title = closeLabel;
+    closeBtn.setAttribute('aria-label', closeLabel);
+    closeBtn.innerHTML = [
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"',
+      ' stroke="currentColor" stroke-width="2" stroke-linecap="round"',
+      ' stroke-linejoin="round">',
+      '<line x1="18" y1="6" x2="6" y2="18"></line>',
+      '<line x1="6" y1="6" x2="18" y2="18"></line>',
+      '</svg>'
+    ].join('');
+    closeBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.closeSettings({ resumeIfPaused: true });
+    });
+
+    headerActions.appendChild(this.pauseToggleBtn);
+    headerActions.appendChild(this.dockSideBtn);
+    headerActions.appendChild(this.timelineButton);
+    headerActions.appendChild(closeBtn);
 
     header.appendChild(headerText);
-    header.appendChild(closeBtn);
+    header.appendChild(headerActions);
     panel.appendChild(header);
 
-    const bodyContainer = document.createElement('div');
-    bodyContainer.className = 'settings-body-container';
+    this.updatePauseToggleUI();
+    this.updateDockSideUI();
 
-    const sidebar = document.createElement('div');
-    sidebar.className = 'settings-tabs-sidebar';
-
-    const navList = document.createElement('div');
-    navList.className = 'settings-nav-list';
+    const tabsBar = document.createElement('div');
+    tabsBar.className = 'settings-tabs-bar';
+    tabsBar.setAttribute('role', 'tablist');
 
     const tabs = [
       {
-        key: 'system',
-        label: t('editor.settingsTab_system') || 'System'
+        key: 'graphics',
+        label: t('editor.settingsTab_graphics') || 'Graphics & Performance',
+        icon: [
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"',
+          ' stroke="currentColor" stroke-width="1.9" stroke-linecap="round"',
+          ' stroke-linejoin="round">',
+          '<rect x="2" y="3" width="20" height="14" rx="2"></rect>',
+          '<line x1="8" y1="21" x2="16" y2="21"></line>',
+          '<line x1="12" y1="17" x2="12" y2="21"></line>',
+          '</svg>'
+        ].join('')
       },
       {
-        key: 'entities',
-        label: t('editor.settingsTab_entities') || 'Entities & Environment'
+        key: 'fireworks',
+        label: t('editor.settingsTab_fireworks') || 'Fireworks & Smoke',
+        icon: [
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"',
+          ' stroke="currentColor" stroke-width="1.9" stroke-linecap="round"',
+          ' stroke-linejoin="round">',
+          '<path d="M12 2v4"></path>',
+          '<path d="M12 18v4"></path>',
+          '<path d="M4.93 4.93l2.83 2.83"></path>',
+          '<path d="M16.24 16.24l2.83 2.83"></path>',
+          '<path d="M2 12h4"></path>',
+          '<path d="M18 12h4"></path>',
+          '<path d="M4.93 19.07l2.83-2.83"></path>',
+          '<path d="M16.24 7.76l2.83-2.83"></path>',
+          '</svg>'
+        ].join('')
+      },
+      {
+        key: 'environment',
+        label: t('editor.settingsTab_environment') || 'Stage & Environment',
+        icon: [
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"',
+          ' stroke="currentColor" stroke-width="1.9" stroke-linecap="round"',
+          ' stroke-linejoin="round">',
+          '<path d="M3 17l5-5 4 4 5-6 4 7"></path>',
+          '<path d="M2 20h20"></path>',
+          '</svg>'
+        ].join('')
       },
       {
         key: 'audio',
-        label: t('editor.settingsTab_audio') || 'Audio'
+        label: t('editor.settingsTab_audio') || 'Audio',
+        icon: [
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"',
+          ' stroke="currentColor" stroke-width="1.9" stroke-linecap="round"',
+          ' stroke-linejoin="round">',
+          '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>',
+          '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>',
+          '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>',
+          '</svg>'
+        ].join('')
       },
       {
-        key: 'tools',
-        label: t('editor.settingsTab_tools') || 'Tools & Editors'
+        key: 'workspace',
+        label: t('editor.settingsTab_workspace') || 'Controls & Workspace',
+        icon: [
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"',
+          ' stroke="currentColor" stroke-width="1.9" stroke-linecap="round"',
+          ' stroke-linejoin="round">',
+          '<line x1="4" y1="21" x2="4" y2="14"></line>',
+          '<line x1="4" y1="10" x2="4" y2="3"></line>',
+          '<line x1="12" y1="21" x2="12" y2="12"></line>',
+          '<line x1="12" y1="8" x2="12" y2="3"></line>',
+          '<line x1="20" y1="21" x2="20" y2="16"></line>',
+          '<line x1="20" y1="12" x2="20" y2="3"></line>',
+          '<line x1="1" y1="14" x2="7" y2="14"></line>',
+          '<line x1="9" y1="8" x2="15" y2="8"></line>',
+          '<line x1="17" y1="16" x2="23" y2="16"></line>',
+          '</svg>'
+        ].join('')
       }
     ];
+
+    const validTabKeys = new Set(tabs.map((item) => item.key));
+    let initialTab = 'graphics';
+    try {
+      const savedTab = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('settings_active_tab')
+        : null;
+      if (savedTab && validTabKeys.has(savedTab)) {
+        initialTab = savedTab;
+      }
+    } catch {
+      // Ignore storage errors
+    }
 
     const tabButtons = [];
     const tabPanes = [];
@@ -426,301 +611,283 @@ export class InputSystem {
     const contentArea = document.createElement('div');
     contentArea.className = 'settings-tabs-content';
 
-    this.activeSettingsTab = 'system';
+    this.activeSettingsTab = initialTab;
     this.switchSettingsTab = (tabKey) => {
       this.activeSettingsTab = tabKey;
-      for (const btn of tabButtons) {
-        if (btn.dataset.tab === tabKey) {
-          btn.classList.add('active');
-        } else {
-          btn.classList.remove('active');
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('settings_active_tab', tabKey);
         }
+      } catch {
+        // Ignore storage errors
+      }
+      for (const btn of tabButtons) {
+        const isActive = btn.dataset.tab === tabKey;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
       }
       for (const pane of tabPanes) {
-        if (pane.dataset.tab === tabKey) {
-          pane.classList.add('active');
-        } else {
-          pane.classList.remove('active');
-        }
+        pane.classList.toggle('active', pane.dataset.tab === tabKey);
       }
+    };
+
+    const handleResetCategory = (tabKey) => {
+      const confirmMsg = t('editor.settingsConfirmResetCategory')
+        || 'Are you sure you want to reset settings in this category?';
+      if (
+        typeof window !== 'undefined' &&
+        window.confirm &&
+        !window.confirm(confirmMsg)
+      ) {
+        return;
+      }
+      resetCategorySettings(
+        tabKey,
+        this.settingsContext
+      );
+      if (tabKey === 'graphics') {
+        if (this.qualitySelect) {
+          this.qualitySelect.value = 'medium';
+        }
+        applyQualityProfile(
+          'medium',
+          this.settingsContext
+        );
+        globalEventBus.emit(
+          'graphics:quality',
+          'medium'
+        );
+      }
+      this.updateSettingsUI();
+    };
+
+    const buildQualityProfileCard = () => {
+      const profileCard = document.createElement('div');
+      profileCard.className = 'settings-subgroup';
+
+      const profileHeader = document.createElement('div');
+      profileHeader.className = 'settings-subgroup-header';
+
+      const badge = document.createElement('span');
+      badge.className = 'settings-subgroup-badge';
+
+      const subTitle = document.createElement('span');
+      subTitle.className = 'settings-subgroup-title';
+      subTitle.textContent = t('editor.subgroup_profile') || 'Quality Profile Preset';
+
+      profileHeader.appendChild(badge);
+      profileHeader.appendChild(subTitle);
+      profileCard.appendChild(profileHeader);
+
+      const row = document.createElement('div');
+      row.className = 'settings-row';
+
+      const qLabel = document.createElement('div');
+      qLabel.className = 'settings-label';
+      qLabel.style.marginBottom = '6px';
+      qLabel.textContent = t('editor.graphicsQuality') || 'Graphics Quality';
+      row.appendChild(qLabel);
+
+      this.qualitySelect = document.createElement('select');
+      this.qualitySelect.className = 'firework-pause-select';
+
+      const qualityOptions = [
+        {
+          key: 'low',
+          label: t('editor.graphicsLow') || 'Low'
+        },
+        {
+          key: 'medium',
+          label: t('editor.graphicsMedium') || 'Medium'
+        },
+        {
+          key: 'high',
+          label: t('editor.graphicsHigh') || 'High'
+        }
+      ];
+
+      for (const option of qualityOptions) {
+        const optionElement = document.createElement('option');
+        optionElement.value = option.key;
+        optionElement.textContent = option.label;
+        this.qualitySelect.appendChild(optionElement);
+      }
+
+      this.customQualityOption = document.createElement('option');
+      this.customQualityOption.value = 'custom';
+      this.customQualityOption.textContent = t('editor.graphicsCustom') || 'Custom';
+      this.customQualityOption.disabled = true;
+      this.customQualityOption.hidden = true;
+      this.qualitySelect.appendChild(this.customQualityOption);
+
+      this.syncQualitySelectState();
+      this.qualitySelect.addEventListener('change', () => {
+        const quality = this.qualitySelect.value;
+        if (quality === 'custom') {
+          return;
+        }
+        applyQualityProfile(
+          quality,
+          this.settingsContext
+        );
+        globalEventBus.emit(
+          'graphics:quality',
+          quality
+        );
+        this.updateSettingsUI();
+      });
+
+      row.appendChild(this.qualitySelect);
+
+      const qualityHint = document.createElement('div');
+      qualityHint.className = 'settings-hint';
+      qualityHint.style.fontSize = '11px';
+      qualityHint.style.color = '#8a9ba8';
+      qualityHint.style.marginTop = '6px';
+      qualityHint.style.lineHeight = '1.4';
+      qualityHint.textContent = t('editor.graphicsQualityHint')
+        || 'Syncs render sharpness, bloom, lake reflection, smoke quality, and global firework particle limit.';
+      row.appendChild(qualityHint);
+
+      profileCard.appendChild(row);
+      return profileCard;
     };
 
     for (let i = 0; i < tabs.length; i++) {
       const tabDef = tabs[i];
+      const isInitial = tabDef.key === initialTab;
 
       const tabBtn = document.createElement('button');
       tabBtn.type = 'button';
-      tabBtn.className = 'settings-tab-btn' + (i === 0 ? ' active' : '');
+      tabBtn.className = 'settings-tab-btn' + (isInitial ? ' active' : '');
       tabBtn.dataset.tab = tabDef.key;
-
-      const indicator = document.createElement('span');
-      indicator.className = 'settings-tab-indicator';
-
-      const labelSpan = document.createElement('span');
-      labelSpan.className = 'settings-tab-text';
-      labelSpan.textContent = tabDef.label;
-
-      tabBtn.appendChild(indicator);
-      tabBtn.appendChild(labelSpan);
+      tabBtn.title = tabDef.label;
+      tabBtn.setAttribute('role', 'tab');
+      tabBtn.setAttribute('aria-label', tabDef.label);
+      tabBtn.setAttribute('aria-selected', isInitial ? 'true' : 'false');
+      tabBtn.innerHTML = tabDef.icon;
 
       tabBtn.addEventListener('click', () => {
         this.switchSettingsTab(tabDef.key);
       });
 
       tabButtons.push(tabBtn);
-      navList.appendChild(tabBtn);
+      tabsBar.appendChild(tabBtn);
 
       const pane = document.createElement('div');
-      pane.className = 'settings-tab-pane' + (i === 0 ? ' active' : '');
+      pane.className = 'settings-tab-pane' + (isInitial ? ' active' : '');
       pane.dataset.tab = tabDef.key;
 
-      if (tabDef.key !== 'tools') {
-        const paneHeader = document.createElement('div');
-        paneHeader.className = 'settings-pane-header';
+      const paneHeader = document.createElement('div');
+      paneHeader.className = 'settings-pane-header';
 
-        const paneTitle = document.createElement('div');
-        paneTitle.className = 'settings-pane-title';
-        paneTitle.textContent = tabDef.label;
+      const paneTitle = document.createElement('div');
+      paneTitle.className = 'settings-pane-title';
+      paneTitle.textContent = tabDef.label;
 
-        const tabResetBtn = document.createElement('button');
-        tabResetBtn.type = 'button';
-        tabResetBtn.className = 'settings-tab-reset-btn';
-        tabResetBtn.textContent = t('editor.settingsResetCategory') || 'Reset Current Tab';
-        tabResetBtn.addEventListener('click', () => {
-          const confirmMsg = t('editor.settingsConfirmResetCategory')
-            || 'Are you sure you want to reset settings in this category?';
-          if (
-            typeof window !== 'undefined' &&
-            window.confirm &&
-            !window.confirm(confirmMsg)
-          ) {
-            return;
-          }
-          resetCategorySettings(
-            tabDef.key,
-            this.settingsContext
-          );
-          if (tabDef.key === 'system') {
-            if (this.qualitySelect) {
-              this.qualitySelect.value = 'medium';
-              localStorage.setItem(
-                'graphics_quality',
-                'medium'
-              );
-              globalEventBus.emit(
-                'graphics:quality',
-                'medium'
-              );
-            }
-          }
-          this.updateSettingsUI();
-        });
+      paneHeader.appendChild(paneTitle);
+      pane.appendChild(paneHeader);
 
-        paneHeader.appendChild(paneTitle);
-        paneHeader.appendChild(tabResetBtn);
-        pane.appendChild(paneHeader);
+      if (tabDef.key === 'graphics') {
+        pane.appendChild(buildQualityProfileCard());
       }
 
-      if (tabDef.key === 'tools') {
-        const toolsList = [
-          {
-            title: t('editor.settingsUserGuide') || 'User Guide',
-            description: 'Complete user manual, shortcuts, and documentation for the system.',
-            btnText: t('editor.settingsUserGuide') || 'User Guide',
-            bg: 'linear-gradient(180deg, #11998e 0%, #38ef7d 100%)',
-            border: 'rgba(56, 239, 125, 0.3)',
-            action: () => {
-              if (
-                window.electronAPI &&
-                typeof window.electronAPI.openExternal === 'function'
-              ) {
-                window.electronAPI.openExternal(DOCS_CONFIG.userGuideUrl);
-              } else {
-                window.open(
-                  DOCS_CONFIG.userGuideUrl,
-                  '_blank',
-                  'noopener,noreferrer'
-                );
-              }
-            }
-          }
-        ];
+      const catItems = SETTINGS_DEFINITION.filter(
+        (s) => s.category === tabDef.key
+      );
 
-        for (const tool of toolsList) {
-          const toolCard = document.createElement('div');
-          toolCard.className = 'settings-tool-card';
-
-          const toolHeader = document.createElement('div');
-          toolHeader.className = 'settings-tool-header';
-
-          const toolTitle = document.createElement('div');
-          toolTitle.className = 'settings-tool-title';
-          toolTitle.textContent = tool.title;
-
-          toolHeader.appendChild(toolTitle);
-          toolCard.appendChild(toolHeader);
-
-          const toolDesc = document.createElement('div');
-          toolDesc.className = 'settings-tool-desc';
-          toolDesc.textContent = tool.description;
-          toolCard.appendChild(toolDesc);
-
-          const toolBtn = document.createElement('button');
-          toolBtn.type = 'button';
-          toolBtn.className = 'firework-pause-button';
-          toolBtn.style.background = tool.bg;
-          toolBtn.style.border = `1px solid ${tool.border}`;
-          toolBtn.style.color = '#fff';
-          toolBtn.style.alignSelf = 'flex-start';
-          toolBtn.style.marginTop = '4px';
-          toolBtn.textContent = tool.btnText;
-          toolBtn.addEventListener('click', tool.action);
-
-          toolCard.appendChild(toolBtn);
-          pane.appendChild(toolCard);
+      const subgroups = {};
+      for (const item of catItems) {
+        const subKey = item.subgroup || 'default';
+        if (!subgroups[subKey]) {
+          subgroups[subKey] = [];
         }
-      } else {
-        const catItems = SETTINGS_DEFINITION.filter(
-          (s) => s.category === tabDef.key
-        );
+        subgroups[subKey].push(item);
+      }
 
-        const subgroups = {};
-        for (const item of catItems) {
-          const subKey = item.subgroup || 'default';
-          if (!subgroups[subKey]) {
-            subgroups[subKey] = [];
-          }
-          subgroups[subKey].push(item);
-        }
+      for (const [subKey, items] of Object.entries(subgroups)) {
+        const card = document.createElement('div');
+        card.className = 'settings-subgroup';
 
-        for (const [subKey, items] of Object.entries(subgroups)) {
-          const card = document.createElement('div');
-          card.className = 'settings-subgroup';
-
-          const subTitleText = t(`editor.subgroup_${subKey}`);
-          if (subTitleText) {
-            const subHeader = document.createElement('div');
-            subHeader.className = 'settings-subgroup-header';
-
-            const badge = document.createElement('span');
-            badge.className = 'settings-subgroup-badge';
-
-            const subTitle = document.createElement('span');
-            subTitle.className = 'settings-subgroup-title';
-            subTitle.textContent = subTitleText;
-
-            subHeader.appendChild(badge);
-            subHeader.appendChild(subTitle);
-            card.appendChild(subHeader);
-          }
-
-          for (const item of items) {
-            const row = this.renderSettingItem(item);
-            card.appendChild(row);
-          }
-
-          pane.appendChild(card);
-        }
-
-        if (tabDef.key === 'system') {
-          const profileCard = document.createElement('div');
-          profileCard.className = 'settings-subgroup';
-
-          const profileHeader = document.createElement('div');
-          profileHeader.className = 'settings-subgroup-header';
+        const subTitleText = t(`editor.subgroup_${subKey}`);
+        if (subTitleText) {
+          const subHeader = document.createElement('div');
+          subHeader.className = 'settings-subgroup-header';
 
           const badge = document.createElement('span');
           badge.className = 'settings-subgroup-badge';
 
           const subTitle = document.createElement('span');
           subTitle.className = 'settings-subgroup-title';
-          subTitle.textContent = t('editor.subgroup_profile') || 'Quality Profile Preset';
+          subTitle.textContent = subTitleText;
 
-          profileHeader.appendChild(badge);
-          profileHeader.appendChild(subTitle);
-          profileCard.appendChild(profileHeader);
-
-          const row = document.createElement('div');
-          row.className = 'settings-row';
-
-          const qLabel = document.createElement('div');
-          qLabel.className = 'settings-label';
-          qLabel.style.marginBottom = '6px';
-          qLabel.textContent = t('editor.graphicsQuality') || 'Graphics Quality';
-          row.appendChild(qLabel);
-
-          this.qualitySelect = document.createElement('select');
-          this.qualitySelect.className = 'firework-pause-select';
-
-          const qualityOptions = [
-            {
-              key: 'low',
-              label: t('editor.graphicsLow') || 'Low'
-            },
-            {
-              key: 'medium',
-              label: t('editor.graphicsMedium') || 'Medium'
-            },
-            {
-              key: 'high',
-              label: t('editor.graphicsHigh') || 'High'
-            }
-          ];
-
-          for (const option of qualityOptions) {
-            const optionElement = document.createElement('option');
-            optionElement.value = option.key;
-            optionElement.textContent = option.label;
-            this.qualitySelect.appendChild(optionElement);
-          }
-
-          this.customQualityOption = document.createElement('option');
-          this.customQualityOption.value = 'custom';
-          this.customQualityOption.textContent = t('editor.graphicsCustom') || 'Custom';
-          this.customQualityOption.disabled = true;
-          this.customQualityOption.hidden = true;
-          this.qualitySelect.appendChild(this.customQualityOption);
-
-          this.syncQualitySelectState();
-          this.qualitySelect.addEventListener('change', () => {
-            const quality = this.qualitySelect.value;
-            if (quality === 'custom') {
-              return;
-            }
-            applyQualityProfile(
-              quality,
-              this.settingsContext
-            );
-            globalEventBus.emit(
-              'graphics:quality',
-              quality
-            );
-            this.updateSettingsUI();
-          });
-
-          row.appendChild(this.qualitySelect);
-
-          const qualityHint = document.createElement('div');
-          qualityHint.className = 'settings-hint';
-          qualityHint.style.fontSize = '11px';
-          qualityHint.style.color = '#8a9ba8';
-          qualityHint.style.marginTop = '6px';
-          qualityHint.style.lineHeight = '1.4';
-          qualityHint.textContent = t('editor.graphicsQualityHint')
-            || 'Syncs render sharpness, bloom, lake reflection, smoke quality, and global firework particle limit.';
-          row.appendChild(qualityHint);
-
-          profileCard.appendChild(row);
-          pane.appendChild(profileCard);
+          subHeader.appendChild(badge);
+          subHeader.appendChild(subTitle);
+          card.appendChild(subHeader);
         }
+
+        for (const item of items) {
+          const row = this.renderSettingItem(item);
+          card.appendChild(row);
+        }
+
+        pane.appendChild(card);
+      }
+
+      if (tabDef.key === 'workspace') {
+        const guideCard = document.createElement('div');
+        guideCard.className = 'settings-tool-card';
+
+        const toolHeader = document.createElement('div');
+        toolHeader.className = 'settings-tool-header';
+
+        const toolTitle = document.createElement('div');
+        toolTitle.className = 'settings-tool-title';
+        toolTitle.textContent = t('editor.settingsUserGuide') || 'User Guide';
+
+        toolHeader.appendChild(toolTitle);
+        guideCard.appendChild(toolHeader);
+
+        const toolDesc = document.createElement('div');
+        toolDesc.className = 'settings-tool-desc';
+        toolDesc.textContent = t('editor.settingsUserGuideDesc')
+          || 'Open full user documentation, keyboard shortcuts, and workflow tutorials.';
+        guideCard.appendChild(toolDesc);
+
+        const toolBtn = document.createElement('button');
+        toolBtn.type = 'button';
+        toolBtn.className = 'firework-pause-button';
+        toolBtn.style.background = 'linear-gradient(180deg, #11998e 0%, #38ef7d 100%)';
+        toolBtn.style.border = '1px solid rgba(56, 239, 125, 0.3)';
+        toolBtn.style.color = '#fff';
+        toolBtn.style.alignSelf = 'flex-start';
+        toolBtn.style.marginTop = '4px';
+        toolBtn.textContent = t('editor.settingsUserGuide') || 'User Guide';
+        toolBtn.addEventListener('click', () => {
+          if (
+            window.electronAPI &&
+            typeof window.electronAPI.openExternal === 'function'
+          ) {
+            window.electronAPI.openExternal(DOCS_CONFIG.userGuideUrl);
+          } else {
+            window.open(
+              DOCS_CONFIG.userGuideUrl,
+              '_blank',
+              'noopener,noreferrer'
+            );
+          }
+        });
+
+        guideCard.appendChild(toolBtn);
+        pane.appendChild(guideCard);
       }
 
       tabPanes.push(pane);
       contentArea.appendChild(pane);
     }
 
-    const sidebarFooter = document.createElement('div');
-    sidebarFooter.className = 'settings-sidebar-footer';
+    const footerActions = document.createElement('div');
+    footerActions.className = 'settings-drawer-footer';
 
     const revertBtn = document.createElement('button');
     revertBtn.type = 'button';
@@ -747,37 +914,8 @@ export class InputSystem {
     resetCategoryBtn.className = 'settings-footer-btn settings-reset-category-btn';
     resetCategoryBtn.textContent = t('editor.settingsResetCategory') || 'Reset Current Tab';
     resetCategoryBtn.addEventListener('click', () => {
-      const activeTab = this.activeSettingsTab || 'system';
-      if (activeTab === 'tools') {
-        return;
-      }
-      const confirmMsg = t('editor.settingsConfirmResetCategory')
-        || 'Are you sure you want to reset settings in this category?';
-      if (
-        typeof window !== 'undefined' &&
-        window.confirm &&
-        !window.confirm(confirmMsg)
-      ) {
-        return;
-      }
-      resetCategorySettings(
-        activeTab,
-        this.settingsContext
-      );
-      if (activeTab === 'system') {
-        if (this.qualitySelect) {
-          this.qualitySelect.value = 'medium';
-          localStorage.setItem(
-            'graphics_quality',
-            'medium'
-          );
-          globalEventBus.emit(
-            'graphics:quality',
-            'medium'
-          );
-        }
-      }
-      this.updateSettingsUI();
+      const activeTab = this.activeSettingsTab || 'graphics';
+      handleResetCategory(activeTab);
     });
 
     const resetAllBtn = document.createElement('button');
@@ -810,40 +948,13 @@ export class InputSystem {
       this.updateSettingsUI();
     });
 
-    sidebarFooter.appendChild(revertBtn);
-    sidebarFooter.appendChild(resetCategoryBtn);
-    sidebarFooter.appendChild(resetAllBtn);
-    sidebar.appendChild(navList);
-    sidebar.appendChild(sidebarFooter);
+    footerActions.appendChild(revertBtn);
+    footerActions.appendChild(resetCategoryBtn);
+    footerActions.appendChild(resetAllBtn);
 
-    bodyContainer.appendChild(sidebar);
-    bodyContainer.appendChild(contentArea);
-    panel.appendChild(bodyContainer);
-
-    const buttonRow = document.createElement('div');
-    buttonRow.className = 'firework-pause-actions';
-
-    this.timelineButton = document.createElement('button');
-    this.timelineButton.type = 'button';
-    this.timelineButton.className = 'firework-pause-button';
-    this.timelineButton.textContent = t('editor.settingsTimeline') || 'Timeline Ctrl+T';
-    this.timelineButton.style.backgroundColor = '#1976d2';
-    this.timelineButton.style.boxShadow = '0 8px 20px rgba(25, 118, 210, 0.22)';
-    this.timelineButton.addEventListener('click', () => {
-      if (this.timelineEditor) {
-        this.timelineEditor.toggle();
-      }
-    });
-
-    this.resumeButton = document.createElement('button');
-    this.resumeButton.type = 'button';
-    this.resumeButton.className = 'firework-pause-button';
-    this.resumeButton.textContent = t('editor.settingsResume') || 'Resume';
-    this.resumeButton.addEventListener('click', () => this.resume());
-
-    buttonRow.appendChild(this.timelineButton);
-    buttonRow.appendChild(this.resumeButton);
-    panel.appendChild(buttonRow);
+    panel.appendChild(tabsBar);
+    panel.appendChild(contentArea);
+    panel.appendChild(footerActions);
 
     this.pauseOverlay.appendChild(panel);
     document.body.appendChild(this.pauseOverlay);
@@ -1019,28 +1130,175 @@ export class InputSystem {
     return this.paused;
   }
 
+  isSettingsOpen() {
+    return this.settingsOpen;
+  }
+
+  openSettings() {
+    if (this.controls && this.controls.isLocked) {
+      this.controls.unlock();
+    }
+    this.settingsOpen = true;
+    this.showPauseMenu();
+    this.updatePauseToggleUI();
+    this.updateStatusOverlay();
+  }
+
+  closeSettings({ resumeIfPaused = false } = {}) {
+    if (!this.settingsOpen && !(resumeIfPaused && this.paused)) {
+      return;
+    }
+    this.settingsOpen = false;
+    this.hidePauseMenu();
+    if (resumeIfPaused && this.paused) {
+      this.paused = false;
+      this.instructions.style.display = '';
+    }
+    this.updatePauseToggleUI();
+    this.updateStatusOverlay();
+  }
+
+  toggleSettings() {
+    if (this.settingsOpen) {
+      this.closeSettings({ resumeIfPaused: true });
+    } else {
+      this.openSettings();
+    }
+  }
+
+  setSimulationPaused(paused) {
+    const nextPaused = Boolean(paused);
+    if (this.paused === nextPaused) {
+      return;
+    }
+    this.paused = nextPaused;
+    if (this.paused) {
+      this.instructions.style.display = 'none';
+      if (this.controls && this.controls.isLocked) {
+        this.controls.unlock();
+      }
+    } else {
+      this.instructions.style.display = '';
+    }
+    this.updatePauseToggleUI();
+    this.updateStatusOverlay();
+  }
+
+  toggleSimulationPause() {
+    this.setSimulationPaused(!this.paused);
+  }
+
+  updatePauseToggleUI() {
+    if (this.simStatusBadge) {
+      const label = this.paused
+        ? (t('editor.settingsStatusPaused') || 'Paused')
+        : (t('editor.settingsStatusLive') || 'Live');
+      this.simStatusBadge.textContent = label;
+      this.simStatusBadge.classList.toggle('is-paused', this.paused);
+    }
+    if (this.pauseToggleBtn) {
+      const label = this.paused
+        ? (t('editor.settingsResumeSim') || 'Resume Simulation')
+        : (t('editor.settingsPauseSim') || 'Pause Simulation');
+      this.pauseToggleBtn.title = label;
+      this.pauseToggleBtn.setAttribute('aria-label', label);
+      this.pauseToggleBtn.setAttribute('aria-pressed', this.paused ? 'true' : 'false');
+      this.pauseToggleBtn.classList.toggle('is-active', this.paused);
+      this.pauseToggleBtn.innerHTML = this.paused
+        ? [
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">',
+          '<polygon points="6 4 20 12 6 20 6 4"></polygon>',
+          '</svg>'
+        ].join('')
+        : [
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">',
+          '<rect x="6" y="4" width="4" height="16" rx="1"></rect>',
+          '<rect x="14" y="4" width="4" height="16" rx="1"></rect>',
+          '</svg>'
+        ].join('');
+    }
+  }
+
+  setSettingsDockSide(side) {
+    const normalized = side === 'right' ? 'right' : 'left';
+    this.settingsDockSide = normalized;
+    if (this.settingsPanel) {
+      this.settingsPanel.classList.toggle('dock-right', normalized === 'right');
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('settings_dock_side', normalized);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    this.updateDockSideUI();
+  }
+
+  toggleSettingsDockSide() {
+    this.setSettingsDockSide(this.settingsDockSide === 'right' ? 'left' : 'right');
+  }
+
+  updateDockSideUI() {
+    if (!this.dockSideBtn) {
+      return;
+    }
+    const isRight = this.settingsDockSide === 'right';
+    const label = isRight
+      ? (t('editor.settingsDockLeft') || 'Dock Left')
+      : (t('editor.settingsDockRight') || 'Dock Right');
+    this.dockSideBtn.title = label;
+    this.dockSideBtn.setAttribute('aria-label', label);
+    this.dockSideBtn.innerHTML = isRight
+      ? [
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"',
+        ' stroke="currentColor" stroke-width="2" stroke-linecap="round"',
+        ' stroke-linejoin="round">',
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>',
+        '<line x1="9" y1="3" x2="9" y2="21"></line>',
+        '<polyline points="15 9 12 12 15 15"></polyline>',
+        '</svg>'
+      ].join('')
+      : [
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"',
+        ' stroke="currentColor" stroke-width="2" stroke-linecap="round"',
+        ' stroke-linejoin="round">',
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>',
+        '<line x1="15" y1="3" x2="15" y2="21"></line>',
+        '<polyline points="9 9 12 12 9 15"></polyline>',
+        '</svg>'
+      ].join('');
+  }
+
   pause() {
     if (this.paused) {
+      if (!this.settingsOpen) {
+        this.openSettings();
+      }
       return;
     }
 
     this.paused = true;
     this.instructions.style.display = 'none';
-    this.showPauseMenu();
     if (this.controls.isLocked) {
       this.controls.unlock();
     }
+    this.settingsOpen = true;
+    this.showPauseMenu();
+    this.updatePauseToggleUI();
     this.updateStatusOverlay();
   }
 
   resume() {
-    if (!this.paused) {
+    if (!this.paused && !this.settingsOpen) {
       return;
     }
 
     this.paused = false;
+    this.settingsOpen = false;
     this.hidePauseMenu();
     this.instructions.style.display = '';
+    this.updatePauseToggleUI();
     this.updateStatusOverlay();
   }
 
@@ -1098,10 +1356,21 @@ export class InputSystem {
       return;
     }
 
+    this.settingsOpen = true;
     this.initialSettingsSnapshot = getSettingsSnapshot();
     this.updateSettingsUI();
+    if (
+      this.timelineEditor &&
+      typeof this.timelineEditor.updateInspectorPosition === 'function'
+    ) {
+      this.timelineEditor.updateInspectorPosition();
+    }
 
-    this.pauseOverlay.style.display = 'flex';
+    if (this.settingsPanel && 'inert' in this.settingsPanel) {
+      this.settingsPanel.inert = false;
+    }
+    this.pauseOverlay.setAttribute('aria-hidden', 'false');
+    this.pauseOverlay.classList.add('is-open');
   }
 
   hidePauseMenu() {
@@ -1109,7 +1378,15 @@ export class InputSystem {
       return;
     }
 
-    this.pauseOverlay.style.display = 'none';
+    this.settingsOpen = false;
+    if (this.settingsPanel) {
+      this.settingsPanel.classList.remove('is-peeking');
+      if ('inert' in this.settingsPanel) {
+        this.settingsPanel.inert = true;
+      }
+    }
+    this.pauseOverlay.classList.remove('is-open');
+    this.pauseOverlay.setAttribute('aria-hidden', 'true');
   }
 
   updateStatusOverlay() {
@@ -1136,26 +1413,35 @@ export class InputSystem {
 
   onKeyDown(event) {
     const target = event.target;
-    if (
-      target &&
+    const isRangeOrCheckbox = target &&
+      target.tagName === 'INPUT' &&
+      (target.type === 'range' || target.type === 'checkbox');
+    const isEditableTarget = target &&
+      !isRangeOrCheckbox &&
       (target.tagName === 'INPUT' ||
         target.tagName === 'SELECT' ||
         target.tagName === 'TEXTAREA' ||
-        target.isContentEditable)
-    ) {
-      return;
-    }
+        target.isContentEditable);
 
     if (event.code === 'Escape') {
+      if (target && target.tagName === 'SELECT') {
+        return;
+      }
       event.preventDefault();
       if (this.controls && this.controls.isLocked) {
         this.controls.unlock();
       }
-      if (this.timelineEditor && this.timelineEditor.visible) {
+      if (this.settingsOpen) {
+        this.closeSettings({ resumeIfPaused: true });
+      } else if (this.timelineEditor && this.timelineEditor.visible) {
         this.timelineEditor.toggle();
       } else {
         this.togglePause();
       }
+      return;
+    }
+
+    if (isEditableTarget) {
       return;
     }
 
@@ -1265,6 +1551,12 @@ export class InputSystem {
   }
 
   destroy() {
+    if (this._endSettingsPeek && typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this._endSettingsPeek);
+      window.removeEventListener('pointercancel', this._endSettingsPeek);
+      window.removeEventListener('mouseup', this._endSettingsPeek);
+      window.removeEventListener('blur', this._endSettingsPeek);
+    }
     for (const unsubscribe of this.eventSubscriptions) {
       unsubscribe();
     }

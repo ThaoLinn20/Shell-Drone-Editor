@@ -1198,6 +1198,7 @@ export class TimelineEditor {
     });
 
     document.body.appendChild(this.container);
+    this.updateInspectorPosition();
 
     // Global Hotkeys
     if (this.hotkeyManager) {
@@ -1461,6 +1462,7 @@ export class TimelineEditor {
         if (this.inspector && this.inspector.container) {
           this.inspector.container.style.display = 'none';
         }
+        this.updateInspectorPosition();
         if (this.hotkeyManager) {
           this.hotkeyManager.setActiveContext('global');
         }
@@ -2165,9 +2167,9 @@ export class TimelineEditor {
         this.inspector.container.style.display = 'none';
       } else if (this.inspector.selectedEvent) {
         this.inspector.container.style.display = 'block';
-        this.updateInspectorPosition();
       }
     }
+    this.updateInspectorPosition();
     if (this.visible && document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -2457,12 +2459,24 @@ export class TimelineEditor {
   }
 
   updateInspectorPosition() {
-    if (!this.inspector || !this.inspector.container) return;
-    if (this.visible && this.container.style.display !== 'none') {
+    let bottomOffset = '12px';
+    if (this.visible && this.container && this.container.style.display !== 'none') {
       const height = this.container.offsetHeight || (window.innerHeight * 0.35);
-      this.inspector.container.style.bottom = `${height + 12}px`;
-    } else {
-      this.inspector.container.style.bottom = '12px';
+      bottomOffset = `${height + 12}px`;
+    }
+    if (
+      typeof document !== 'undefined' &&
+      document.documentElement &&
+      document.documentElement.style &&
+      typeof document.documentElement.style.setProperty === 'function'
+    ) {
+      document.documentElement.style.setProperty(
+        '--timeline-dock-bottom',
+        bottomOffset
+      );
+    }
+    if (this.inspector && this.inspector.container) {
+      this.inspector.container.style.bottom = bottomOffset;
     }
   }
 

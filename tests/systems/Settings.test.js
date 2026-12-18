@@ -32,7 +32,7 @@ describe('Settings Definition - firework_max_burst_y', () => {
 
     expect(setting).toBeDefined();
     expect(setting.type).toBe('slider');
-    expect(setting.category).toBe('entities');
+    expect(setting.category).toBe('fireworks');
     expect(setting.subgroup).toBe('fireworks');
     expect(setting.min).toBe(100);
     expect(setting.max).toBe(500);
@@ -76,15 +76,15 @@ describe('Settings Definition - particle_edge_softness', () => {
     renderingConfig.post.particleEdgeSoftness = 0.75;
   });
 
-  it('should define particle_edge_softness with proper configuration in camera_post', () => {
+  it('should define particle_edge_softness with proper configuration in post_processing', () => {
     const setting = SETTINGS_DEFINITION.find(
       (s) => s.key === 'particle_edge_softness'
     );
 
     expect(setting).toBeDefined();
     expect(setting.type).toBe('slider');
-    expect(setting.category).toBe('system');
-    expect(setting.subgroup).toBe('camera_post');
+    expect(setting.category).toBe('graphics');
+    expect(setting.subgroup).toBe('post_processing');
     expect(setting.min).toBe(0.2);
     expect(setting.max).toBe(1.0);
     expect(setting.step).toBe(0.02);
@@ -251,14 +251,14 @@ describe('Settings Snapshot, Revert and Scoped Reset Capabilities', () => {
 });
 
 describe('Settings Definition - show_move_mode_hints', () => {
-  it('should define show_move_mode_hints in entities/camera_view with default true', () => {
+  it('should define show_move_mode_hints in workspace/camera_view with default true', () => {
     const setting = SETTINGS_DEFINITION.find(
       (s) => s.key === 'show_move_mode_hints'
     );
 
     expect(setting).toBeDefined();
     expect(setting.type).toBe('checkbox');
-    expect(setting.category).toBe('entities');
+    expect(setting.category).toBe('workspace');
     expect(setting.subgroup).toBe('camera_view');
     expect(setting.default).toBe(true);
   });
@@ -435,7 +435,7 @@ describe('Settings Definition - smoke_macro_mode', () => {
 
     expect(setting).toBeDefined();
     expect(setting.type).toBe('select');
-    expect(setting.category).toBe('entities');
+    expect(setting.category).toBe('fireworks');
     expect(setting.subgroup).toBe('smoke');
     expect(setting.options).toEqual(['off', 'auto', 'always']);
     expect(setting.default).toBe('auto');
@@ -478,6 +478,51 @@ describe('Settings Definition - smoke_macro_mode', () => {
         expect(dict.editor[key], `Missing ${key} in ${name}`).toBeDefined();
         expect(dict.editor[key]).not.toContain('(');
         expect(dict.editor[key]).not.toContain(')');
+      }
+    }
+  });
+});
+
+describe('Settings Reorganization Consistency', () => {
+  it('assigns every setting to a clear domain category and localized subgroup across all 4 languages', () => {
+    const validCategories = new Set([
+      'graphics',
+      'fireworks',
+      'environment',
+      'audio',
+      'workspace'
+    ]);
+    const langs = [
+      { name: 'en', dict: en },
+      { name: 'vi', dict: vi },
+      { name: 'zh', dict: zh },
+      { name: 'ja', dict: ja }
+    ];
+
+    const usedCategories = new Set();
+    const usedSubgroups = new Set();
+
+    for (const s of SETTINGS_DEFINITION) {
+      expect(validCategories.has(s.category), `Unexpected category "${s.category}" on "${s.key}"`).toBe(true);
+      expect(s.subgroup, `Missing subgroup on "${s.key}"`).toBeTruthy();
+      usedCategories.add(s.category);
+      usedSubgroups.add(s.subgroup);
+    }
+
+    expect(usedCategories).toEqual(validCategories);
+
+    for (const { name, dict } of langs) {
+      for (const cat of validCategories) {
+        const tabKey = `settingsTab_${cat}`;
+        expect(dict.editor[tabKey], `Missing ${tabKey} in ${name}`).toBeTruthy();
+        expect(dict.editor[tabKey]).not.toContain('(');
+        expect(dict.editor[tabKey]).not.toContain(')');
+      }
+      for (const sub of usedSubgroups) {
+        const subKey = `subgroup_${sub}`;
+        expect(dict.editor[subKey], `Missing ${subKey} in ${name}`).toBeTruthy();
+        expect(dict.editor[subKey]).not.toContain('(');
+        expect(dict.editor[subKey]).not.toContain(')');
       }
     }
   });
