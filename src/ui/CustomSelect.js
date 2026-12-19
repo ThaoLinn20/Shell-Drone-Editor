@@ -441,6 +441,7 @@ export class CustomSelect {
       rightControls.style.alignItems = 'center';
       rightControls.style.gap = '4px';
       rightControls.style.flexShrink = '0';
+      let hasRightControls = false;
 
       if (optVal === this.currentValue) {
         const check = document.createElement('span');
@@ -448,6 +449,7 @@ export class CustomSelect {
         check.style.fontSize = '11px';
         check.style.color = '#38bdf8';
         rightControls.appendChild(check);
+        hasRightControls = true;
       }
 
       if (this.favoriteNamespace && !isPinnedSpecial) {
@@ -468,9 +470,10 @@ export class CustomSelect {
           }
         });
         rightControls.appendChild(starBtn);
+        hasRightControls = true;
       }
 
-      if (rightControls.children.length > 0) {
+      if (hasRightControls) {
         item.appendChild(rightControls);
       }
 
