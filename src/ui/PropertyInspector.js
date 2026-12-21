@@ -81,20 +81,8 @@ export const TIMED_EFFECT_TAGS = [
     labelKey: 'strobe'
   },
   {
-    key: 'white-strobe',
-    labelKey: 'whiteStrobe'
-  },
-  {
-    key: 'glitter-strobe',
-    labelKey: 'glitterStrobe'
-  },
-  {
     key: 'crackle',
     labelKey: 'crackle'
-  },
-  {
-    key: 'ghost',
-    labelKey: 'ghost'
   },
   {
     key: 'ghost-flare',
@@ -1413,6 +1401,8 @@ export class PropertyInspector {
             delete target[eff.key];
           });
           delete target.strobe;
+          delete target['white-strobe'];
+          delete target['glitter-strobe'];
           delete target.crackle;
           delete target.ghost;
           delete target.ghostFlare;
@@ -4189,7 +4179,7 @@ export class PropertyInspector {
           color: '#ffffff',
           delay: 1.35,
           scale: 0.50,
-          effects: ['glitter-strobe']
+          effects: ['strobe']
         }
       ];
     }
@@ -4376,7 +4366,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.35,
             scale: 0.50,
-            effects: ['glitter-strobe']
+            effects: ['strobe']
           }
         ]
       },
@@ -4407,7 +4397,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.00,
             scale: 0.60,
-            effects: ['white-strobe']
+            effects: ['strobe']
           }
         ]
       },
@@ -4446,7 +4436,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.20,
             scale: 0.50,
-            effects: ['glitter-strobe']
+            effects: ['strobe']
           }
         ]
       },

@@ -7,6 +7,8 @@ import {
   sortWithStarredFirst
 } from '../utils/itemFavorites.js';
 import { createStarToggleButton } from './IconHelper.js';
+import { EffectPreviewTooltip } from './EffectPreviewTooltip.js';
+import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 
 export class CustomSelect {
   constructor({
@@ -477,9 +479,18 @@ export class CustomSelect {
         item.appendChild(rightControls);
       }
 
-      item.addEventListener('mouseenter', () => {
+      item.addEventListener('mouseenter', (e) => {
         item.style.background = '#1e293b';
         item.style.color = '#f8fafc';
+        if (this.category === PREVIEW_CATEGORIES.PATTERN && optVal) {
+          EffectPreviewTooltip.getInstance().show(
+            optVal,
+            this.category,
+            e?.clientX ?? 0,
+            e?.clientY ?? 0,
+            item
+          );
+        }
       });
 
       item.addEventListener('mouseleave', () => {
@@ -490,12 +501,18 @@ export class CustomSelect {
           item.style.background = '#1e293b';
           item.style.color = '#38bdf8';
         }
+        if (this.category === PREVIEW_CATEGORIES.PATTERN) {
+          EffectPreviewTooltip.getInstance().hide();
+        }
       });
 
       item.addEventListener('click', (e) => {
         e.stopPropagation();
         this.setValue(optVal, true);
         this.close();
+        if (this.category === PREVIEW_CATEGORIES.PATTERN) {
+          EffectPreviewTooltip.getInstance().hide();
+        }
       });
 
       this.optionsList.appendChild(item);
@@ -538,6 +555,24 @@ export class CustomSelect {
     this.trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggle();
+    });
+
+    this.trigger.addEventListener('mouseenter', (e) => {
+      if (!this.isOpen && this.category === PREVIEW_CATEGORIES.PATTERN && this.currentValue) {
+        EffectPreviewTooltip.getInstance().show(
+          this.currentValue,
+          this.category,
+          e?.clientX ?? 0,
+          e?.clientY ?? 0,
+          this.trigger
+        );
+      }
+    });
+
+    this.trigger.addEventListener('mouseleave', () => {
+      if (!this.isOpen && this.category === PREVIEW_CATEGORIES.PATTERN) {
+        EffectPreviewTooltip.getInstance().hide();
+      }
     });
 
     // Close on outside click or window resize/scroll
@@ -620,6 +655,9 @@ export class CustomSelect {
     this.triggerArrow.style.transform = 'rotate(0deg)';
     this.trigger.style.borderColor = '#2c3e50';
     this.trigger.style.boxShadow = 'none';
+    if (this.category === PREVIEW_CATEGORIES.PATTERN) {
+      EffectPreviewTooltip.getInstance().hide();
+    }
   }
 
   toggle() {
