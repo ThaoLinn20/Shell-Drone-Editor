@@ -34,6 +34,26 @@ describe('PropertyInspector Batch Property Editing', () => {
         child.parentElement = null;
       },
       contains: () => false,
+      getContext: () => ({
+        clearRect: vi.fn(),
+        fillRect: vi.fn(),
+        strokeRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
+        arc: vi.fn(),
+        fill: vi.fn(),
+        fillText: vi.fn(),
+        setLineDash: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        scale: vi.fn(),
+        setTransform: vi.fn(),
+        quadraticCurveTo: vi.fn(),
+        bezierCurveTo: vi.fn(),
+        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
+      }),
       getBoundingClientRect: () => ({
         top: 0,
         bottom: 0,
@@ -424,5 +444,52 @@ describe('PropertyInspector Batch Property Editing', () => {
 
     expect(event1.secondBurstEnabled).toBe(true);
     expect(event2.secondBurstEnabled).toBe(true);
+  });
+
+  it('should batch sync wave curve points, preset, and shell count across all selected events', () => {
+    const mockContainer = createMockElement('div');
+    const onUpdate = vi.fn();
+    const inspector = new PropertyInspector(mockContainer, onUpdate);
+
+    const event1 = {
+      id: 'evt-1',
+      pattern: 'sweep-custom-curve',
+      count: 4,
+      wavePreset: 'arch',
+      wavePoints: [
+        { x: 0.1, y: 0.4, launchX: 0.2, angle: -0.2 },
+        { x: 0.35, y: 0.8, launchX: 0.4, angle: -0.05 },
+        { x: 0.65, y: 0.8, launchX: 0.6, angle: 0.05 },
+        { x: 0.9, y: 0.4, launchX: 0.8, angle: 0.2 }
+      ]
+    };
+    const event2 = {
+      id: 'evt-2',
+      pattern: 'sweep-custom-curve',
+      count: 4,
+      wavePreset: 'arch',
+      wavePoints: [
+        { x: 0.1, y: 0.4, launchX: 0.2, angle: -0.2 },
+        { x: 0.35, y: 0.8, launchX: 0.4, angle: -0.05 },
+        { x: 0.65, y: 0.8, launchX: 0.6, angle: 0.05 },
+        { x: 0.9, y: 0.4, launchX: 0.8, angle: 0.2 }
+      ]
+    };
+
+    inspector.show(event1, [event1, event2]);
+
+    const parentDiv = createMockElement('div');
+    inspector.renderWaveCurveEditor(parentDiv);
+
+    const presetSelect = parentDiv.querySelector('.wave-curve-preset-select');
+    expect(presetSelect).toBeDefined();
+    presetSelect.value = 'wave';
+    presetSelect.dispatchEvent({ type: 'change', preventDefault: vi.fn() });
+
+    expect(event1.wavePreset).toBe('wave');
+    expect(event2.wavePreset).toBe('wave');
+    expect(event2.wavePoints.length).toBe(4);
+    expect(event2.wavePoints).not.toBe(event1.wavePoints);
+    expect(event2.wavePoints).toEqual(event1.wavePoints);
   });
 });

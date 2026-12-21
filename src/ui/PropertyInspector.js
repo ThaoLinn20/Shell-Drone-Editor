@@ -5280,18 +5280,34 @@ export class PropertyInspector {
     container.style.flexDirection = 'column';
     container.style.gap = '8px';
 
+    let prevCount = count;
     const editor = new WaveCurveEditor({
       points: event.wavePoints,
       shellCount: count,
       wavePreset: event.wavePreset || 'custom',
       onChange: (newPoints, newCount, newPreset) => {
         this.triggerUpdate('beforeChange');
-        event.wavePoints = newPoints;
-        if (newPreset) {
-          event.wavePreset = newPreset;
+        const countChanged = Boolean(newCount && newCount !== prevCount);
+        if (countChanged) {
+          prevCount = newCount;
         }
-        if (newCount && event.count !== newCount) {
-          event.count = newCount;
+        const targets = this.getBatchTargets();
+        targets.forEach((target) => {
+          if (!target) return;
+          if (countChanged) {
+            target.count = newCount;
+            target.wavePoints = newPoints.map((pt) => ({ ...pt }));
+          } else {
+            const targetCount = Math.max(2, Number(target.count) || newPoints.length);
+            target.wavePoints = targetCount === newPoints.length
+              ? newPoints.map((pt) => ({ ...pt }))
+              : resampleWavePoints(newPoints, targetCount);
+          }
+          if (newPreset) {
+            target.wavePreset = newPreset;
+          }
+        });
+        if (countChanged) {
           const countInput = this.container?.querySelector?.('input[data-field-name="count"]');
           if (countInput) countInput.value = newCount;
         }
