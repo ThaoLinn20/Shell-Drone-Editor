@@ -4,7 +4,7 @@ import {
   createModalShell
 } from '../ModalShell.js';
 import { patternRegistry } from '../../core/PatternRegistry.js';
-import { evaluateWaveCurve } from '../../utils/SplineMath.js';
+import { drawPatternThumbnail } from './PatternLibraryPanel.js';
 import {
   createIconButton,
   createStarToggleButton
@@ -198,72 +198,7 @@ export class PatternLibraryModal {
   }
 
   _drawThumbnail(canvas, points) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
-    const pad = 12;
-    const innerW = w - pad * 2;
-    const innerH = h - pad * 2;
-
-    ctx.clearRect(0, 0, w, h);
-
-    // Background grid
-    ctx.fillStyle = '#090d13';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(pad, h - pad);
-    ctx.lineTo(w - pad, h - pad);
-    ctx.stroke();
-
-    if (!Array.isArray(points) || points.length === 0) return;
-
-    const toPx = (nx, ny) => ({
-      px: pad + nx * innerW,
-      py: h - pad - ny * innerH
-    });
-
-    // Trajectory lines from mortar launchX to apex (x, y)
-    ctx.strokeStyle = 'rgba(88, 166, 255, 0.28)';
-    ctx.lineWidth = 1;
-    for (const pt of points) {
-      const lx = pt.launchX !== undefined ? pt.launchX : pt.x;
-      const start = toPx(lx, 0);
-      const end = toPx(pt.x, pt.y);
-      ctx.beginPath();
-      ctx.moveTo(start.px, start.py);
-      ctx.lineTo(end.px, end.py);
-      ctx.stroke();
-    }
-
-    // Smooth spline curve
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const steps = 40;
-    for (let i = 0; i <= steps; i++) {
-      const tParam = i / steps;
-      const evaluated = evaluateWaveCurve(points, tParam);
-      const { px, py } = toPx(evaluated.x, evaluated.y);
-      if (i === 0) {
-        ctx.moveTo(px, py);
-      } else {
-        ctx.lineTo(px, py);
-      }
-    }
-    ctx.stroke();
-
-    // Control apex dots (highlight first point in green to show sweep direction)
-    points.forEach((pt, idx) => {
-      const { px, py } = toPx(pt.x, pt.y);
-      ctx.fillStyle = idx === 0 ? '#3fb950' : '#f0883e';
-      ctx.beginPath();
-      ctx.arc(px, py, idx === 0 ? 3.5 : 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    drawPatternThumbnail(canvas, points);
   }
 
   renderGrid() {

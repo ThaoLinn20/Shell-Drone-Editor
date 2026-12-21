@@ -34,6 +34,7 @@ import {
   createSavePatternPopover,
   openPatternLibrary
 } from './waveCurveLibraryHelper.js';
+import { PatternLibraryPanel } from './modals/PatternLibraryPanel.js';
 
 export class WaveCurveModal {
   /**
@@ -76,6 +77,7 @@ export class WaveCurveModal {
     this.shapeSubBar = null;
     this.sculptSubBar = null;
     this.sculptRadiusLabel = null;
+    this.libraryPanel = null;
 
     this.overlay = null;
     this.canvas = null;
@@ -448,11 +450,18 @@ export class WaveCurveModal {
 
     presetBar.appendChild(launchGroup);
 
-    const libraryGroup = document.createElement('div');
-    libraryGroup.style.display = 'inline-flex';
-    libraryGroup.style.alignItems = 'center';
-    libraryGroup.style.gap = '6px';
-    libraryGroup.style.marginLeft = 'auto';
+    canvasWrap.appendChild(presetBar);
+    body.appendChild(canvasWrap);
+
+    // Sidebar section: Curve Library actions + embedded PatternLibraryPanel
+    const sidebar = document.createElement('div');
+    sidebar.style.width = '320px';
+    sidebar.style.display = 'flex';
+    sidebar.style.flexDirection = 'column';
+    sidebar.style.backgroundColor = '#161b22';
+    sidebar.style.padding = '12px';
+    sidebar.style.gap = '10px';
+    sidebar.style.overflow = 'hidden';
 
     const savePopover = createSavePatternPopover({
       getPatternData: () => ({
@@ -461,6 +470,13 @@ export class WaveCurveModal {
         mortarsLocked: this.mortarsLocked
       })
     });
+
+    const sidebarHeader = document.createElement('div');
+    sidebarHeader.className = 'wave-curve-sidebar-header';
+    sidebarHeader.style.display = 'flex';
+    sidebarHeader.style.alignItems = 'center';
+    sidebarHeader.style.justifyContent = 'space-between';
+    sidebarHeader.style.gap = '6px';
 
     const savePatternBtn = document.createElement('button');
     savePatternBtn.type = 'button';
@@ -483,7 +499,21 @@ export class WaveCurveModal {
       savePatternBtn.style.background = 'transparent';
     });
     savePatternBtn.addEventListener('click', () => savePopover.toggle());
-    libraryGroup.appendChild(savePatternBtn);
+    sidebarHeader.appendChild(savePatternBtn);
+
+    const applyLibraryPattern = (resampledPoints, targetCount) => {
+      this.pushHistory();
+      this.shellCount = targetCount;
+      this.wavePreset = 'custom';
+      if (this.presetSelect) this.presetSelect.value = 'custom';
+      this.points = resampledPoints;
+      this.selectedIndex = 0;
+      if (this.syncShotsBtn) {
+        this.syncShotsBtn.textContent = (t('editor.inspector.waveCurve.syncShots') || 'Sync Shots') + ` (${this.shellCount})`;
+      }
+      this.render();
+      this.updateSidebar();
+    };
 
     const libraryBtn = document.createElement('button');
     libraryBtn.type = 'button';
@@ -508,35 +538,26 @@ export class WaveCurveModal {
     libraryBtn.addEventListener('click', () => {
       openPatternLibrary({
         currentShellCount: this.shellCount,
-        onApplyPattern: (resampledPoints, targetCount) => {
-          this.pushHistory();
-          this.shellCount = targetCount;
-          this.wavePreset = 'custom';
-          if (this.presetSelect) this.presetSelect.value = 'custom';
-          this.points = resampledPoints;
-          this.selectedIndex = 0;
-          syncShotsBtn.textContent = (t('editor.inspector.waveCurve.syncShots') || 'Sync Shots') + ` (${this.shellCount})`;
-          this.render();
-          this.renderSidebar();
-        }
+        onApplyPattern: applyLibraryPattern
       });
     });
-    libraryGroup.appendChild(libraryBtn);
-    presetBar.appendChild(libraryGroup);
+    sidebarHeader.appendChild(libraryBtn);
 
-    canvasWrap.appendChild(presetBar);
-    canvasWrap.appendChild(savePopover.element);
-    body.appendChild(canvasWrap);
+    sidebar.appendChild(sidebarHeader);
+    sidebar.appendChild(savePopover.element);
 
-    // Sidebar section for numeric controls & point list
-    const sidebar = document.createElement('div');
-    sidebar.style.width = '320px';
-    sidebar.style.display = 'flex';
-    sidebar.style.flexDirection = 'column';
-    sidebar.style.backgroundColor = '#161b22';
-    sidebar.style.padding = '14px';
-    sidebar.style.gap = '12px';
-    sidebar.style.overflowY = 'auto';
+    this.libraryPanel = new PatternLibraryPanel({
+      layout: 'sidebar',
+      onApply: (pattern, { matchShellCount }) => {
+        const targetCount = matchShellCount
+          ? Math.max(2, pattern.defaultShellCount || pattern.points.length)
+          : Math.max(2, this.shellCount || 12);
+        const resampled = resampleWavePoints(pattern.points, targetCount);
+        applyLibraryPattern(resampled, targetCount);
+      }
+    });
+    sidebar.appendChild(this.libraryPanel.element);
+    this.libraryPanel.ensureLoaded();
 
     this.sidebarContent = sidebar;
     body.appendChild(sidebar);
@@ -612,465 +633,9 @@ export class WaveCurveModal {
   }
 
   updateSidebar() {
-    if (!this.sidebarContent) return;
-    this.sidebarContent.innerHTML = '';
-
-    if (this.selectedApexIndices.size > 1) {
-      const card = document.createElement('div');
-      card.style.display = 'flex';
-      card.style.flexDirection = 'column';
-      card.style.gap = '12px';
-      card.style.backgroundColor = '#0d1117';
-      card.style.padding = '12px';
-      card.style.borderRadius = '6px';
-      card.style.border = '1px solid #388bfd';
-
-      const cardTitle = document.createElement('div');
-      cardTitle.style.display = 'flex';
-      cardTitle.style.justifyContent = 'space-between';
-      cardTitle.style.alignItems = 'center';
-      cardTitle.style.fontWeight = 'bold';
-      cardTitle.style.fontSize = '12px';
-      cardTitle.style.color = '#58a6ff';
-
-      const titleText = document.createElement('span');
-      titleText.textContent = `${this.selectedApexIndices.size} ${t('editor.inspector.waveCurve.batchSelected') || 'Shells Selected - Batch'}`;
-      cardTitle.appendChild(titleText);
-
-      // Select All / Deselect buttons
-      const selActions = document.createElement('div');
-      selActions.style.display = 'flex';
-      selActions.style.gap = '4px';
-
-      const selectAllBtn = document.createElement('button');
-      selectAllBtn.type = 'button';
-      selectAllBtn.textContent = 'All';
-      selectAllBtn.style.padding = '2px 6px';
-      selectAllBtn.style.fontSize = '10px';
-      selectAllBtn.style.background = '#21262d';
-      selectAllBtn.style.color = '#c9d1d9';
-      selectAllBtn.style.border = '1px solid #30363d';
-      selectAllBtn.style.borderRadius = '3px';
-      selectAllBtn.style.cursor = 'pointer';
-      selectAllBtn.addEventListener('click', () => {
-        this.selectedApexIndices = new Set(this.points.map((_, i) => i));
-        this.selectedBaseIndices.clear();
-        this.render();
-        this.updateSidebar();
-      });
-
-      const clearSelBtn = document.createElement('button');
-      clearSelBtn.type = 'button';
-      clearSelBtn.textContent = '1';
-      clearSelBtn.style.padding = '2px 6px';
-      clearSelBtn.style.fontSize = '10px';
-      clearSelBtn.style.background = '#21262d';
-      clearSelBtn.style.color = '#c9d1d9';
-      clearSelBtn.style.border = '1px solid #30363d';
-      clearSelBtn.style.borderRadius = '3px';
-      clearSelBtn.style.cursor = 'pointer';
-      clearSelBtn.addEventListener('click', () => {
-        this.selectedApexIndices = new Set([0]);
-        this.selectedBaseIndices.clear();
-        this.render();
-        this.updateSidebar();
-      });
-
-      const mirrorSelBtn = document.createElement('button');
-      mirrorSelBtn.type = 'button';
-      mirrorSelBtn.textContent = t('editor.inspector.waveCurve.mirror') || 'Mirror';
-      mirrorSelBtn.title = t('editor.inspector.waveCurve.mirror') || 'Mirror Selected';
-      mirrorSelBtn.style.padding = '2px 6px';
-      mirrorSelBtn.style.fontSize = '10px';
-      mirrorSelBtn.style.background = '#21262d';
-      mirrorSelBtn.style.color = '#c9d1d9';
-      mirrorSelBtn.style.border = '1px solid #30363d';
-      mirrorSelBtn.style.borderRadius = '3px';
-      mirrorSelBtn.style.cursor = 'pointer';
-      mirrorSelBtn.addEventListener('click', () => {
-        this.mirrorCurve();
-      });
-
-      selActions.appendChild(selectAllBtn);
-      selActions.appendChild(clearSelBtn);
-      selActions.appendChild(mirrorSelBtn);
-      cardTitle.appendChild(selActions);
-      card.appendChild(cardTitle);
-
-      // 1. Batch Burst Altitude Nudges
-      const altRow = document.createElement('div');
-      altRow.style.display = 'flex';
-      altRow.style.flexDirection = 'column';
-      altRow.style.gap = '4px';
-
-      const altHeader = document.createElement('div');
-      altHeader.style.fontSize = '11px';
-      altHeader.style.color = '#8b949e';
-      altHeader.textContent = t('editor.inspector.waveCurve.batchAltitude') || 'Batch Altitude Adjust';
-
-      const altNudgeBar = document.createElement('div');
-      altNudgeBar.style.display = 'flex';
-      altNudgeBar.style.gap = '4px';
-
-      const addAltNudge = (lbl, deltaRatio) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = lbl;
-        b.style.flex = '1';
-        b.style.padding = '3px 4px';
-        b.style.fontSize = '10px';
-        b.style.fontFamily = 'monospace';
-        b.style.backgroundColor = '#21262d';
-        b.style.border = '1px solid #30363d';
-        b.style.color = '#c9d1d9';
-        b.style.borderRadius = '3px';
-        b.style.cursor = 'pointer';
-        b.addEventListener('click', () => {
-          this.selectedApexIndices.forEach((idx) => {
-            const p = this.points[idx];
-            p.y = Math.max(0.0, Math.min(1.0, p.y + deltaRatio));
-            if (!this.mortarsLocked) {
-              p.launchX = p.x;
-              p.angle = 0.0;
-            } else {
-              p.angle = angleFromTrajectory(p.launchX ?? p.x, p.x, p.y);
-            }
-          });
-          this.render();
-          this.updateSidebar();
-        });
-        return b;
-      };
-
-      altNudgeBar.appendChild(addAltNudge('-10%', -0.10));
-      altNudgeBar.appendChild(addAltNudge('-5%', -0.05));
-      altNudgeBar.appendChild(addAltNudge('+5%', 0.05));
-      altNudgeBar.appendChild(addAltNudge('+10%', 0.10));
-      altRow.appendChild(altHeader);
-      altRow.appendChild(altNudgeBar);
-      card.appendChild(altRow);
-
-      // 2. Batch Angle Nudges
-      const angleRow = document.createElement('div');
-      angleRow.style.display = 'flex';
-      angleRow.style.flexDirection = 'column';
-      angleRow.style.gap = '4px';
-
-      const angleHeader = document.createElement('div');
-      angleHeader.style.fontSize = '11px';
-      angleHeader.style.color = '#8b949e';
-      angleHeader.textContent = t('editor.inspector.waveCurve.batchAngle') || 'Batch Angle Adjust';
-
-      const angleNudgeBar = document.createElement('div');
-      angleNudgeBar.style.display = 'flex';
-      angleNudgeBar.style.gap = '4px';
-
-      const addAngleNudge = (lbl, deltaDeg) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = lbl;
-        b.style.flex = '1';
-        b.style.padding = '3px 4px';
-        b.style.fontSize = '10px';
-        b.style.fontFamily = 'monospace';
-        b.style.backgroundColor = '#21262d';
-        b.style.border = '1px solid #30363d';
-        b.style.color = '#c9d1d9';
-        b.style.borderRadius = '3px';
-        b.style.cursor = 'pointer';
-        b.addEventListener('click', () => {
-          this.selectedApexIndices.forEach((idx) => {
-            const p = this.points[idx];
-            if (deltaDeg === 0) {
-              p.angle = 0.0;
-            } else {
-              const currentDeg = (p.angle * 180) / Math.PI;
-              const nextDeg = Math.max(-80, Math.min(80, currentDeg + deltaDeg));
-              p.angle = (nextDeg * Math.PI) / 180;
-            }
-            p.launchX = launchXFromAngle(p.x, p.y, p.angle);
-          });
-          this.render();
-          this.updateSidebar();
-        });
-        return b;
-      };
-
-      angleNudgeBar.appendChild(addAngleNudge('-5°', -5));
-      angleNudgeBar.appendChild(addAngleNudge('-1°', -1));
-      angleNudgeBar.appendChild(addAngleNudge('0°', 0));
-      angleNudgeBar.appendChild(addAngleNudge('+1°', 1));
-      angleNudgeBar.appendChild(addAngleNudge('+5°', 5));
-      angleRow.appendChild(angleHeader);
-      angleRow.appendChild(angleNudgeBar);
-      card.appendChild(angleRow);
-
-      // 3. Batch Launch Origin Nudges
-      const baseRow = document.createElement('div');
-      baseRow.style.display = 'flex';
-      baseRow.style.flexDirection = 'column';
-      baseRow.style.gap = '4px';
-
-      const baseHeader = document.createElement('div');
-      baseHeader.style.fontSize = '11px';
-      baseHeader.style.color = '#8b949e';
-      baseHeader.textContent = t('editor.inspector.waveCurve.batchLaunch') || 'Batch Launch Origin Adjust';
-
-      const baseNudgeBar = document.createElement('div');
-      baseNudgeBar.style.display = 'flex';
-      baseNudgeBar.style.gap = '4px';
-
-      const addBaseNudge = (lbl, deltaX) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = lbl;
-        b.style.flex = '1';
-        b.style.padding = '3px 4px';
-        b.style.fontSize = '10px';
-        b.style.fontFamily = 'monospace';
-        b.style.backgroundColor = '#21262d';
-        b.style.border = '1px solid #30363d';
-        b.style.color = '#c9d1d9';
-        b.style.borderRadius = '3px';
-        b.style.cursor = 'pointer';
-        b.addEventListener('click', () => {
-          this.selectedApexIndices.forEach((idx) => {
-            const p = this.points[idx];
-            p.launchX = Math.max(0.0, Math.min(1.0, (p.launchX ?? p.x) + deltaX));
-            p.angle = angleFromTrajectory(p.launchX, p.x, p.y);
-          });
-          this.render();
-          this.updateSidebar();
-        });
-        return b;
-      };
-
-      baseNudgeBar.appendChild(addBaseNudge('-10%', -0.10));
-      baseNudgeBar.appendChild(addBaseNudge('-5%', -0.05));
-      baseNudgeBar.appendChild(addBaseNudge('+5%', 0.05));
-      baseNudgeBar.appendChild(addBaseNudge('+10%', 0.10));
-      baseRow.appendChild(baseHeader);
-      baseRow.appendChild(baseNudgeBar);
-      card.appendChild(baseRow);
-
-      // 4. Delete selected shells button
-      const delSelectedBtn = document.createElement('button');
-      delSelectedBtn.type = 'button';
-      delSelectedBtn.textContent = `${t('editor.inspector.waveCurve.deleteSelected') || 'Delete Selected'} (${this.selectedApexIndices.size})`;
-      delSelectedBtn.style.padding = '5px 8px';
-      delSelectedBtn.style.fontSize = '11px';
-      delSelectedBtn.style.backgroundColor = 'rgba(248, 81, 73, 0.15)';
-      delSelectedBtn.style.color = '#f85149';
-      delSelectedBtn.style.border = '1px solid rgba(248, 81, 73, 0.4)';
-      delSelectedBtn.style.borderRadius = '4px';
-      delSelectedBtn.style.cursor = 'pointer';
-      delSelectedBtn.addEventListener('click', () => {
-        this.removePoint();
-      });
-      card.appendChild(delSelectedBtn);
-
-      this.sidebarContent.appendChild(card);
-      return;
+    if (this.syncShotsBtn) {
+      this.syncShotsBtn.textContent = (t('editor.inspector.waveCurve.syncShots') || 'Sync Shots') + ` (${this.shellCount})`;
     }
-
-    const selIndex = this.selectedIndex ?? 0;
-    const pt = this.points[selIndex] || this.points[0];
-    if (!pt) return;
-
-    const deg = Math.round(pt.angle * 180 / Math.PI);
-    const minBurstY = LAUNCH_ZONE_CONFIG.minBurstY ?? 0.5;
-    const maxBurstY = LAUNCH_ZONE_CONFIG.maxBurstY ?? 300;
-    const heightMeters = Math.round(minBurstY + pt.y * (maxBurstY - minBurstY));
-
-    const card = document.createElement('div');
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '10px';
-    card.style.backgroundColor = '#0d1117';
-    card.style.padding = '12px';
-    card.style.borderRadius = '6px';
-    card.style.border = '1px solid #30363d';
-
-    const cardTitle = document.createElement('div');
-    cardTitle.style.display = 'flex';
-    cardTitle.style.justifyContent = 'space-between';
-    cardTitle.style.alignItems = 'center';
-    cardTitle.style.fontWeight = 'bold';
-    cardTitle.style.fontSize = '12px';
-    cardTitle.style.color = '#58a6ff';
-
-    const titleText = document.createElement('span');
-    titleText.textContent = `${t('editor.inspector.waveCurve.shot') || 'Shot'} #${selIndex + 1} of ${this.points.length}`;
-    cardTitle.appendChild(titleText);
-
-    const titleActions = document.createElement('div');
-    titleActions.style.display = 'flex';
-    titleActions.style.alignItems = 'center';
-    titleActions.style.gap = '4px';
-
-    const addBtn = createIconButton({
-      icon: 'plus',
-      iconSize: 12,
-      color: '#3fb950',
-      hoverColor: '#ffffff',
-      hoverBg: '#238636',
-      title: t('editor.inspector.waveCurve.addPoint') || 'Add Shell',
-      onClick: () => this.addPoint()
-    });
-    addBtn.style.width = '22px';
-    addBtn.style.height = '22px';
-
-    const delBtn = createIconButton({
-      icon: 'minus',
-      iconSize: 12,
-      color: '#f85149',
-      hoverColor: '#ffffff',
-      hoverBg: 'rgba(248, 81, 73, 0.3)',
-      title: t('editor.inspector.waveCurve.deletePoint') || 'Delete Shell',
-      onClick: () => this.removePoint()
-    });
-    delBtn.style.width = '22px';
-    delBtn.style.height = '22px';
-
-    titleActions.appendChild(addBtn);
-    titleActions.appendChild(delBtn);
-    cardTitle.appendChild(titleActions);
-    card.appendChild(cardTitle);
-
-    // 1. Launch Origin X
-    const launchRow = this.createSliderRow(
-      t('editor.inspector.waveCurve.launchBase') || 'Launch Origin',
-      `${Math.round(pt.launchX * 100)}%`,
-      pt.launchX,
-      0,
-      1,
-      0.01,
-      (val) => {
-        pt.launchX = val;
-        pt.angle = angleFromTrajectory(pt.launchX, pt.x, pt.y);
-        this.render();
-        this.updateSidebar();
-      }
-    );
-    card.appendChild(launchRow);
-
-    // 2. Burst Apex X
-    const apexXRow = this.createSliderRow(
-      (t('editor.inspector.waveCurve.burstApex') || 'Burst Apex') + ' X',
-      `${Math.round(pt.x * 100)}%`,
-      pt.x,
-      0,
-      1,
-      0.01,
-      (val) => {
-        pt.x = Math.max(0.0, Math.min(1.0, val));
-        pt.angle = angleFromTrajectory(pt.launchX, pt.x, pt.y);
-        this.render();
-        this.updateSidebar();
-      }
-    );
-    card.appendChild(apexXRow);
-
-    // 3. Burst Altitude Y
-    const apexYRow = this.createSliderRow(
-      (t('editor.inspector.waveCurve.burstApex') || 'Burst Apex') + ` (${heightMeters}m)`,
-      `${Math.round(pt.y * 100)}%`,
-      pt.y,
-      0,
-      1,
-      0.01,
-      (val) => {
-        pt.y = val;
-        pt.angle = angleFromTrajectory(pt.launchX, pt.x, pt.y);
-        this.render();
-        this.updateSidebar();
-      }
-    );
-    card.appendChild(apexYRow);
-
-    // 4. Launch Angle (with nudge buttons)
-    const angleRow = document.createElement('div');
-    angleRow.style.display = 'flex';
-    angleRow.style.flexDirection = 'column';
-    angleRow.style.gap = '4px';
-
-    const angleHeader = document.createElement('div');
-    angleHeader.style.display = 'flex';
-    angleHeader.style.justifyContent = 'space-between';
-    angleHeader.style.fontSize = '11px';
-    angleHeader.style.color = '#c9d1d9';
-    angleHeader.innerHTML = `<span>${t('editor.inspector.waveCurve.angle') || 'Launch Angle'}</span><span style="font-family: monospace; color: #ff7b72;">${deg > 0 ? '+' : ''}${deg}°</span>`;
-
-    const nudgeBar = document.createElement('div');
-    nudgeBar.style.display = 'flex';
-    nudgeBar.style.gap = '4px';
-
-    const addNudge = (lbl, delta) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = lbl;
-      b.style.flex = '1';
-      b.style.padding = '2px 4px';
-      b.style.fontSize = '10px';
-      b.style.fontFamily = 'monospace';
-      b.style.backgroundColor = '#21262d';
-      b.style.border = '1px solid #30363d';
-      b.style.color = '#c9d1d9';
-      b.style.borderRadius = '3px';
-      b.style.cursor = 'pointer';
-      b.addEventListener('click', () => {
-        this.pushHistory();
-        let newDeg = (delta === 0) ? 0 : deg + delta;
-        newDeg = Math.max(-80, Math.min(80, newDeg));
-        pt.angle = (newDeg * Math.PI) / 180;
-        pt.launchX = launchXFromAngle(pt.x, pt.y, pt.angle);
-        this.render();
-        this.updateSidebar();
-      });
-      return b;
-    };
-
-    nudgeBar.appendChild(addNudge('-5°', -5));
-    nudgeBar.appendChild(addNudge('-1°', -1));
-    nudgeBar.appendChild(addNudge('0°', 0));
-    nudgeBar.appendChild(addNudge('+1°', 1));
-    nudgeBar.appendChild(addNudge('+5°', 5));
-
-    angleRow.appendChild(angleHeader);
-    angleRow.appendChild(nudgeBar);
-    card.appendChild(angleRow);
-
-    this.sidebarContent.appendChild(card);
-  }
-
-  createSliderRow(label, displayVal, val, min, max, step, onChange) {
-    const row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.flexDirection = 'column';
-    row.style.gap = '3px';
-
-    const header = document.createElement('div');
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.fontSize = '11px';
-    header.style.color = '#8b949e';
-    header.innerHTML = `<span>${label}</span><span style="font-family: monospace; color: #58a6ff;">${displayVal}</span>`;
-
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = String(min);
-    slider.max = String(max);
-    slider.step = String(step);
-    slider.value = String(val);
-    slider.style.width = '100%';
-    slider.style.accentColor = '#58a6ff';
-    slider.addEventListener('input', (e) => {
-      onChange(parseFloat(e.target.value));
-    });
-
-    row.appendChild(header);
-    row.appendChild(slider);
-    return row;
   }
 
   buildToolModeBar() {
@@ -2637,6 +2202,10 @@ export class WaveCurveModal {
   }
 
   close() {
+    if (this.libraryPanel) {
+      this.libraryPanel.destroy();
+      this.libraryPanel = null;
+    }
     if (typeof window !== 'undefined' && this.onKeyDown) {
       window.removeEventListener('keydown', this.onKeyDown, true);
     }

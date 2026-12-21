@@ -233,19 +233,17 @@ describe('WaveCurveModal Component', () => {
     modal.close();
   });
 
-  it('renders batch sidebar card when multiple apexes are selected', () => {
+  it('renders curve library panel and action buttons in right sidebar', () => {
     const modal = new WaveCurveModal({ shellCount: 8 });
-    expect(modal.selectedApexIndices.size).toBe(1);
-
-    // Multi-select 3 apexes
-    modal.selectedApexIndices = new Set([1, 2, 3]);
-    modal.updateSidebar();
-
-    expect(modal.sidebarContent.children.length).toBe(1);
-    const card = modal.sidebarContent.children[0];
-    const headerTitle = card.children[0].children[0];
-    expect(headerTitle.textContent).toContain('Batch');
-    expect(headerTitle.textContent).toContain('3');
+    expect(modal.libraryPanel).toBeDefined();
+    expect(modal.sidebarContent).toBeDefined();
+    // Header row, save popover, and embedded library panel
+    expect(modal.sidebarContent.children.length).toBe(3);
+    const header = modal.sidebarContent.children[0];
+    expect(header.className).toBe('wave-curve-sidebar-header');
+    expect(header.children[0].className).toBe('wave-curve-modal-save-btn');
+    expect(header.children[1].className).toBe('wave-curve-modal-library-btn');
+    expect(modal.sidebarContent.children[2]).toBe(modal.libraryPanel.element);
     modal.close();
   });
 
