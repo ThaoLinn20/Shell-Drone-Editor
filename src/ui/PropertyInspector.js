@@ -136,6 +136,10 @@ export const TOGGLE_MODIFIER_TAGS = [
     labelKey: 'apexHang'
   },
   {
+    key: 'no-head',
+    labelKey: 'noHead'
+  },
+  {
     key: 'slow-burst',
     labelKey: 'slowBurst'
   },
@@ -2033,6 +2037,7 @@ export class PropertyInspector {
           );
         }
         if (mod.key === 'apex-hang') return Boolean(evt.apexHang || evt['apex-hang']);
+        if (mod.key === 'no-head') return Boolean(evt.noHead || evt['no-head']);
         if (mod.key === 'long-burn') return Boolean(evt.longBurn || evt['long-burn']);
         if (mod.key === 'slow-burst') return Boolean(evt.slowBurst || evt['slow-burst'] || evt.slow_burst);
         if (mod.key === 'cascade-wave') {
@@ -2239,6 +2244,23 @@ export class PropertyInspector {
             } else {
               delete evt.apexHang;
               delete evt['apex-hang'];
+            }
+          } else if (mod.key === 'no-head') {
+            if (nextState) {
+              evt.noHead = true;
+              evt['no-head'] = true;
+              delete evt.noTrail;
+              delete evt.notrail;
+              delete evt['no-trail'];
+              if (Array.isArray(evt.effects)) {
+                evt.effects = evt.effects.filter((e) => {
+                  const key = typeof e === 'object' && e !== null ? (e.type || e.key) : e;
+                  return !['no-trail', 'notrail', 'noTrail'].includes(key);
+                });
+              }
+            } else {
+              delete evt.noHead;
+              delete evt['no-head'];
             }
           } else if (mod.key === 'long-burn') {
             if (nextState) {
@@ -3001,6 +3023,9 @@ export class PropertyInspector {
       if (modKey === 'apex-hang') {
         return Boolean(target.apexHang || target['apex-hang']);
       }
+      if (modKey === 'no-head') {
+        return Boolean(target.noHead || target['no-head']);
+      }
       if (modKey === 'slow-burst') {
         return Boolean(
           target.slowBurst
@@ -3190,6 +3215,23 @@ export class PropertyInspector {
               } else {
                 delete targetObj.apexHang;
                 delete targetObj['apex-hang'];
+              }
+            } else if (mod.key === 'no-head') {
+              if (nextState) {
+                targetObj.noHead = true;
+                targetObj['no-head'] = true;
+                delete targetObj.noTrail;
+                delete targetObj.notrail;
+                delete targetObj['no-trail'];
+                if (Array.isArray(targetObj.effects)) {
+                  targetObj.effects = targetObj.effects.filter((e) => {
+                    const key = typeof e === 'object' && e !== null ? (e.type || e.key) : e;
+                    return !['no-trail', 'notrail', 'noTrail'].includes(key);
+                  });
+                }
+              } else {
+                delete targetObj.noHead;
+                delete targetObj['no-head'];
               }
             } else if (mod.key === 'slow-burst') {
               if (nextState) {

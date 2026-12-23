@@ -463,6 +463,8 @@ export class FireworkSequencer {
         || config.crossette !== undefined
         || config['no-trail'] !== undefined
         || config.noTrail !== undefined
+        || config['no-head'] !== undefined
+        || config.noHead !== undefined
         || config['no-burst'] !== undefined
         || config.noBurst !== undefined
         || config['sparkle-apex'] !== undefined
@@ -560,6 +562,8 @@ export class FireworkSequencer {
         if (config.crossette !== undefined) overrides.crossette = config.crossette;
         if (config['no-trail'] !== undefined) overrides.noTrail = config['no-trail'];
         if (config.noTrail !== undefined) overrides.noTrail = config.noTrail;
+        if (config['no-head'] !== undefined) overrides['no-head'] = config['no-head'];
+        if (config.noHead !== undefined) overrides.noHead = config.noHead;
         if (config['no-burst'] !== undefined) overrides.noBurst = config['no-burst'];
         if (config.noBurst !== undefined) overrides.noBurst = config.noBurst;
         if (config['sparkle-apex'] !== undefined) overrides['sparkle-apex'] = config['sparkle-apex'];
@@ -1128,6 +1132,8 @@ export class FireworkSequencer {
         || config.crossette !== undefined
         || config['no-trail'] !== undefined
         || config.noTrail !== undefined
+        || config['no-head'] !== undefined
+        || config.noHead !== undefined
         || config['no-burst'] !== undefined
         || config.noBurst !== undefined
         || config['sparkle-apex'] !== undefined
@@ -1227,6 +1233,8 @@ export class FireworkSequencer {
         if (config.crossette !== undefined) overrides.crossette = config.crossette;
         if (config['no-trail'] !== undefined) overrides.noTrail = config['no-trail'];
         if (config.noTrail !== undefined) overrides.noTrail = config.noTrail;
+        if (config['no-head'] !== undefined) overrides['no-head'] = config['no-head'];
+        if (config.noHead !== undefined) overrides.noHead = config.noHead;
         if (config['no-burst'] !== undefined) overrides.noBurst = config['no-burst'];
         if (config.noBurst !== undefined) overrides.noBurst = config.noBurst;
         if (config['sparkle-apex'] !== undefined) overrides['sparkle-apex'] = config['sparkle-apex'];

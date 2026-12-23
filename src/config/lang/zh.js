@@ -1301,6 +1301,7 @@ export default {
         ghostFlare: "幽灵闪光",
         flow: "游鱼",
         noTrail: "无尾迹",
+        noHead: "无星头",
         noBurst: "无声即时爆炸",
         crossette: "十字分裂",
         tadpoleFlurry: "蝌蚪",

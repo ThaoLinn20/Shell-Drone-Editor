@@ -1281,6 +1281,7 @@ export default {
         flow: "フィッシュ",
         crossette: "クロセット",
         noTrail: "トレイルなし",
+        noHead: "星頭なし",
         noBurst: "無音即時爆発",
         tadpoleFlurry: "タドポール",
         erraticDart: "ダート",

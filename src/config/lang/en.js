@@ -1313,6 +1313,7 @@ export default {
         ghostFlare: "Ghost Flare",
         flow: "Fisher",
         noTrail: "Trail No",
+        noHead: "No Head",
         noBurst: "No Burst Silent",
         crossette: "Crossette",
         tadpoleFlurry: "Tadpole",

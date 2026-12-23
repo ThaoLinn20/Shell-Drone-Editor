@@ -1313,6 +1313,7 @@ export default {
         ghostFlare: "Ẩn hiện 3 pha",
         flow: "Cá bơi",
         noTrail: "Không đuôi",
+        noHead: "Không đầu hạt",
         noBurst: "Nổ tức thì không tiếng",
         crossette: "Tách chữ thập",
         tadpoleFlurry: "Nòng nọc",
