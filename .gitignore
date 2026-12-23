@@ -38,3 +38,5 @@ docs/details/facebook-detail-release-update.md
 data/presets/*
 !data/presets/.gitkeep
 
+data/
+
