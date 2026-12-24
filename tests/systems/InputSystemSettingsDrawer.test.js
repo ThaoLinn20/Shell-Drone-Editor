@@ -324,4 +324,40 @@ describe('InputSystem Live Settings Side Drawer', () => {
     }
     expect(inputSystem.settingsPanel.classList.contains('is-peeking')).toBe(false);
   });
+
+  it('renders a section jump-bar in multi-section tabs and scrolls smoothly on click', () => {
+    const contentArea = inputSystem.settingsPanel.children.find(
+      (c) => c.classList.contains('settings-tabs-content')
+    );
+    expect(contentArea).toBeDefined();
+
+    const envPane = contentArea.children.find((p) => p.dataset.tab === 'environment');
+    expect(envPane).toBeDefined();
+
+    const jumpBar = envPane.children.find(
+      (c) => c.classList.contains('settings-section-jumpbar')
+    );
+    expect(jumpBar).toBeDefined();
+
+    const sectionKeys = jumpBar.children.map((btn) => btn.dataset.sectionKey);
+    expect(sectionKeys).toEqual(['water', 'river_props', 'moon', 'cloud', 'wind']);
+    expect(jumpBar.children[0].classList.contains('active')).toBe(true);
+    expect(jumpBar.children[0].getAttribute('aria-current')).toBe('location');
+
+    const windCard = envPane.children.find((c) => c.dataset.sectionKey === 'wind');
+    expect(windCard).toBeDefined();
+    windCard.scrollIntoView = vi.fn();
+
+    jumpBar.children[4].dispatchEvent({ type: 'click' });
+    expect(windCard.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start'
+    });
+    expect(jumpBar.children[4].classList.contains('active')).toBe(true);
+    expect(jumpBar.children[0].classList.contains('active')).toBe(false);
+
+    inputSystem.switchSettingsTab('environment');
+    expect(jumpBar.children[0].classList.contains('active')).toBe(true);
+    expect(contentArea.scrollTop).toBe(0);
+  });
 });

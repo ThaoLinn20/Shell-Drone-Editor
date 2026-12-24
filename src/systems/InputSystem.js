@@ -642,8 +642,13 @@ export class InputSystem {
         btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
       }
       for (const pane of tabPanes) {
-        pane.classList.toggle('active', pane.dataset.tab === tabKey);
+        const isPaneActive = pane.dataset.tab === tabKey;
+        pane.classList.toggle('active', isPaneActive);
+        if (isPaneActive && typeof pane._resetJumpBar === 'function') {
+          pane._resetJumpBar();
+        }
       }
+      contentArea.scrollTop = 0;
     };
 
     const handleResetCategory = (tabKey) => {
@@ -676,9 +681,132 @@ export class InputSystem {
       this.updateSettingsUI();
     };
 
+    const findSectionTitle = (root) => {
+      if (!root || !Array.isArray(root.children)) return '';
+      for (const child of root.children) {
+        if (
+          child.classList?.contains('settings-subgroup-title')
+          || child.classList?.contains('settings-tool-title')
+        ) {
+          return (child.textContent || '').trim();
+        }
+        const nested = findSectionTitle(child);
+        if (nested) return nested;
+      }
+      return '';
+    };
+
+    const attachSettingsSectionJumpBar = (pane, paneHeader, tabKey, registeredSections = []) => {
+      const sections = registeredSections
+        .map((sec, idx) => {
+          const title = sec.title || findSectionTitle(sec.el);
+          if (!title) return null;
+          const key = sec.key || sec.el.dataset.sectionKey || `section_${idx}`;
+          sec.el.dataset.sectionKey = key;
+          sec.el.id = `settings-sec-${tabKey}-${key}`;
+          return { key, title, el: sec.el };
+        })
+        .filter(Boolean);
+
+      if (sections.length < 2) {
+        return;
+      }
+
+      const jumpBar = document.createElement('nav');
+      jumpBar.className = 'settings-section-jumpbar';
+      jumpBar.setAttribute('aria-label', `${tabKey} sections`);
+
+      const jumpButtons = [];
+      const setActiveKey = (activeKey) => {
+        for (const btn of jumpButtons) {
+          const isMatch = btn.dataset.sectionKey === activeKey;
+          btn.classList.toggle('active', isMatch);
+          if (isMatch) {
+            btn.setAttribute('aria-current', 'location');
+          } else if (typeof btn.removeAttribute === 'function') {
+            btn.removeAttribute('aria-current');
+          } else {
+            btn.setAttribute('aria-current', 'false');
+          }
+        }
+      };
+
+      sections.forEach((sec, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'settings-jump-btn' + (idx === 0 ? ' active' : '');
+        btn.dataset.sectionKey = sec.key;
+        btn.textContent = sec.title;
+        if (idx === 0) {
+          btn.setAttribute('aria-current', 'location');
+        }
+        btn.addEventListener('click', () => {
+          setActiveKey(sec.key);
+          if (typeof sec.el.scrollIntoView === 'function') {
+            sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const dir = e.key === 'ArrowRight' ? 1 : -1;
+            const nextIdx = (idx + dir + jumpButtons.length) % jumpButtons.length;
+            jumpButtons[nextIdx].focus();
+          }
+        });
+        jumpButtons.push(btn);
+        jumpBar.appendChild(btn);
+      });
+
+      if (typeof pane.insertBefore === 'function' && paneHeader.nextSibling) {
+        pane.insertBefore(jumpBar, paneHeader.nextSibling);
+      } else if (Array.isArray(pane.children)) {
+        const headerIdx = pane.children.indexOf(paneHeader);
+        if (headerIdx !== -1) {
+          pane.children.splice(headerIdx + 1, 0, jumpBar);
+          jumpBar.parentElement = pane;
+        } else {
+          pane.appendChild(jumpBar);
+        }
+      } else {
+        pane.appendChild(jumpBar);
+      }
+
+      pane._syncJumpBarScroll = () => {
+        if (!pane.classList.contains('active')) return;
+        if (typeof contentArea.getBoundingClientRect !== 'function') return;
+        const containerTop = contentArea.getBoundingClientRect().top;
+        let activeSec = sections[0];
+        for (const sec of sections) {
+          if (typeof sec.el.getBoundingClientRect !== 'function') continue;
+          const rect = sec.el.getBoundingClientRect();
+          if (rect.top - containerTop <= 64) {
+            activeSec = sec;
+          }
+        }
+        if (activeSec) {
+          setActiveKey(activeSec.key);
+        }
+      };
+
+      pane._resetJumpBar = () => {
+        setActiveKey(sections[0].key);
+      };
+    };
+
+    contentArea.addEventListener('scroll', () => {
+      for (const pane of tabPanes) {
+        if (pane.classList.contains('active') && typeof pane._syncJumpBarScroll === 'function') {
+          pane._syncJumpBarScroll();
+          break;
+        }
+      }
+    });
+
     const buildQualityProfileCard = () => {
       const profileCard = document.createElement('div');
       profileCard.className = 'settings-subgroup';
+      profileCard.dataset.sectionKey = 'profile';
 
       const profileHeader = document.createElement('div');
       profileHeader.className = 'settings-subgroup-header';
@@ -803,8 +931,11 @@ export class InputSystem {
       paneHeader.appendChild(paneTitle);
       pane.appendChild(paneHeader);
 
+      const registeredSections = [];
       if (tabDef.key === 'graphics') {
-        pane.appendChild(buildQualityProfileCard());
+        const profileCard = buildQualityProfileCard();
+        pane.appendChild(profileCard);
+        registeredSections.push({ key: 'profile', el: profileCard });
       }
 
       const catItems = SETTINGS_DEFINITION.filter(
@@ -823,6 +954,7 @@ export class InputSystem {
       for (const [subKey, items] of Object.entries(subgroups)) {
         const card = document.createElement('div');
         card.className = 'settings-subgroup';
+        card.dataset.sectionKey = subKey;
 
         const subTitleText = t(`editor.subgroup_${subKey}`);
         if (subTitleText) {
@@ -847,11 +979,13 @@ export class InputSystem {
         }
 
         pane.appendChild(card);
+        registeredSections.push({ key: subKey, title: subTitleText, el: card });
       }
 
       if (tabDef.key === 'workspace') {
         const guideCard = document.createElement('div');
         guideCard.className = 'settings-tool-card';
+        guideCard.dataset.sectionKey = 'user_guide';
 
         const toolHeader = document.createElement('div');
         toolHeader.className = 'settings-tool-header';
@@ -895,8 +1029,10 @@ export class InputSystem {
 
         guideCard.appendChild(toolBtn);
         pane.appendChild(guideCard);
+        registeredSections.push({ key: 'user_guide', title: toolTitle.textContent, el: guideCard });
       }
 
+      attachSettingsSectionJumpBar(pane, paneHeader, tabDef.key, registeredSections);
       tabPanes.push(pane);
       contentArea.appendChild(pane);
     }

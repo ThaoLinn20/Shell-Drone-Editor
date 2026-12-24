@@ -325,6 +325,43 @@ body {
   letter-spacing: 0.04em;
 }
 
+.settings-section-jumpbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 0 8px;
+  margin-bottom: 4px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.settings-jump-btn {
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.72);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.settings-jump-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.settings-jump-btn.active {
+  background: rgba(0, 243, 255, 0.12);
+  color: #7dd3fc;
+}
+
 .settings-tabs-content {
   flex: 1;
   min-height: 0;
@@ -373,6 +410,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  scroll-margin-top: 48px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
@@ -518,6 +556,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  scroll-margin-top: 48px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
