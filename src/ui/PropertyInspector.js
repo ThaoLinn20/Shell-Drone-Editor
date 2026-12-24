@@ -16,6 +16,7 @@ import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 import { globalEventBus } from '../core/EventBus.js';
 import { WaveCurveEditor } from './WaveCurveEditor.js';
 import { DEFAULT_WAVE_POINTS, resampleWavePoints, generateWavePreset } from '../utils/SplineMath.js';
+import { isCometPresetKey } from '../utils/presetComposition.js';
 import { ActiveEffectsTimeline } from './ActiveEffectsTimeline.js';
 import { FIREWORK_CONFIG } from '../config/fireworks.js';
 import { showToast } from '../utils/Toast.js';
@@ -1388,14 +1389,10 @@ export class PropertyInspector {
             target.multiNested = true;
           }
 
-          const isCometKey = (key) => {
-            const k = String(key || '').toLowerCase();
-            return k === 'comet' || k.startsWith('comet_') || k.includes('comet');
-          };
           if (target.type === 'sequence' || target.type === 'cometsequence') {
-            if (val && isCometKey(val)) {
+            if (val && isCometPresetKey(val)) {
               target.type = 'cometsequence';
-            } else if (val && !isCometKey(val) && val !== 'random') {
+            } else if (val && !isCometPresetKey(val) && val !== 'random') {
               target.type = 'sequence';
             }
           }
@@ -1465,11 +1462,6 @@ export class PropertyInspector {
           { id: 'comet', label: t('editor.inspector.groupComet') || 'Comet' }
         ];
 
-        const isCometKey = (key) => {
-          const k = String(key || '').toLowerCase();
-          return k === 'comet' || k.startsWith('comet_') || k.includes('comet');
-        };
-
         const allPresetKeys = [...field.options];
         if (currentEventValue && !allPresetKeys.includes(currentEventValue)) {
           allPresetKeys.push(currentEventValue);
@@ -1479,7 +1471,7 @@ export class PropertyInspector {
         const nonRandom = allPresetKeys.filter((opt) => opt !== '' && opt !== 'random');
 
         const shellKeys = nonRandom
-          .filter((k) => !isCometKey(k))
+          .filter((k) => !isCometPresetKey(k))
           .sort((a, b) => {
             if (a === 'multi_nested' || a === 'multiNested') return -1;
             if (b === 'multi_nested' || b === 'multiNested') return 1;
@@ -1489,7 +1481,7 @@ export class PropertyInspector {
           });
 
         const cometKeys = nonRandom
-          .filter((k) => isCometKey(k))
+          .filter((k) => isCometPresetKey(k))
           .sort((a, b) => {
             if (a === 'comet_cluster_notrail') return -1;
             if (b === 'comet_cluster_notrail') return 1;
