@@ -1410,6 +1410,7 @@ export default {
           sphere_uniform: "Uniform Sphere",
           "sphere-uniform": "Uniform Sphere",
           sphere_rings: "Sphere Latitude Rings",
+          sphere_meridians: "Meridian Sphere",
           "sphere-rings": "Sphere Latitude Rings",
           horsetail: "Horsetail",
           text_word: "Text Word",

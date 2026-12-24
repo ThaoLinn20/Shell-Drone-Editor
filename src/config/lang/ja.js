@@ -1397,6 +1397,7 @@ export default {
           sphere_uniform: "均一球形",
           "sphere-uniform": "均一球形",
           sphere_rings: "球体緯度リング",
+          sphere_meridians: "子午線球体",
           "sphere-rings": "球体緯度リング",
           waterfall: "ウォーターフォール滝",
           horsetail: "馬尾形",

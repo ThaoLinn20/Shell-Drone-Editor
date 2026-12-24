@@ -1410,6 +1410,7 @@ export default {
           sphere_uniform: "Hình cầu đồng đều",
           "sphere-uniform": "Hình cầu đồng đều",
           sphere_rings: "Vành đai cầu vĩ độ",
+          sphere_meridians: "Cầu kinh tuyến",
           "sphere-rings": "Vành đai cầu vĩ độ",
           horsetail: "Thác nước đuôi ngựa",
           text_word: "Chữ cái và từ ngữ",

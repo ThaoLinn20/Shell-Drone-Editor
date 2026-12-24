@@ -585,6 +585,10 @@ export class PropertyInspector {
                 || event?.shape === 'sphere_rings'
                 || event?.shapeType === 'sphere-rings'
                 || event?.shape === 'sphere-rings'
+                || event?.shapeType === 'sphere_meridians'
+                || event?.shape === 'sphere_meridians'
+                || event?.shapeType === 'sphere-meridians'
+                || event?.shape === 'sphere-meridians'
               )
             },
             {

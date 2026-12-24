@@ -1397,6 +1397,7 @@ export default {
           sphere_uniform: "均匀球形",
           "sphere-uniform": "均匀球形",
           sphere_rings: "球形纬度环",
+          sphere_meridians: "经线球体",
           "sphere-rings": "球形纬度环",
           horsetail: "马尾形",
           text_word: "文字单词",

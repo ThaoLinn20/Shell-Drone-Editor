@@ -121,8 +121,14 @@ export class InspectorCompositionEditor {
       fieldName: 'shapeType',
       onChange: (val) => {
         const wasText = target.shapeType === 'text_word';
-        const wasRings = target.shapeType === 'sphere_rings' || target.shapeType === 'sphere-rings';
-        const isRings = val === 'sphere_rings' || val === 'sphere-rings';
+        const isRingShape = (s) => (
+          s === 'sphere_rings'
+          || s === 'sphere-rings'
+          || s === 'sphere_meridians'
+          || s === 'sphere-meridians'
+        );
+        const wasRings = isRingShape(target.shapeType);
+        const isRings = isRingShape(val);
         this.adapter.mutate((item) => {
           item.shapeType = val;
         });
@@ -185,7 +191,12 @@ export class InspectorCompositionEditor {
       this.renderTextWordControls(card);
     }
 
-    if (target.shapeType === 'sphere_rings' || target.shapeType === 'sphere-rings') {
+    if (
+      target.shapeType === 'sphere_rings'
+      || target.shapeType === 'sphere-rings'
+      || target.shapeType === 'sphere_meridians'
+      || target.shapeType === 'sphere-meridians'
+    ) {
       this.renderRingCountControls(card);
     }
   }
