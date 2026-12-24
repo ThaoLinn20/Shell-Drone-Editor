@@ -26,6 +26,10 @@ export const renderingConfig = {
       mode: 'fxaa'
     }
   },
+  wind: {
+    speed: 1.0,
+    direction: 25
+  },
   smoke: {
     quality: 'medium',
     macroMode: 'auto',

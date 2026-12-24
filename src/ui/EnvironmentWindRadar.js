@@ -290,8 +290,8 @@ export class EnvironmentWindRadar {
     if (this.smokeSystem && this.smokeSystem.currentWind) {
       return this.smokeSystem.currentWind;
     }
-    const deg = renderingConfig.smoke?.windDirection ?? 25;
-    const speed = renderingConfig.smoke?.windSpeed ?? 1.0;
+    const deg = renderingConfig.wind?.direction ?? renderingConfig.smoke?.windDirection ?? 25;
+    const speed = renderingConfig.wind?.speed ?? renderingConfig.smoke?.windSpeed ?? 1.0;
     const rad = ((deg % 360) * Math.PI) / 180;
     return {
       x: Math.cos(rad) * BASE_WIND_MAGNITUDE * speed,
