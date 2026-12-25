@@ -781,6 +781,8 @@ export default {
       title: "Danh sách lỗi và cách xử lý",
       subtitle: "Các giới hạn hiện tại của phần mềm và giải pháp khắc phục tạm thời",
       close: "Đóng",
+      sendFeedback: "Gửi phản hồi",
+      sendFeedbackTooltip: "Mở biểu mẫu phản hồi trên trình duyệt",
       priorityCritical: "Ưu tiên cao",
       priorityNormal: "Bình thường",
       statusWorkaroundAvailable: "Đã có cách xử lý",

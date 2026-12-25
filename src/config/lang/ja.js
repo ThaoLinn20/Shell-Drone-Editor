@@ -772,6 +772,8 @@ export default {
       title: "既知の問題と対処法",
       subtitle: "現在のソフトウェアの制限事項と推奨される対処手順",
       close: "閉じる",
+      sendFeedback: "フィードバックを送信",
+      sendFeedbackTooltip: "ブラウザでフィードバックフォームを開く",
       priorityCritical: "最優先",
       priorityNormal: "通常優先度",
       statusWorkaroundAvailable: "対処法あり",

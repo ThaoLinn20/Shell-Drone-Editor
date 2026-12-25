@@ -772,6 +772,8 @@ export default {
       title: "已知问题与临时解决方案",
       subtitle: "当前软件限制及推荐操作",
       close: "关闭",
+      sendFeedback: "发送反馈",
+      sendFeedbackTooltip: "在浏览器中打开反馈表单",
       priorityCritical: "高优先级",
       priorityNormal: "普通优先级",
       statusWorkaroundAvailable: "已有解决办法",

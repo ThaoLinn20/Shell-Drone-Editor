@@ -781,6 +781,8 @@ export default {
       title: "Known Issues and Workarounds",
       subtitle: "Current software limitations and recommended actions",
       close: "Close",
+      sendFeedback: "Send Feedback",
+      sendFeedbackTooltip: "Open feedback form in browser",
       priorityCritical: "Critical Priority",
       priorityNormal: "Normal Priority",
       statusWorkaroundAvailable: "Workaround Available",

@@ -1,4 +1,6 @@
 import { t } from '../config/lang/i18n.js';
+import { DOCS_CONFIG } from '../config/docs.js';
+import { fileStorage } from '../core/FileStorageAdapter.js';
 import {
   createModalButton,
   createModalShell
@@ -67,6 +69,18 @@ export class KnownIssuesModal {
     );
     closeBtn.addEventListener('click', () => this.close());
     footer.appendChild(closeBtn);
+
+    this.feedbackBtn = createModalButton(
+      t('editor.bugList.sendFeedback') || 'Send Feedback',
+      'primary'
+    );
+    this.feedbackBtn.className = 'known-issues-feedback-btn';
+    this.feedbackBtn.title = t('editor.bugList.sendFeedbackTooltip') || 'Open feedback form in browser';
+    this.feedbackBtn.addEventListener('click', () => {
+      fileStorage.openExternal(DOCS_CONFIG.feedbackFormUrl);
+    });
+    footer.appendChild(this.feedbackBtn);
+
     this.dialog.appendChild(footer);
 
     this.renderIssues();
