@@ -1777,7 +1777,7 @@ export class PropertyInspector {
                     dynamicsType: 'standard',
                     color: '#ffd700',
                     scale: 0.35,
-                    effects: ['strobe']
+                    effects: []
                   }
                 ]
               };
@@ -5363,7 +5363,7 @@ export class PropertyInspector {
             dynamicsType: 'standard',
             color: '#ffd700',
             scale: 0.35,
-            effects: ['strobe']
+            effects: []
           }
         ]
       };
@@ -5380,7 +5380,7 @@ export class PropertyInspector {
           dynamicsType: 'standard',
           color: '#ffd700',
           scale: 0.35,
-          effects: ['strobe']
+          effects: []
         }
       ];
     }
@@ -5509,7 +5509,7 @@ export class PropertyInspector {
           dynamicsType: 'standard',
           color: fallbackColors[childShells.length % fallbackColors.length],
           scale: 0.35,
-          effects: ['strobe']
+          effects: []
         };
 
         const currentTargets = this.getBatchTargets();
