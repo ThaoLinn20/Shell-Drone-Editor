@@ -244,6 +244,16 @@ describe('PropertyInspector Preset Groups (Shell vs Comet)', () => {
 
     expect(event.preset).toBe('crysanthemum');
     expect(event.type).toBe('sequence');
+
+    const willowCometItem = selectMenu.querySelectorAll('.custom-select-item')
+      .find((i) => i.dataset.value === 'weeping_willow_comets');
+    if (willowCometItem) {
+      expect(willowCometItem.dataset.group).toBe('shell');
+      cometItem.click();
+      expect(event.type).toBe('cometsequence');
+      willowCometItem.click();
+      expect(event.type).toBe('sequence');
+    }
   });
 
   it('keeps Save to Library and Library buttons outside the <label> element so clicking label whitespace never triggers Save', () => {

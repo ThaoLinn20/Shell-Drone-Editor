@@ -50,33 +50,42 @@ describe('Breathing Pulse & Diamond Scintillation Active Effects', () => {
     expect(pDiamond.noSmoke).toBe(true);
   });
 
-  it('should modulate brightness smoothly with sinusoidal breathing cycle', () => {
+  it('should start at initial brightness, blink off between cycles, and breathe with progressively weaker peaks', () => {
     const baseColor = new THREE.Color(1.0, 0.4, 0.7); // Pink
+    const baseLum = baseColor.r + baseColor.g + baseColor.b;
+    const maxLife = 2.5;
+    const cycle = 1.0 / 3.0; // ~0.333s per strobe-breath cycle
     const particle = {
       baseColor,
       effects: ['breathing-pulse'],
       phase: 0,
       particleIndex: 0,
       age: 0,
-      maxLife: 2.0
+      maxLife
     };
 
-    // Sample across a breathing wave cycle (freq = 1.35 Hz -> cycle ≈ 0.74s)
-    // Peak of sin at 1/4 cycle: t ≈ 0.185s
-    // Valley of sin at 3/4 cycle: t ≈ 0.555s
-    particle.age = 0.185;
-    const colorPeak = BurstEffectProcessor.resolveParticleColor(particle, 0.185 / 2.0);
+    particle.age = 0;
+    const colorPeak1 = BurstEffectProcessor.resolveParticleColor(particle, 0);
+    const lumPeak1 = colorPeak1.r + colorPeak1.g + colorPeak1.b;
 
-    particle.age = 0.555;
-    const colorValley = BurstEffectProcessor.resolveParticleColor(particle, 0.555 / 2.0);
+    particle.age = 0.65 * cycle;
+    const colorOff = BurstEffectProcessor.resolveParticleColor(particle, particle.age / maxLife);
+    const lumOff = colorOff.r + colorOff.g + colorOff.b;
 
-    // Peak brightness should be significantly greater than valley
-    const lumPeak = colorPeak.r + colorPeak.g + colorPeak.b;
-    const lumValley = colorValley.r + colorValley.g + colorValley.b;
+    particle.age = 1.0 * cycle;
+    const colorPeak2 = BurstEffectProcessor.resolveParticleColor(particle, particle.age / maxLife);
+    const lumPeak2 = colorPeak2.r + colorPeak2.g + colorPeak2.b;
 
-    expect(lumPeak).toBeGreaterThan(2.0); // Incandescent boost at peak
-    expect(lumValley).toBeLessThan(1.2);  // Soft ember at valley
-    expect(lumPeak).toBeGreaterThan(lumValley * 2.0);
+    particle.age = 2.0 * cycle;
+    const colorPeak3 = BurstEffectProcessor.resolveParticleColor(particle, particle.age / maxLife);
+    const lumPeak3 = colorPeak3.r + colorPeak3.g + colorPeak3.b;
+
+    expect(lumPeak1).toBeGreaterThan(baseLum * 1.1);
+    expect(lumPeak1).toBeLessThan(baseLum * 2.0);
+    expect(lumOff).toBeCloseTo(0, 4);
+    expect(lumPeak2).toBeGreaterThan(0.1);
+    expect(lumPeak2).toBeLessThan(lumPeak1 * 0.85);
+    expect(lumPeak3).toBeLessThan(lumPeak2 * 0.85);
   });
 
   it('should produce multi-chromatic jewel dispersion with diamond-scintillation', () => {

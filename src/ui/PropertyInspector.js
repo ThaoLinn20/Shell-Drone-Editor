@@ -16,6 +16,7 @@ import { PREVIEW_CATEGORIES } from '../config/effectPreviews.js';
 import { globalEventBus } from '../core/EventBus.js';
 import { WaveCurveEditor } from './WaveCurveEditor.js';
 import { DEFAULT_WAVE_POINTS, resampleWavePoints, generateWavePreset } from '../utils/SplineMath.js';
+import { isCometPresetKey } from '../utils/presetComposition.js';
 import { ActiveEffectsTimeline } from './ActiveEffectsTimeline.js';
 import { FIREWORK_CONFIG } from '../config/fireworks.js';
 import { showToast } from '../utils/Toast.js';
@@ -81,20 +82,8 @@ export const TIMED_EFFECT_TAGS = [
     labelKey: 'strobe'
   },
   {
-    key: 'white-strobe',
-    labelKey: 'whiteStrobe'
-  },
-  {
-    key: 'glitter-strobe',
-    labelKey: 'glitterStrobe'
-  },
-  {
     key: 'crackle',
     labelKey: 'crackle'
-  },
-  {
-    key: 'ghost',
-    labelKey: 'ghost'
   },
   {
     key: 'ghost-flare',
@@ -146,6 +135,10 @@ export const TOGGLE_MODIFIER_TAGS = [
   {
     key: 'apex-hang',
     labelKey: 'apexHang'
+  },
+  {
+    key: 'no-head',
+    labelKey: 'noHead'
   },
   {
     key: 'slow-burst',
@@ -592,6 +585,10 @@ export class PropertyInspector {
                 || event?.shape === 'sphere_rings'
                 || event?.shapeType === 'sphere-rings'
                 || event?.shape === 'sphere-rings'
+                || event?.shapeType === 'sphere_meridians'
+                || event?.shape === 'sphere_meridians'
+                || event?.shapeType === 'sphere-meridians'
+                || event?.shape === 'sphere-meridians'
               )
             },
             {
@@ -1396,14 +1393,10 @@ export class PropertyInspector {
             target.multiNested = true;
           }
 
-          const isCometKey = (key) => {
-            const k = String(key || '').toLowerCase();
-            return k === 'comet' || k.startsWith('comet_') || k.includes('comet');
-          };
           if (target.type === 'sequence' || target.type === 'cometsequence') {
-            if (val && isCometKey(val)) {
+            if (val && isCometPresetKey(val)) {
               target.type = 'cometsequence';
-            } else if (val && !isCometKey(val) && val !== 'random') {
+            } else if (val && !isCometPresetKey(val) && val !== 'random') {
               target.type = 'sequence';
             }
           }
@@ -1413,6 +1406,8 @@ export class PropertyInspector {
             delete target[eff.key];
           });
           delete target.strobe;
+          delete target['white-strobe'];
+          delete target['glitter-strobe'];
           delete target.crackle;
           delete target.ghost;
           delete target.ghostFlare;
@@ -1471,11 +1466,6 @@ export class PropertyInspector {
           { id: 'comet', label: t('editor.inspector.groupComet') || 'Comet' }
         ];
 
-        const isCometKey = (key) => {
-          const k = String(key || '').toLowerCase();
-          return k === 'comet' || k.startsWith('comet_') || k.includes('comet');
-        };
-
         const allPresetKeys = [...field.options];
         if (currentEventValue && !allPresetKeys.includes(currentEventValue)) {
           allPresetKeys.push(currentEventValue);
@@ -1485,7 +1475,7 @@ export class PropertyInspector {
         const nonRandom = allPresetKeys.filter((opt) => opt !== '' && opt !== 'random');
 
         const shellKeys = nonRandom
-          .filter((k) => !isCometKey(k))
+          .filter((k) => !isCometPresetKey(k))
           .sort((a, b) => {
             if (a === 'multi_nested' || a === 'multiNested') return -1;
             if (b === 'multi_nested' || b === 'multiNested') return 1;
@@ -1495,7 +1485,7 @@ export class PropertyInspector {
           });
 
         const cometKeys = nonRandom
-          .filter((k) => isCometKey(k))
+          .filter((k) => isCometPresetKey(k))
           .sort((a, b) => {
             if (a === 'comet_cluster_notrail') return -1;
             if (b === 'comet_cluster_notrail') return 1;
@@ -1787,7 +1777,7 @@ export class PropertyInspector {
                     dynamicsType: 'standard',
                     color: '#ffd700',
                     scale: 0.35,
-                    effects: ['strobe']
+                    effects: []
                   }
                 ]
               };
@@ -2043,6 +2033,7 @@ export class PropertyInspector {
           );
         }
         if (mod.key === 'apex-hang') return Boolean(evt.apexHang || evt['apex-hang']);
+        if (mod.key === 'no-head') return Boolean(evt.noHead || evt['no-head']);
         if (mod.key === 'long-burn') return Boolean(evt.longBurn || evt['long-burn']);
         if (mod.key === 'slow-burst') return Boolean(evt.slowBurst || evt['slow-burst'] || evt.slow_burst);
         if (mod.key === 'cascade-wave') {
@@ -2249,6 +2240,23 @@ export class PropertyInspector {
             } else {
               delete evt.apexHang;
               delete evt['apex-hang'];
+            }
+          } else if (mod.key === 'no-head') {
+            if (nextState) {
+              evt.noHead = true;
+              evt['no-head'] = true;
+              delete evt.noTrail;
+              delete evt.notrail;
+              delete evt['no-trail'];
+              if (Array.isArray(evt.effects)) {
+                evt.effects = evt.effects.filter((e) => {
+                  const key = typeof e === 'object' && e !== null ? (e.type || e.key) : e;
+                  return !['no-trail', 'notrail', 'noTrail'].includes(key);
+                });
+              }
+            } else {
+              delete evt.noHead;
+              delete evt['no-head'];
             }
           } else if (mod.key === 'long-burn') {
             if (nextState) {
@@ -3011,6 +3019,9 @@ export class PropertyInspector {
       if (modKey === 'apex-hang') {
         return Boolean(target.apexHang || target['apex-hang']);
       }
+      if (modKey === 'no-head') {
+        return Boolean(target.noHead || target['no-head']);
+      }
       if (modKey === 'slow-burst') {
         return Boolean(
           target.slowBurst
@@ -3200,6 +3211,23 @@ export class PropertyInspector {
               } else {
                 delete targetObj.apexHang;
                 delete targetObj['apex-hang'];
+              }
+            } else if (mod.key === 'no-head') {
+              if (nextState) {
+                targetObj.noHead = true;
+                targetObj['no-head'] = true;
+                delete targetObj.noTrail;
+                delete targetObj.notrail;
+                delete targetObj['no-trail'];
+                if (Array.isArray(targetObj.effects)) {
+                  targetObj.effects = targetObj.effects.filter((e) => {
+                    const key = typeof e === 'object' && e !== null ? (e.type || e.key) : e;
+                    return !['no-trail', 'notrail', 'noTrail'].includes(key);
+                  });
+                }
+              } else {
+                delete targetObj.noHead;
+                delete targetObj['no-head'];
               }
             } else if (mod.key === 'slow-burst') {
               if (nextState) {
@@ -4189,7 +4217,7 @@ export class PropertyInspector {
           color: '#ffffff',
           delay: 1.35,
           scale: 0.50,
-          effects: ['glitter-strobe']
+          effects: ['strobe']
         }
       ];
     }
@@ -4376,7 +4404,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.35,
             scale: 0.50,
-            effects: ['glitter-strobe']
+            effects: ['strobe']
           }
         ]
       },
@@ -4407,7 +4435,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.00,
             scale: 0.60,
-            effects: ['white-strobe']
+            effects: ['strobe']
           }
         ]
       },
@@ -4446,7 +4474,7 @@ export class PropertyInspector {
             color: '#ffffff',
             delay: 1.20,
             scale: 0.50,
-            effects: ['glitter-strobe']
+            effects: ['strobe']
           }
         ]
       },
@@ -5335,7 +5363,7 @@ export class PropertyInspector {
             dynamicsType: 'standard',
             color: '#ffd700',
             scale: 0.35,
-            effects: ['strobe']
+            effects: []
           }
         ]
       };
@@ -5352,7 +5380,7 @@ export class PropertyInspector {
           dynamicsType: 'standard',
           color: '#ffd700',
           scale: 0.35,
-          effects: ['strobe']
+          effects: []
         }
       ];
     }
@@ -5481,7 +5509,7 @@ export class PropertyInspector {
           dynamicsType: 'standard',
           color: fallbackColors[childShells.length % fallbackColors.length],
           scale: 0.35,
-          effects: ['strobe']
+          effects: []
         };
 
         const currentTargets = this.getBatchTargets();

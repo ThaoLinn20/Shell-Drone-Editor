@@ -192,4 +192,21 @@ describe('KnownIssuesModal', () => {
     expect(editor.knownIssuesModal).toBeDefined();
     expect(editor.knownIssuesModal.isVisible).toBe(true);
   });
+
+  it('renders Send Feedback CTA button and opens configured form URL', async () => {
+    const { DOCS_CONFIG } = await import('../../src/config/docs.js');
+    const { fileStorage } = await import('../../src/core/FileStorageAdapter.js');
+    const openExternalSpy = vi.spyOn(fileStorage, 'openExternal').mockImplementation(() => {});
+
+    modal = new KnownIssuesModal(mockTimelineEditor);
+
+    expect(modal.feedbackBtn).toBeDefined();
+    expect(modal.feedbackBtn.className).toBe('known-issues-feedback-btn');
+    expect(modal.feedbackBtn.textContent).toBe('Send Feedback');
+    expect(modal.feedbackBtn.title).toBe('Open feedback form in browser');
+
+    modal.feedbackBtn.trigger('click');
+
+    expect(openExternalSpy).toHaveBeenCalledWith(DOCS_CONFIG.feedbackFormUrl);
+  });
 });

@@ -11,6 +11,7 @@ import {
   createIconButton,
   createStarToggleButton
 } from './IconHelper.js';
+import { InspectorTooltip, resolveInspectorTooltip } from './inspector/InspectorTooltip.js';
 
 export { createSvgIcon, createIconButton };
 
@@ -59,6 +60,7 @@ export class ActiveEffectsTimeline {
     this.expandedModal = null;
     this.activeDrag = null;
     this._addMenuCleanup = null;
+    this.menuTooltip = new InspectorTooltip();
     this.effects = this.loadEffects();
 
     this.onWindowMouseMove = this.onMouseMove.bind(this);
@@ -76,6 +78,10 @@ export class ActiveEffectsTimeline {
     if (typeof this._addMenuCleanup === 'function') {
       this._addMenuCleanup();
       this._addMenuCleanup = null;
+    }
+    if (this.menuTooltip) {
+      this.menuTooltip.destroy();
+      this.menuTooltip = null;
     }
     this.closeExpandedModal();
   }
@@ -648,6 +654,12 @@ export class ActiveEffectsTimeline {
       const item = document.createElement('div');
       item.className = 'active-effects-menu-item';
       item.dataset.effectKey = tag.key;
+      if (resolveInspectorTooltip(tag.key)) {
+        item.dataset.tooltipKey = tag.key;
+        if (typeof item.setAttribute === 'function') {
+          item.setAttribute('data-tooltip-key', tag.key);
+        }
+      }
       item.style.padding = '4px 8px 4px 12px';
       item.style.fontSize = '11px';
       item.style.color = '#fff';
@@ -702,6 +714,9 @@ export class ActiveEffectsTimeline {
       });
       item.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (this.menuTooltip) {
+          this.menuTooltip.detach();
+        }
         menu.remove();
         this.addEffect(tag.key);
       });
@@ -720,6 +735,9 @@ export class ActiveEffectsTimeline {
         clearTimeout(timerId);
         timerId = null;
       }
+      if (this.menuTooltip) {
+        this.menuTooltip.detach();
+      }
       if (menu && typeof menu.remove === 'function') {
         menu.remove();
       }
@@ -736,6 +754,9 @@ export class ActiveEffectsTimeline {
     }, 10);
 
     document.body.appendChild(menu);
+    if (this.menuTooltip) {
+      this.menuTooltip.attach(menu);
+    }
   }
 
   openExpandedModal() {

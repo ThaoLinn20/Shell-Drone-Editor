@@ -1,6 +1,7 @@
 import { renderingConfig } from './rendering.js';
 import { AUDIO_CONFIG } from './audio.js';
 import { LAUNCH_ZONE_CONFIG } from './launchZone.js';
+import { atmosphereManager } from '@shell-drone/firework-engine';
 
 export const SETTINGS_DEFINITION = [
   {
@@ -537,10 +538,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_moon_day',
-    label: 'Lunar Cycle Day',
+    label: 'Lunar Day',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'moon',
     min: 1,
     max: 30,
     step: 1,
@@ -561,10 +562,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_moon_position',
-    label: 'Moon Position',
+    label: 'Position',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'moon',
     min: -1.0,
     max: 1.0,
     step: 0.05,
@@ -585,10 +586,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_moon_altitude',
-    label: 'Moon Altitude',
+    label: 'Altitude',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'moon',
     min: 150,
     max: 850,
     step: 10,
@@ -609,10 +610,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_moon_size',
-    label: 'Moon Size',
+    label: 'Size',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'moon',
     min: 30,
     max: 250,
     step: 5,
@@ -633,10 +634,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_cloud_coverage',
-    label: 'Night Cloud Coverage',
+    label: 'Coverage',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'cloud',
     min: 0.0,
     max: 1.0,
     step: 0.05,
@@ -657,10 +658,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_cloud_density',
-    label: 'Cloud Thickness',
+    label: 'Thickness',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'cloud',
     min: 0.2,
     max: 2.5,
     step: 0.05,
@@ -681,10 +682,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_cloud_scale',
-    label: 'Cloud Cluster Count',
+    label: 'Count',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'cloud',
     min: 0.4,
     max: 3.0,
     step: 0.1,
@@ -705,10 +706,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'sky_cloud_speed',
-    label: 'Cloud Movement Speed',
+    label: 'Speed',
     type: 'slider',
     category: 'environment',
-    subgroup: 'sky',
+    subgroup: 'cloud',
     min: 0.0,
     max: 3.0,
     step: 0.1,
@@ -804,10 +805,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'smoke_wind_speed',
-    label: 'Smoke Wind Speed',
+    label: 'Wind Speed',
     type: 'slider',
-    category: 'fireworks',
-    subgroup: 'smoke',
+    category: 'environment',
+    subgroup: 'wind',
     min: 0.0,
     max: 2.0,
     step: 0.05,
@@ -816,7 +817,9 @@ export const SETTINGS_DEFINITION = [
       value,
       context
     ) {
+      renderingConfig.wind.speed = value;
       renderingConfig.smoke.windSpeed = value;
+      atmosphereManager.setWindSpeed(value);
       if (
         context &&
         context.smokeSystem
@@ -827,10 +830,10 @@ export const SETTINGS_DEFINITION = [
   },
   {
     key: 'smoke_wind_direction',
-    label: 'Smoke Wind Direction',
+    label: 'Wind Direction',
     type: 'slider',
-    category: 'fireworks',
-    subgroup: 'smoke',
+    category: 'environment',
+    subgroup: 'wind',
     min: 0,
     max: 360,
     step: 5,
@@ -839,7 +842,9 @@ export const SETTINGS_DEFINITION = [
       value,
       context
     ) {
+      renderingConfig.wind.direction = value;
       renderingConfig.smoke.windDirection = value;
+      atmosphereManager.setWindDirection(value);
       if (
         context &&
         context.smokeSystem

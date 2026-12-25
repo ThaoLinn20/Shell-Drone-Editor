@@ -9,9 +9,9 @@ export const renderingConfig = {
     particleEdgeSoftness: 0.75,
     bloom: {
       enabled: true,
-      strength: 0.18,
-      radius: 0.60,
-      threshold: 1.12
+      strength: 0.32,
+      radius: 0.58,
+      threshold: 0.68
     },
     lensGlare: {
       enabled: true,
@@ -25,6 +25,10 @@ export const renderingConfig = {
       enabled: false,
       mode: 'fxaa'
     }
+  },
+  wind: {
+    speed: 1.0,
+    direction: 25
   },
   smoke: {
     quality: 'medium',

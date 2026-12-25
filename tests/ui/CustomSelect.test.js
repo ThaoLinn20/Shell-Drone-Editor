@@ -247,4 +247,41 @@ describe('CustomSelect Component', () => {
     expect(favHeader.dataset.group).toBe('favorites');
     select.destroy();
   });
+
+  it('shows video preview tooltip on hover for pattern category only', () => {
+    const patternSelect = new CustomSelect({
+      options: [
+        { value: 'sweep', label: 'Sweep Left' },
+        { value: 'fan', label: 'Fan' }
+      ],
+      value: 'sweep',
+      category: PREVIEW_CATEGORIES.PATTERN
+    });
+
+    patternSelect.open();
+    const fanRow = patternSelect.optionsList
+      .querySelectorAll('.custom-select-item')
+      .find((i) => i.dataset.value === 'fan');
+    fanRow._listeners.mouseenter.forEach((fn) => fn({ clientX: 120, clientY: 200 }));
+    expect(showSpy).toHaveBeenCalledWith('fan', PREVIEW_CATEGORIES.PATTERN, 120, 200, fanRow);
+
+    fanRow._listeners.mouseleave.forEach((fn) => fn({}));
+    expect(hideSpy).toHaveBeenCalled();
+
+    showSpy.mockClear();
+    const presetSelect = new CustomSelect({
+      options: [{ value: 'strobe', label: 'Strobe' }],
+      value: 'strobe',
+      category: PREVIEW_CATEGORIES.PRESET
+    });
+    presetSelect.open();
+    const strobeRow = presetSelect.optionsList
+      .querySelectorAll('.custom-select-item')
+      .find((i) => i.dataset.value === 'strobe');
+    strobeRow._listeners.mouseenter.forEach((fn) => fn({ clientX: 120, clientY: 200 }));
+    expect(showSpy).not.toHaveBeenCalled();
+
+    patternSelect.destroy();
+    presetSelect.destroy();
+  });
 });

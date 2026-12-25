@@ -224,6 +224,14 @@ export function extractPresetComposition(event) {
   return composition;
 }
 
+export function isCometPresetKey(key) {
+  const k = String(key || '').toLowerCase();
+  return k === 'comet'
+    || k.startsWith('comet_')
+    || k === 'sparkling_comet'
+    || k === 'sparkling_comet_branches';
+}
+
 export function applyPresetComposition(event, preset) {
   if (!event || typeof event !== 'object' || !preset) return;
   if (event.type !== 'sequence' && event.type !== 'cometsequence') return;
@@ -241,8 +249,7 @@ export function applyPresetComposition(event, preset) {
       event.multiNested = true;
     }
 
-    const k = String(presetId || '').toLowerCase();
-    const isCometKey = k === 'comet' || k.startsWith('comet_') || k.includes('comet');
+    const isCometKey = isCometPresetKey(presetId);
     if (presetId && isCometKey) {
       event.type = 'cometsequence';
     } else if (presetId && presetId !== 'random') {
