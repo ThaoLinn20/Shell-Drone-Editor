@@ -18,6 +18,7 @@ import { WaveCurveEditor } from './WaveCurveEditor.js';
 import { DEFAULT_WAVE_POINTS, resampleWavePoints, generateWavePreset } from '../utils/SplineMath.js';
 import { isCometPresetKey } from '../utils/presetComposition.js';
 import { ActiveEffectsTimeline } from './ActiveEffectsTimeline.js';
+import { PARAMETER_DESCRIPTORS } from '@shell-drone/firework-engine';
 import { FIREWORK_CONFIG } from '../config/fireworks.js';
 import { showToast } from '../utils/Toast.js';
 import { customConfirm } from './utils/Modal.js';
@@ -659,8 +660,10 @@ export class PropertyInspector {
               min: '0.2',
               max: '5.0',
               step: '0.1',
+              hardMin: PARAMETER_DESCRIPTORS.shellSize.hardMin,
+              hardMax: PARAMETER_DESCRIPTORS.shellSize.hardMax,
               defaultValue: 1.0,
-              formatValue: (v) => `${Number(v).toFixed(1)}x`,
+              formatValue: PARAMETER_DESCRIPTORS.shellSize.formatValue,
               span: 2
             },
             {
@@ -1944,9 +1947,20 @@ export class PropertyInspector {
         return;
       }
 
-      // Soft bounds: slider bounds [min, max] are visual suggestions. Direct numeric input allows exceeding bounds.
-      const safeFloor = (min >= 0 || field.name === 'soundVolume') ? 0 : -Infinity;
-      const finalVal = Math.max(safeFloor, parseFloat(parsed.toFixed(4)));
+      // Soft bounds: slider bounds [min, max] are visual suggestions. Direct numeric input allows exceeding bounds up to hard limits.
+      const safeHardMin = field.hardMin !== undefined
+        ? Number(field.hardMin)
+        : ((min >= 0 || field.name === 'soundVolume') ? 0 : -Infinity);
+      const safeHardMax = field.hardMax !== undefined
+        ? Number(field.hardMax)
+        : Infinity;
+      const finalVal = Math.max(
+        safeHardMin,
+        Math.min(
+          safeHardMax,
+          parseFloat(parsed.toFixed(4))
+        )
+      );
       previousValidVal = finalVal;
 
       const sliderClamped = Math.max(min, Math.min(max, finalVal));
@@ -3931,7 +3945,7 @@ export class PropertyInspector {
             }
             if (badge) {
               const formattedTxt = fieldName === 'shellSize'
-                ? `${Number(currentVal).toFixed(1)}x`
+                ? PARAMETER_DESCRIPTORS.shellSize.formatValue(currentVal)
                 : `${Number(currentVal).toFixed(2)}x`;
               badge.value = formattedTxt;
               badge.textContent = formattedTxt;
@@ -5812,7 +5826,7 @@ export class PropertyInspector {
           scaleMax: 0.80,
           scaleStep: 0.05,
           scaleDefault: 0.35,
-          scaleWithNumberInput: false,
+          scaleWithNumberInput: true,
           soundKey: 'burstSound',
           showTextWord: true,
           showInstantBurst: true,

@@ -8,6 +8,7 @@ import { CustomSelect } from '../CustomSelect.js';
 import { EffectPreviewTooltip } from '../EffectPreviewTooltip.js';
 import { PREVIEW_CATEGORIES } from '../../config/effectPreviews.js';
 import { createInspectorSlider } from './InspectorSliderHelper.js';
+import { PARAMETER_DESCRIPTORS } from '@shell-drone/firework-engine';
 import { createInspectorColorPicker } from './InspectorColorPicker.js';
 
 export const COMPOSITION_COLOR_PALETTE = CANONICAL_COLOR_PALETTE;
@@ -300,9 +301,10 @@ export class InspectorCompositionEditor {
       min: 0.3,
       max: 3.0,
       step: 0.1,
-      hardMin: 0.1,
+      hardMin: PARAMETER_DESCRIPTORS.textScale.hardMin,
+      hardMax: PARAMETER_DESCRIPTORS.textScale.hardMax,
       defaultValue: 1.0,
-      formatValue: (v) => `${Number(v).toFixed(1)}x`,
+      formatValue: (v) => `${Number(v) < 0.1 ? Number(v).toFixed(2) : Number(v).toFixed(1)}x`,
       onInput: (val) => {
         this.adapter.mutate(
           (item) => {
@@ -471,8 +473,8 @@ export class InspectorCompositionEditor {
       min: scaleMin,
       max: scaleMax,
       step: scaleStep,
-      hardMin: 0.05,
-      hardMax: scaleMax,
+      hardMin: PARAMETER_DESCRIPTORS.shellSize.hardMin,
+      hardMax: PARAMETER_DESCRIPTORS.shellSize.hardMax,
       withNumberInput: scaleWithNumberInput
     });
   }

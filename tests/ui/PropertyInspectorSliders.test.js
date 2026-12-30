@@ -964,5 +964,77 @@ describe('PropertyInspector Sliders and Star Lifetime Multiplier', () => {
       expect(Number(slider.value)).toBe(0.80);
       expect(valBadge.textContent).toBe('0.80x');
     });
+
+    it('should allow shellSize inline numeric input from 0.01x up to 20.0x and scale burst speed past 6x', () => {
+      const container = createMockElement('div');
+      const inspector = new PropertyInspector(container);
+      const event = {
+        id: 'evt-shell-size',
+        type: 'firework',
+        time: 1.0,
+        preset: 'crysanthemum',
+        shellSize: 1.0
+      };
+      inspector.selectedEvent = event;
+
+      const parentContainer = createMockElement('div');
+      inspector.renderSlider(parentContainer, {
+        name: 'shellSize',
+        labelKey: 'shellSize',
+        type: 'slider',
+        min: '0.2',
+        max: '5.0',
+        step: '0.1',
+        hardMin: 0.01,
+        hardMax: 20.0,
+        defaultValue: 1.0,
+        formatValue: (v) => `${Number(v) < 0.1 ? Number(v).toFixed(2) : Number(v).toFixed(1)}x`
+      });
+
+      const badge = parentContainer.querySelector('.inspector-slider-value');
+      expect(badge).toBeDefined();
+
+      badge.value = '20';
+      badge.dispatchEvent({ type: 'blur' });
+      expect(event.shellSize).toBe(20.0);
+      expect(badge.textContent).toBe('20.0x');
+
+      badge.value = '0.01';
+      badge.dispatchEvent({ type: 'blur' });
+      expect(event.shellSize).toBe(0.01);
+      expect(badge.textContent).toBe('0.01x');
+
+      badge.value = '25';
+      badge.dispatchEvent({ type: 'blur' });
+      expect(event.shellSize).toBe(20.0);
+
+      badge.value = '0.001';
+      badge.dispatchEvent({ type: 'blur' });
+      expect(event.shellSize).toBe(0.01);
+
+      const scene = new THREE.Scene();
+      const fw = new FireworkSystem(scene);
+      fw.createBurst(
+        new THREE.Vector3(0, 100, 0),
+        new THREE.Color(0xffaa00),
+        'sphere',
+        { shellSize: 6.0 },
+        'test-6x'
+      );
+      const speed6x = fw.burstParticles[0].velocity.length();
+      fw.clear();
+
+      fw.createBurst(
+        new THREE.Vector3(0, 100, 0),
+        new THREE.Color(0xffaa00),
+        'sphere',
+        { shellSize: 20.0 },
+        'test-20x'
+      );
+      const speed20x = fw.burstParticles[0].velocity.length();
+      fw.clear();
+
+      expect(speed20x).toBeGreaterThan(speed6x * 2.5);
+    });
   });
 });
